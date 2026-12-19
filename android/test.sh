@@ -39,16 +39,32 @@ adb shell am start -W -a android.intent.action.VIEW -d content://example.test/sh
 check_screen 'Unable to open model' 'STL'
 
 # Exercise actual Android read grants, both Open with and Share.
+stage_file() {
+  # MediaStore can discard empty rows during its first scan after boot.
+  # Read the exact bytes back before trying to grant a URI to the app.
+  local attempt name row candidate
+  for attempt in 1 2 3 4; do
+    name="partloom-$$-$attempt-$(basename "$1")"
+    adb shell content insert --uri content://media/external/file --bind _display_name:s:"$name" --bind mime_type:s:"$2"
+    row=$(adb shell content query --uri content://media/external/file --projection _id:_display_name |
+      tr -d '\r' | grep -F "_display_name=$name" | sed -E 's/.*_id=([0-9]+).*/\1/' | sort -rn | head -1)
+    if [[ "$row" =~ ^[0-9]+$ ]]; then
+      candidate=content://media/external/file/$row
+      if adb shell content write --uri "$candidate" < "$1" &&
+         adb exec-out content read --uri "$candidate" > "$tmp/readback" &&
+         cmp "$1" "$tmp/readback"; then
+        uri=$candidate
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  echo "Could not stage $1 in MediaStore" >&2
+  return 1
+}
 open_model() {
-  local name mime row uri
-  name="partloom-$$-$(basename "$1")"
-  mime="$2"
-  adb shell content insert --uri content://media/external/file --bind _display_name:s:"$name" --bind mime_type:s:"$mime"
-  row=$(adb shell content query --uri content://media/external/file --projection _id:_display_name |
-    tr -d '\r' | grep -F "_display_name=$name" | sed -E 's/.*_id=([0-9]+).*/\1/' | sort -rn | head -1)
-  test -n "$row"
-  uri=content://media/external/file/$row
-  adb shell content write --uri "$uri" < "$1"
+  local uri mime="$2"
+  stage_file "$1" "$mime"
   adb shell am force-stop io.akeyo.partloom.open
   if [ "$3" = SEND ]; then
     adb shell am start -W --grant-read-uri-permission -a android.intent.action.SEND -d "$uri" \
