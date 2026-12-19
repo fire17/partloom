@@ -346,6 +346,12 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
                 ? ''
                 : '<p>טרם צורף מודל</p>') +
             '<div class="buttons">' +
+            (m.task?.mode === 'design' &&
+            !m.hasFile &&
+            ['stopped', 'error', 'interrupted'].includes(m.task.progress.stage) &&
+            !m.body.includes('Code Mode ·')
+              ? '<button class="outline" data-retry="' + m.id + '">ניסיון נוסף</button>'
+              : '') +
             (m.task?.discovery
               ? '<button class="outline" data-discover="' +
                 m.id +
@@ -445,6 +451,60 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       })
       observer.observe(el)
     }
+    for (const b of $$('[data-retry]'))
+      b.onclick = () => {
+        const m = messages.find((row) => row.id === b.dataset.retry)
+        const parent = messages.find((row) => row.id === m.task.parent && row.hasFile)
+        const gallery = m.task.discovery
+        const selected = gallery?.items.find((item) => item.id === gallery.selected)
+        const notes = [
+          parent ? 'המשך מגרסה ' + parent.task.revision : '',
+          selected ? 'מקור שנבחר · ' + selected.title : '',
+          m.mime ? 'יצורפו הקובץ והתמונות מהבקשה הקודמת' : '',
+        ].filter(Boolean)
+        modal(
+          'ניסיון נוסף',
+          '<form id="retryDesign"><textarea class="editor" dir="auto" maxlength="2500" aria-label="בקשה לעריכה"></textarea><p>' +
+            esc(
+              notes.join(' · ') ||
+                'הטקסט נשמר. אפשר לערוך אותו לפני השליחה ולצרף פרטים על קובץ מקומי אם צריך.'
+            ) +
+            '</p><button class="primary">שליחה ל־Genie</button></form>'
+        )
+        const text = $('#retryDesign textarea')
+        text.value = m.body
+        text.required = !m.mime
+        text.focus()
+        $('#retryDesign').onsubmit = async (e) => {
+          e.preventDefault()
+          const submit = $('#retryDesign button')
+          submit.disabled = true
+          const f = new FormData()
+          f.set('genie', 'design')
+          f.set('body', text.value.trim())
+          if (parent) f.set('parent', parent.id)
+          else if (selected) {
+            f.set('sourceTask', m.id)
+            f.set('choice', selected.id)
+            f.set('strategy', gallery.mode === 'hybrid' ? 'hybrid' : 'search')
+          } else if (gallery) f.set('strategy', gallery.mode)
+          try {
+            if (m.mime) {
+              const file = (path) => api('messages/' + m.id + '/' + path, null, true)
+              f.set('media', await file('media'), 'reference')
+              for (let i = 0; i < m.frameCount; i++)
+                f.append('frame', await file('frames/' + i), 'frame-' + i)
+            }
+            if (!text.isConnected || !$('#dialog').open) return
+            await sendDesign(f)
+            if (text.isConnected) close()
+          } catch (err) {
+            toast(err.message)
+          } finally {
+            submit.disabled = false
+          }
+        }
+      }
     for (const button of $$('[data-discover]'))
       button.onclick = () => chat.show(button.dataset.discover, true)
     for (const button of $$('[data-watch]'))

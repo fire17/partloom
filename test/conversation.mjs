@@ -66,6 +66,16 @@ try {
     shape.thumb,
     'image/png'
   )
+  const failed = randomUUID()
+  db.prepare("INSERT INTO messages VALUES(?,?,?,'','null',null,null)").run(
+    failed,
+    Date.now(),
+    'unfinished request'
+  )
+  db.prepare("INSERT INTO tasks(id,mode,revision,progress,active) VALUES(?,'design',1,?,0)").run(
+    failed,
+    JSON.stringify({ ...seed, stage: 'error' })
+  )
   db.close()
   const path = 'api/messages/' + id + '/'
   const json = (body, device) => ({
@@ -175,6 +185,14 @@ try {
   const local = await send('הוסף חור בצד')
   assert(local.get('baseFile').size > 84)
   assert.equal(local.has('parent'), false)
+  await page.click('nav [data-page="requests"]')
+  await page.click('[data-retry]')
+  assert.equal(await page.inputValue('#retryDesign textarea'), 'unfinished request')
+  await page.fill('#retryDesign textarea', 'finish my design')
+  await page.click('#retryDesign button')
+  await page.waitForSelector('#studio:visible')
+  assert.equal(captured.at(-1).get('body'), 'finish my design')
+  assert.equal(captured.at(-1).has('parent'), false)
   assert.deepEqual(errors, [])
   console.log(
     'Device feedback, selection, exact origin, Code Mode, refresh, scale, context and local imports passed'
