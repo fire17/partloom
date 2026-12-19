@@ -15,7 +15,7 @@
     "desk": "node scripts/desk.js",
     "check": "npm run build && npm test",
     "share": "node scripts/share.js",
-    "browser": "node test/browser.mjs && node test/references.mjs && node test/commons.mjs && node test/code.mjs && node test/discovery.mjs && node test/conversation.mjs && node test/pwa.mjs && node test/reconnect.mjs",
+    "browser": "node test/browser.mjs && node test/references.mjs && node test/commons.mjs && node test/code.mjs && node test/discovery.mjs && node test/conversation.mjs && node test/pwa.mjs && node test/reconnect.mjs && node test/sessions.mjs",
     "format": "prettier --write 'web/*.{html,css,js}' 'shared/*.js' 'test/*.{js,mjs}' 'scripts/*.js' 'server/*.js' 'bridge/*.{mjs,js}'",
     "pages": "npm run build && node scripts/pages.js",
     "linked": "node scripts/linked.js"

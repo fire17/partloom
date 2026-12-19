@@ -519,6 +519,14 @@ export function initReferences() {
     get busy() {
       return !!pending
     },
+    snapshot: () => (items.length ? { items, movie, primary } : null),
+    restore(snapshot) {
+      clear()
+      if (snapshot) {
+        primary = snapshot.primary
+        replace(snapshot.items, snapshot.movie)
+      }
+    },
     add,
     clear,
     async append(form) {

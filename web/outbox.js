@@ -43,6 +43,7 @@ export function outbox(sync) {
       button.onclick = async () => {
         await store('delete', job.id)
         pending.delete(job.id)
+        window.dispatchEvent(new CustomEvent('outbox-cancel', { detail: job.id }))
         render()
       }
       item.append(text, button)

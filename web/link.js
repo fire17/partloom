@@ -1,3 +1,4 @@
+import { sharedLink } from './tabs.js'
 import { unpackSTL } from '../shared/packed.js'
 import { generate, stl } from '../shared/geometry.js'
 import { interpret } from '../shared/models.js'
@@ -176,9 +177,15 @@ function resetTransport() {
   endpoint = null
 }
 if (hosted) {
-  window.addEventListener('pagehide', resetTransport)
-  window.addEventListener('offline', resetTransport)
-  document.addEventListener('freeze', resetTransport)
+  window.addEventListener('pagehide', leaveBrowser)
+  window.addEventListener('offline', leaveBrowser)
+  document.addEventListener('freeze', leaveBrowser)
+  window.addEventListener('storage', (e) => {
+    if (e.key === storage && !e.newValue) {
+      leaveBrowser()
+      location.reload()
+    }
+  })
 }
 function disconnect(s = session) {
   if (!s) return
@@ -194,6 +201,7 @@ async function listen(s) {
       const response = await receive(s.conn)
       if (response.change) {
         change()
+        pool?.changed()
         continue
       }
       if (!s.reply) throw Error('Unexpected response')
@@ -404,11 +412,41 @@ export async function remote(path, body, file) {
   if (path === 'export' || path === 'sources') return standalone(path, body)
   await discover()
   if (!linked() || (waiting && path !== 'state')) return standalone(path, body)
+  if (!navigator.locks || typeof BroadcastChannel === 'undefined') return serialized(path, body, file)
+  pool ??= sharedLink(peer, {
+    invoke: serialized,
+    changed: change,
+    close: resetTransport,
+    identify: () => saved?.client,
+    reload: reloadIdentity,
+  })
+  try {
+    const result = await pool.call(path, body, file, !!(invite || pass))
+    if (path === 'state') waiting = !!result.waiting
+    return result
+  } catch (e) {
+    if (e.status === 403 && path === 'state' && !blocked && saved) revoked()
+    throw e
+  }
+}
+let pool
+function reloadIdentity() {
+  try {
+    const record = JSON.parse(localStorage.getItem(storage))
+    if (record?.peer === peer && valid(record.secret) && valid(record.client)) saved = record
+  } catch {}
+}
+function leaveBrowser() {
+  pool?.dispose()
+  pool = null
+  resetTransport()
+}
+function serialized(path, body, file) {
   const epoch = lifecycle
   const next = tail.then(() => {
     // A stale queued download should not hold up reconnection. Let the
     // outbox retain unsent submissions with their original submission IDs.
-    if (epoch !== lifecycle && path !== 'state') throw Error('החיבור מתחדש. נסו שוב.')
+    if (epoch !== lifecycle) throw Error('החיבור מתחדש. נסו שוב.')
     if (blocked) return standalone(path, body)
     return invoke(path, body, file)
   })

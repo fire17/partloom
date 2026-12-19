@@ -27,6 +27,8 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     END;
     CREATE TABLE IF NOT EXISTS sheets(id TEXT, pass INTEGER, png BLOB, PRIMARY KEY(id,pass));
     CREATE TABLE IF NOT EXISTS conversation(job TEXT PRIMARY KEY,prior TEXT);
+    CREATE INDEX IF NOT EXISTS task_parent ON tasks(parent);
+    CREATE INDEX IF NOT EXISTS turn_prior ON conversation(prior);
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
   const archive = designHistory(db)

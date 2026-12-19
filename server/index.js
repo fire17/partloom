@@ -122,16 +122,14 @@ function canDelete(id, owner, sender) {
     'SELECT 1 FROM results WHERE id=? UNION ALL SELECT 1 FROM build_frames WHERE id=? LIMIT 1'
   ).get(id, id)
 }
-function state(owner, sender) {
-  const jobs = sql(
-    'SELECT id,name,status,size,material,color,created FROM jobs ORDER BY created DESC LIMIT 100'
+// Reuse the same per-device receipts, permissions and discovery votes for
+// archived branches. The SQL fragments here are fixed by the server.
+function messageRows(owner, sender, selection, ...values) {
+  return sql(
+    'SELECT id,created,body,reply,draft,mime,(SELECT COUNT(*) FROM frames WHERE frames.id=messages.id) AS frameCount,(SELECT key FROM receipts WHERE receipts.id=messages.id AND device=?) AS submission,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ' +
+      selection
   )
-    .all()
-    .map((j) => ({ ...j, size: JSON.parse(j.size) }))
-  const messages = sql(
-    'SELECT id,created,body,reply,draft,mime,(SELECT COUNT(*) FROM frames WHERE frames.id=messages.id) AS frameCount,(SELECT key FROM receipts WHERE receipts.id=messages.id AND device=?) AS submission,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
-  )
-    .all(sender)
+    .all(sender, ...values)
     .map((m) => ({
       ...m,
       canDelete: canDelete(m.id, owner, sender),
@@ -139,6 +137,58 @@ function state(owner, sender) {
       task: genie.task(m.id, sender),
     }))
     .filter((m) => owner || m.task?.mode !== 'thread')
+}
+function branch(id, sender) {
+  const ids = []
+  while (id && !ids.includes(id) && ids.length < 60) {
+    const task = sql(`SELECT COALESCE(c.prior,t.parent) AS prior FROM tasks t
+      LEFT JOIN conversation c ON c.job=t.id WHERE t.id=? AND t.mode='design'`).get(id)
+    if (!task) break
+    ids.push(id)
+    id = task.prior
+  }
+  ensure(ids.length, 'העבודה לא נמצאה', 404)
+  return messageRows(
+    false,
+    sender,
+    'WHERE id IN (' + ids.map(() => '?').join(',') + ') ORDER BY created DESC,rowid DESC',
+    ...ids
+  )
+}
+// A conversation has one entry per independent branch. Model versions
+// remain under that entry, including when two clients fork the same model.
+function sessions(offset) {
+  const rows = sql(`SELECT m.id,m.created,substr(m.body,1,180) AS body,r.author,
+    t.parent,c.prior,t.revision,json_extract(t.progress,'$.stage') AS stage,
+    substr(json_extract(t.progress,'$.label'),1,120) AS label,
+    EXISTS(SELECT 1 FROM results WHERE results.id=m.id) AS hasFile
+    FROM messages m JOIN tasks t ON m.id=t.id LEFT JOIN receipts r ON m.id=r.id
+    LEFT JOIN conversation c ON c.job=m.id
+    WHERE t.mode='design' AND (t.active>0 OR NOT EXISTS (
+      SELECT 1 FROM tasks child WHERE child.mode='design' AND child.parent=t.id
+      AND NOT EXISTS (SELECT 1 FROM conversation x WHERE x.job=child.id)
+      UNION ALL SELECT 1 FROM conversation WHERE prior=t.id))
+    ORDER BY m.created DESC,m.rowid DESC LIMIT 81 OFFSET ?`).all(offset)
+  return {
+    more: rows.length > 80,
+    items: rows.slice(0, 80).map(({ stage, label, parent, prior, revision, ...m }) => ({
+      ...m,
+      task: { mode: 'design', parent, prior, revision, progress: { stage, label } },
+    })),
+  }
+}
+function state(owner, sender) {
+  const jobs = sql(
+    'SELECT id,name,status,size,material,color,created FROM jobs ORDER BY created DESC LIMIT 100'
+  )
+    .all()
+    .map((j) => ({ ...j, size: JSON.parse(j.size) }))
+  // Keep in-flight designs reachable even if the room has a busy message feed.
+  const messages = messageRows(
+    owner,
+    sender,
+    'WHERE id IN (SELECT id FROM messages ORDER BY created DESC,rowid DESC LIMIT 100) OR id IN (SELECT id FROM tasks WHERE active>0) ORDER BY created DESC,rowid DESC'
+  )
   return {
     jobs,
     messages,
@@ -320,6 +370,8 @@ async function handle(req, res) {
   }
   if (!post && /^\/api\/library(?:\/[0-9]{1,7})?$/.test(path))
     return send(genie.archive.list(Number(path.split('/')[3] || 0)))
+  if (!post && /^\/api\/sessions\/[0-9]{1,7}$/.test(path))
+    return send(sessions(Number(path.split('/')[3])))
   if (!post && path === '/api/state')
     return send({ ...state(owner, sender), hostOnly, room: genie.room.status(device, owner) })
   if (!post && path === '/api/events') {
@@ -410,12 +462,13 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|frames\/[0-7]|views\/[1-3])$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|lineage|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|frames\/[0-7]|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
     if (kind === 'messages') {
       ensure(owner || !genie.isPrivate(id), 'Private conversation', 403)
+      if (!post && action === 'lineage') return send({ messages: branch(id, sender) })
       if (post && ['vote', 'pick'].includes(action)) {
         const { item, value } = await json(req)
         ensure(typeof item === 'string' && genie.task(id)?.mode === 'design', 'אין תוצאות כאלה', 404)

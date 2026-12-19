@@ -351,7 +351,9 @@ function fields() {
   }
 }
 window.addEventListener('studio-photo', lockActions)
-const temporaryView = () => editingCode || !!preview || !!$('#discoveryScene:not([hidden])')
+const emptyWork = () => $('#studio').classList.contains('emptyWork')
+const temporaryView = () =>
+  emptyWork() || editingCode || !!preview || !!$('#discoveryScene:not([hidden])')
 function lockActions() {
   const blocked = temporaryView()
   $('#download').disabled = blocked || downloading || (!!invalid && !source)
@@ -385,6 +387,7 @@ function select(m, draft = null, file = null, preserveView = false, reset = fals
     selectedByUser = true
     window.dispatchEvent(new Event('studio-select'))
   }
+  $('#studio').classList.remove('emptyWork')
   const retain = preserveView && page === 'studio'
 
   model = m
@@ -477,7 +480,7 @@ document.ondrop = (e) => {
   if (f && /\.stl$/i.test(f.name)) openFile(f)
 }
 function draft() {
-  if (source || invalid) return null
+  if (emptyWork() || source || invalid) return null
   return { id: model.id, p: { ...p }, color }
 }
 async function prepare(action) {
@@ -600,9 +603,38 @@ const { sync, reviewVersion, restoreCode, codeSource } = initRequests(
     showPreview,
     showMesh,
     codeView,
-    originalMesh: () => source,
+    clearWork() {
+      window.dispatchEvent(new Event('studio-select'))
+      selectedByUser = false
+      $('#studio').classList.add('emptyWork')
+      $('#review').hidden = true
+      $('#review').removeAttribute('data-version')
+      $('#review').replaceChildren()
+      shelf.begin()
+      showPreview(null)
+      resetCamera()
+      window.dispatchEvent(new Event('studio-changed'))
+    },
+    captureView: () => ({
+      view: { ...view },
+      camera: $('#camera').selectedIndex,
+      color,
+      scale: source ? p?.scale : 100,
+    }),
+    restoreView(snapshot) {
+      if (!snapshot?.view) return
+      view = { ...snapshot.view }
+      $('#camera').selectedIndex = snapshot.camera
+      if (colors[snapshot.color]) selectColor(snapshot.color)
+      for (const key of ['grid', 'wire', 'xray'])
+        $('#' + key).setAttribute('aria-pressed', String(!!view[key]))
+      $('#xrayTools').hidden = !view.xray
+      if (view.opacity) $('#opacity').value = String(100 * view.opacity)
+      draw()
+    },
+    originalMesh: () => (emptyWork() ? null : source),
     scene: () =>
-      model && mesh
+      !emptyWork() && model && mesh
         ? { title: name, scale: source ? p.scale : 100, mesh, selected: selectedByUser }
         : null,
   }

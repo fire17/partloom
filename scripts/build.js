@@ -23,7 +23,9 @@ writeFileSync(
     '\n' +
     readFileSync('web/section.css', 'utf8') +
     '\n' +
-    readFileSync('web/motion.css', 'utf8')
+    readFileSync('web/motion.css', 'utf8') +
+    '\n' +
+    readFileSync('web/sessions.css', 'utf8')
 )
 for (const subset of ['latin', 'hebrew'])
   copyFileSync(

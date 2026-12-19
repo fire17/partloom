@@ -65,23 +65,24 @@ export class IrohLink {
 `
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
 try {
-  const p = await browser.newPage({
+  const context = await browser.newContext({
     serviceWorkers: 'block',
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
   })
-  p.setDefaultTimeout(15000)
+  context.setDefaultTimeout(15000)
+  const p = await context.newPage()
   let imports = 0,
     lookups = 0
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.addInitScript(() => {
+  await context.addInitScript(() => {
     window.testNetwork = !sessionStorage.getItem('testOffline')
     window.connections = 0
     window.receipts = []
   })
-  await p.route('**/*', (route) => {
+  await context.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin + '/' !== site) return route.abort()
     if (url.pathname === '/room.json') {
@@ -134,6 +135,28 @@ try {
   assert.equal(receipts.length, 1)
   assert.match(receipts[0][0], /^[0-9a-f-]{36}$/)
   assert.equal(receipts[0][1], 'sample queued while disconnected')
+  // A second tab must not bind a second endpoint to the same identity.
+  // Submit through the first tab, then close it and take over the connection.
+  const other = await context.newPage()
+  other.on('pageerror', (e) => errors.push(e.message))
+  await other.goto(site)
+  await other.waitForSelector('#link.online')
+  assert.equal(await other.evaluate(() => window.connections), 0)
+  await other.click('#newWork')
+  await other.fill('#idea', 'second tab via shared transport')
+  await other.click('.send')
+  await p.waitForFunction(() => window.receipts.length === 2)
+  await other.waitForFunction(() => !document.querySelector('#outbox button'))
+  assert.equal(await p.evaluate(() => window.receipts[1][1]), 'second tab via shared transport')
+  await p.close()
+  await other.waitForFunction(() => window.connections === 1)
+  await other.waitForSelector('#link.online')
+  await other.click('#newWork')
+  await other.fill('#idea', 'second tab after takeover')
+  await other.click('.send')
+  await other.waitForFunction(() => window.receipts.length === 1)
+  assert.equal(await other.evaluate(() => window.receipts[0][1]), 'second tab after takeover')
+  console.log('Shared relay, form delivery and takeover after the first tab closed passed')
   assert.deepEqual(errors, [])
   console.log('Discovery, connector retries, freeze, offline reload and single outbox delivery passed')
 } finally {

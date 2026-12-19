@@ -1,0 +1,308 @@
+#workBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: none;
+  height: 48px;
+  background: #1b1c20;
+  border-bottom: 1px solid var(--line);
+  padding: 0 clamp(12px, 1.4vw, 24px);
+}
+#workBar button {
+  white-space: nowrap;
+  gap: 7px;
+  font-size: 0.88rem;
+}
+#workBar svg {
+  width: 16px;
+  height: 16px;
+}
+#newWork,
+#allWork {
+  flex: none;
+  height: 34px;
+}
+#newWork {
+  color: #ffab78;
+}
+#newWork:hover {
+  color: #ffd5bd;
+}
+#allWork {
+  color: #d0d1d8;
+}
+#allWork:hover {
+  color: var(--orange);
+}
+#workCount {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #1c3b40;
+  color: #88eee6;
+  font-size: 0.79rem;
+}
+#workTabs {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow: auto;
+  height: 100%;
+  scrollbar-width: none;
+}
+#workTabs::-webkit-scrollbar {
+  display: none;
+}
+.workItem {
+  text-align: start;
+  justify-content: flex-start;
+  min-width: 0;
+  gap: 12px;
+  flex: 1;
+  overflow: hidden;
+}
+.workItem span {
+  min-width: 0;
+}
+.workItem bdi,
+.workItem small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workItem bdi {
+  font-weight: 550;
+}
+.workItem small {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: #b2b5c2;
+}
+.workItem[aria-pressed='true'] bdi {
+  color: #ffb184;
+}
+.workDot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #9d9fab;
+}
+.workDot.busy {
+  background: #74eee0;
+  box-shadow: 0 0 0 4px #69ecd518;
+}
+.workDot.done {
+  background: #7fc9a0;
+}
+.workDot.issue {
+  background: #ed906d;
+}
+.workDot.reply {
+  background: #95b6f1;
+}
+#workTabs button {
+  flex: 0 0 auto;
+  max-width: min(225px, 100%);
+  padding: 2px 14px 0;
+  border-bottom: 2px solid transparent;
+}
+#workTabs button[aria-pressed='true'] {
+  background: #ff954610;
+  border-color: var(--orange);
+}
+#workTabs button:hover {
+  background: #ffffff09;
+}
+#workTabs small {
+  flex: none;
+  color: #8ce3db;
+}
+#workTabs bdi {
+  max-width: 150px;
+}
+#dialog:has(#workList) {
+  width: min(570px, 94vw);
+}
+.workFilters,
+#workList > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workFilters {
+  margin-bottom: 12px;
+}
+.workFilters input {
+  flex: 1;
+  width: 0;
+}
+.workFilters button {
+  height: 42px;
+  flex: none;
+}
+.workFilters button[aria-pressed='true'] {
+  color: #87f1e5;
+  border-color: #5eacac;
+  background: #193539;
+}
+#workList {
+  max-height: 54dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#workList > div,
+#workQueue button {
+  border-bottom: 1px solid var(--line);
+}
+#workList a {
+  color: #c3c6cd;
+  width: 40px;
+  height: 44px;
+  flex: none;
+}
+#workList a:hover {
+  color: var(--orange);
+}
+#workList .workItem,
+#workQueue .workItem {
+  padding: 12px 6px;
+  width: 100%;
+  border-radius: 6px;
+}
+#workList .workItem:hover,
+#workQueue .workItem:hover {
+  background: #ffffff08;
+}
+#workMore {
+  margin-top: 14px;
+  width: 100%;
+}
+#workHome,
+#workQueue {
+  display: none;
+}
+.emptyWork #workQueue {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  margin-bottom: 16px;
+}
+#workQueue h2 {
+  margin-bottom: 7px;
+}
+#workQueue p {
+  color: var(--soft);
+}
+.emptyWork .controls > :is(.sectionTitle, .finish, .designTools, #inspectModel, #params, #openCode),
+.emptyWork .actions > :is(#enqueue, #download, #warning),
+.emptyWork:not(.previewing) .stage > :is(.scene, .views, .title, .rail, #axes, #xrayTools),
+.emptyWork #rename,
+.emptyWork #detach {
+  display: none;
+}
+#studio.emptyWork:not(.previewing):not(:has(#discoveryScene:not([hidden]))) #workHome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  position: absolute;
+  top: 37%;
+  transform: translateY(-50%);
+  width: min(80%, 490px);
+  pointer-events: none;
+}
+#workHome svg {
+  width: 48px;
+  height: 48px;
+  color: var(--orange);
+  stroke-width: 1.2;
+  margin-bottom: 6px;
+}
+#workHome p {
+  color: #c7c9d2;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+@media (max-width: 860px) {
+  #workBar {
+    gap: 9px;
+    height: 45px;
+    padding-inline: 12px;
+  }
+  #studio.editingCode:not(.big) #workBar,
+  .big #workBar {
+    display: none;
+  }
+  #workTabs button {
+    padding-inline: 10px;
+  }
+  #workTabs bdi {
+    max-width: unset;
+  }
+  #workQueue .workItem:nth-child(n + 4) {
+    display: none;
+  }
+  .emptyWork .shelf {
+    order: 1;
+  }
+}
+@media (max-width: 620px) {
+  #workTabs small {
+    display: none;
+  }
+  #workBar button {
+    gap: 6px;
+  }
+  #workHome svg {
+    width: 38px;
+    height: 38px;
+  }
+  #workHome p {
+    -webkit-line-clamp: 2;
+    font-size: 0.93rem;
+  }
+}
+#workTabs {
+  mask-image: linear-gradient(to right, transparent, #000 14px, #000 100%);
+}
+#workTabs button:last-child {
+  margin-inline-end: 12px;
+}
+@media (max-width: 620px) {
+  #workTabs {
+    mask-image: none;
+    scroll-snap-type: x mandatory;
+  }
+  #allWork > svg:first-child {
+    display: none;
+  }
+  #allWork {
+    font-size: 0.82rem;
+  }
+  #workTabs button {
+    scroll-snap-align: start;
+    flex: 0 0 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+@media (max-width: 355px) {
+  #allWork span {
+    display: none;
+  }
+  #allWork > svg:first-child {
+    display: inline;
+  }
+}

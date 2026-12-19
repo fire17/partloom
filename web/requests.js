@@ -1,3 +1,4 @@
+import { sessions } from './sessions.js'
 import { conversation } from './conversation.js'
 import { liveStudio, seeViews } from './live.js'
 import { initCommons } from './commons.js'
@@ -46,6 +47,19 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     displayModel,
     available: () => online || member(),
   })
+  let recent = [],
+    archive = []
+  const work = sessions({
+    studio,
+    live,
+    chat,
+    refs,
+    navigate,
+    hydrate(rows) {
+      archive = rows
+      showMessages(recent)
+    },
+  })
   const code = initCodeMode(studio, sendDesign, live.detach, () =>
     $('#review').hidden
       ? null
@@ -57,11 +71,15 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     const selected = $('#mode').value
     form.set('reasoning', ['medium', 'max'].includes(selected) ? selected : 'high')
     const result = await outbound.send(form)
+    work.submitted(id, form.get('body'))
     live.follow(id)
     chat.reset()
     if (page() !== 'studio') navigate('studio')
-    if (result.stored && !online) toast('נשמר במכשיר · יישלח כשהחיבור יחזור')
-    else await sync()
+    // The persistent outbox requests a refresh on delivery. Do not tie up
+    // the composer while waiting for an unrelated download on the link.
+    if (result.stored) {
+      if (!online) toast('נשמר במכשיר · יישלח כשהחיבור יחזור')
+    } else await sync()
   }
   function reviewVersion(id, el) {
     const m = currentMessages.find((x) => x.id === id)
@@ -331,8 +349,13 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         })
     )
   }
-  function showMessages(messages) {
+  function showMessages(rows) {
+    recent = rows
+    const ids = new Set(rows.map((m) => m.id))
+    archive = archive.filter((m) => !ids.has(m.id))
+    const messages = [...rows, ...archive]
     currentMessages = messages
+    work.refresh(messages)
     chat.refresh(messages)
     live.refresh(messages)
     if (!$('#review').hidden) reviewVersion($('#review').dataset.version, $('#review'))
@@ -544,8 +567,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       button.onclick = () => chat.show(button.dataset.discover, true)
     for (const button of $$('[data-watch]'))
       button.onclick = () => {
-        live.follow(button.dataset.watch)
-        navigate('studio')
+        void work.select(button.dataset.watch)
       }
     for (const button of $$('[data-stop]'))
       button.onclick = async () => {
@@ -699,6 +721,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       lastSync = Date.now()
       ai = s.ai
       showStatus(s)
+      work.available(s.genie?.enabled || member())
       studio.shelf.sync(s)
       online = !!s.genie?.enabled
       code.available(online)
@@ -722,7 +745,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       })
       const msg = JSON.stringify(s.messages),
         jobs = JSON.stringify(s.jobs)
-      if (msg !== last?.msg) {
+      if (msg !== last?.msg || online !== last?.online) {
         if (last && page() !== 'requests') $('#unread').hidden = !s.messages.length
         if (
           last &&
@@ -738,7 +761,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         showMessages(s.messages)
       }
       if (jobs !== last?.jobs) showJobs(s.jobs)
-      last = { msg, jobs, active }
+      last = { msg, jobs, active, online }
     } catch (e) {
       if (id !== version) return
       online = false

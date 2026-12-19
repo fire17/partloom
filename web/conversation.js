@@ -287,6 +287,25 @@ export function conversation({ studio, live, sync, sendDesign, navigate, display
   return {
     prepare,
     show,
+    clear() {
+      saved = undefined
+      discovery.hide()
+      peek = lastAnswer = undefined
+      strategy.value = 'auto'
+      enabled = true
+      remember()
+      paint()
+    },
+    restore(model, turn, scale) {
+      if (model) {
+        saved = { id: model.id, turn: turn?.id, scale, restoring: true }
+        live.follow(model.id)
+      } else {
+        if (turn?.reply && !turn.task.discovery) lastAnswer = turn
+        if (turn?.task.discovery) discovery.watch(turn.id)
+        paint()
+      }
+    },
     refresh(all) {
       messages = all
       if (saved && !saved.restoring && all.length) {

@@ -58,7 +58,7 @@ def call(header, payload, scope, peer):
     verb = header["method"]
     path = header["path"]
     if verb == "GET":
-        allow = r"(?:state|library(?:/[0-9]{1,7})?|sources|vehicles\?q=[%a-zA-Z0-9._~!()*'+-]{0,1500}|messages/[\da-f-]{36}/(?:media|result|preview|cover|history(?:/[0-9]{1,6})?|program|origin|(?:original|asset|candidate)/[\da-f-]{36}|frames/[0-7]|views/[1-3])|jobs/[\da-f-]{36}/file)"
+        allow = r"(?:state|sessions/[0-9]{1,7}|library(?:/[0-9]{1,7})?|sources|vehicles\?q=[%a-zA-Z0-9._~!()*'+-]{0,1500}|messages/[\da-f-]{36}/(?:media|result|preview|cover|history(?:/[0-9]{1,6})?|program|origin|lineage|(?:original|asset|candidate)/[\da-f-]{36}|frames/[0-7]|views/[1-3])|jobs/[\da-f-]{36}/file)"
     elif verb == "POST":
         allow = r"(?:room|messages|cad|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop|vote|pick))"
     else:

@@ -11,7 +11,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=28be05c448a2" />
+    <link rel="stylesheet" href="/style.css?v=b1889eecf4c3" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   </head>
   <body>
@@ -43,7 +43,22 @@
     </header>
     <main id="studio">
       <div class="workspace">
+        <div id="workBar" role="group" aria-label="עבודות בסטודיו" hidden>
+          <button id="newWork" title="עבודה חדשה בלי לעצור את העבודות הפתוחות">
+            <i data-i="Plus"></i>עבודה חדשה
+          </button>
+          <div id="workTabs" aria-label="עבודות אחרונות"></div>
+          <button id="allWork" aria-label="כל העבודות" title="כל העבודות" aria-haspopup="dialog">
+            <i data-i="Layers"></i><span>כל העבודות</span><b id="workCount" hidden></b
+            ><i data-i="ChevronDown"></i>
+          </button>
+        </div>
         <section class="stage" aria-label="משטח עבודה">
+          <div id="workHome">
+            <i data-i="Box"></i>
+            <h2 id="workHeadline">עבודה חדשה</h2>
+            <p id="workHint" dir="auto">תארו מה לבנות, צרפו תמונה או בחרו דגם מהקטלוג</p>
+          </div>
           <div class="title">
             <div>
               <h1 id="modelName" dir="auto">אגרטל ספירלי</h1>
@@ -276,6 +291,10 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
           </div>
         </section>
         <div class="controls">
+          <section id="workQueue">
+            <h2>עבודות בסדנה</h2>
+            <div></div>
+          </section>
           <div class="sectionTitle">
             <h2><i data-i="SlidersHorizontal"></i>הגדרות המודל</h2>
             <button id="reset" title="איפוס הגדרות" aria-label="איפוס הגדרות">
@@ -465,6 +484,6 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=bde0802f4737"></script>
+    <script type="module" src="/main.js?v=818f3cf1e707"></script>
   </body>
 </html>

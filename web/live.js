@@ -104,6 +104,7 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
     shown
   function follow(token) {
     if (token) window.dispatchEvent(new CustomEvent('studio-follow', { detail: token }))
+    else $('#live').hidden = true
     if (shown) showPreview(null)
     shelf?.live(null)
     shown = undefined
@@ -193,13 +194,16 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
     if (previous && !current()) end()
     const mine = current()
     const live = $('#live')
-    const active = mine || (!target && list.find((m) => running(m.task)))
+    // Other designs belong in the work switcher. Never cover another
+    // session's composer with the most recent background design.
+    const active = mine || (!target && list.find((m) => m.task?.mode === 'thread' && running(m.task)))
     live.classList.toggle('backgroundTask', !!active && !mine)
     live.hidden = !active || !running(active.task)
     if (mine && !running(mine.task)) {
       if ($('#dialog').open && $('#liveDetails')) $('#dialog').close()
       if (mine.hasFile) void frame(mine)
       else {
+        if ($('#studio').hidden) return
         end()
         if (!$('#studio').hidden) {
           window.dispatchEvent(new CustomEvent('studio-answer', { detail: mine }))
@@ -251,6 +255,7 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
       details.querySelector('details').open = expanded
     }
     if (mine) {
+      $('#watch').hidden = false
       $('#watchPass').textContent = stage + ' · סבב ' + (p.pass || 1)
       $('#watchLabel').textContent = p.label
       void frame(mine)
