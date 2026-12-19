@@ -1,3 +1,4 @@
+import {hosted} from './link.js'
 import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
 import { measure } from './measure.js'
 import { modelById } from '../shared/models.js'
@@ -234,13 +235,13 @@ export function initRequests(navigate, page, current, open, openFile) {
       const s = await api('state')
       if (id !== version) return
       ai = s.ai
-      if (!events) {
+      if (!events && !hosted) {
         events = new EventSource('/api/events')
         events.onmessage = sync
         events.onopen = sync
       }
       $$('.connection').forEach((el) => {
-        el.textContent = s.bridge ? 'גשר מחובר' : 'גשר מנותק'
+        el.textContent = s.offline ? 'מצב מקומי' : s.bridge ? 'גשר מחובר' : 'גשר מנותק'
         el.classList.toggle('online', s.bridge)
       })
       const msg = JSON.stringify(s.messages),

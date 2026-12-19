@@ -16,7 +16,8 @@
     "check": "npm run build && npm test",
     "share": "node scripts/share.js",
     "browser": "node test/browser.mjs",
-    "format": "prettier --write 'web/*.{html,css,js}' 'shared/*.js' 'test/*.{js,mjs}' 'scripts/*.js' 'server/*.js' 'bridge/*.{mjs,js}'"
+    "format": "prettier --write 'web/*.{html,css,js}' 'shared/*.js' 'test/*.{js,mjs}' 'scripts/*.js' 'server/*.js' 'bridge/*.{mjs,js}'",
+    "pages": "npm run build && node scripts/pages.js"
   },
   "devDependencies": {
     "@fontsource-variable/heebo": "5.3.1",
