@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T12:05:57Z",
+  "generatedAt": "2026-12-19T20:05:26Z",
   "title": "Design System: Partloom",
   "extensions": {
     "colorMeta": {
@@ -8,14 +8,14 @@
         "role": "primary",
         "displayName": "Filament orange",
         "tonalRamp": [
-          "oklch(15% 0.1611 47.84)",
-          "oklch(26% 0.1611 47.84)",
-          "oklch(38% 0.1611 47.84)",
-          "oklch(49% 0.1611 47.84)",
-          "oklch(61% 0.1611 47.84)",
-          "oklch(72% 0.1611 47.84)",
-          "oklch(84% 0.1611 47.84)",
-          "oklch(95% 0.1611 47.84)"
+          "oklch(15% 0.1438 48.91)",
+          "oklch(26% 0.1438 48.91)",
+          "oklch(38% 0.1438 48.91)",
+          "oklch(49% 0.1438 48.91)",
+          "oklch(61% 0.1438 48.91)",
+          "oklch(72% 0.1438 48.91)",
+          "oklch(84% 0.1438 48.91)",
+          "oklch(95% 0.1438 48.91)"
         ]
       },
       "orange-hover": {
@@ -30,6 +30,48 @@
           "oklch(72% 0.1351 51.14)",
           "oklch(84% 0.1351 51.14)",
           "oklch(95% 0.1351 51.14)"
+        ]
+      },
+      "cut": {
+        "role": "secondary",
+        "displayName": "Inspection cyan",
+        "tonalRamp": [
+          "oklch(15% 0.1025 181.57)",
+          "oklch(26% 0.1025 181.57)",
+          "oklch(38% 0.1025 181.57)",
+          "oklch(49% 0.1025 181.57)",
+          "oklch(61% 0.1025 181.57)",
+          "oklch(72% 0.1025 181.57)",
+          "oklch(84% 0.1025 181.57)",
+          "oklch(95% 0.1025 181.57)"
+        ]
+      },
+      "cut-selected": {
+        "role": "secondary",
+        "displayName": "Deep teal",
+        "tonalRamp": [
+          "oklch(15% 0.0421 192.91)",
+          "oklch(26% 0.0421 192.91)",
+          "oklch(38% 0.0421 192.91)",
+          "oklch(49% 0.0421 192.91)",
+          "oklch(61% 0.0421 192.91)",
+          "oklch(72% 0.0421 192.91)",
+          "oklch(84% 0.0421 192.91)",
+          "oklch(95% 0.0421 192.91)"
+        ]
+      },
+      "online": {
+        "role": "secondary",
+        "displayName": "Connected mint",
+        "tonalRamp": [
+          "oklch(15% 0.1318 161.53)",
+          "oklch(26% 0.1318 161.53)",
+          "oklch(38% 0.1318 161.53)",
+          "oklch(49% 0.1318 161.53)",
+          "oklch(61% 0.1318 161.53)",
+          "oklch(72% 0.1318 161.53)",
+          "oklch(84% 0.1318 161.53)",
+          "oklch(95% 0.1318 161.53)"
         ]
       },
       "ink": {
@@ -50,47 +92,103 @@
         "role": "neutral",
         "displayName": "Graphite",
         "tonalRamp": [
-          "oklch(15% 0.0062 271.09)",
-          "oklch(26% 0.0062 271.09)",
-          "oklch(38% 0.0062 271.09)",
-          "oklch(49% 0.0062 271.09)",
-          "oklch(61% 0.0062 271.09)",
-          "oklch(72% 0.0062 271.09)",
-          "oklch(84% 0.0062 271.09)",
-          "oklch(95% 0.0062 271.09)"
+          "oklch(15% 0.0094 255.63)",
+          "oklch(26% 0.0094 255.63)",
+          "oklch(38% 0.0094 255.63)",
+          "oklch(49% 0.0094 255.63)",
+          "oklch(61% 0.0094 255.63)",
+          "oklch(72% 0.0094 255.63)",
+          "oklch(84% 0.0094 255.63)",
+          "oklch(95% 0.0094 255.63)"
         ]
       },
       "panel": {
         "role": "neutral",
         "displayName": "Inspector gray",
         "tonalRamp": [
-          "oklch(15% 0.0079 274.58)",
-          "oklch(26% 0.0079 274.58)",
-          "oklch(38% 0.0079 274.58)",
-          "oklch(49% 0.0079 274.58)",
-          "oklch(61% 0.0079 274.58)",
-          "oklch(72% 0.0079 274.58)",
-          "oklch(84% 0.0079 274.58)",
-          "oklch(95% 0.0079 274.58)"
+          "oklch(15% 0.0114 254.07)",
+          "oklch(26% 0.0114 254.07)",
+          "oklch(38% 0.0114 254.07)",
+          "oklch(49% 0.0114 254.07)",
+          "oklch(61% 0.0114 254.07)",
+          "oklch(72% 0.0114 254.07)",
+          "oklch(84% 0.0114 254.07)",
+          "oklch(95% 0.0114 254.07)"
         ]
       },
       "surface": {
         "role": "neutral",
         "displayName": "Control gray",
         "tonalRamp": [
-          "oklch(15% 0.0112 278.12)",
-          "oklch(26% 0.0112 278.12)",
-          "oklch(38% 0.0112 278.12)",
-          "oklch(49% 0.0112 278.12)",
-          "oklch(61% 0.0112 278.12)",
-          "oklch(72% 0.0112 278.12)",
-          "oklch(84% 0.0112 278.12)",
-          "oklch(95% 0.0112 278.12)"
+          "oklch(15% 0.0188 258.37)",
+          "oklch(26% 0.0188 258.37)",
+          "oklch(38% 0.0188 258.37)",
+          "oklch(49% 0.0188 258.37)",
+          "oklch(61% 0.0188 258.37)",
+          "oklch(72% 0.0188 258.37)",
+          "oklch(84% 0.0188 258.37)",
+          "oklch(95% 0.0188 258.37)"
+        ]
+      },
+      "dock": {
+        "role": "neutral",
+        "displayName": "Toolbar graphite",
+        "tonalRamp": [
+          "oklch(15% 0.0160 252.43)",
+          "oklch(26% 0.0160 252.43)",
+          "oklch(38% 0.0160 252.43)",
+          "oklch(49% 0.0160 252.43)",
+          "oklch(61% 0.0160 252.43)",
+          "oklch(72% 0.0160 252.43)",
+          "oklch(84% 0.0160 252.43)",
+          "oklch(95% 0.0160 252.43)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Toolbar edge",
+        "tonalRamp": [
+          "oklch(15% 0.0202 254.08)",
+          "oklch(26% 0.0202 254.08)",
+          "oklch(38% 0.0202 254.08)",
+          "oklch(49% 0.0202 254.08)",
+          "oklch(61% 0.0202 254.08)",
+          "oklch(72% 0.0202 254.08)",
+          "oklch(84% 0.0202 254.08)",
+          "oklch(95% 0.0202 254.08)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Recessed graphite",
+        "tonalRamp": [
+          "oklch(15% 0.0126 248.45)",
+          "oklch(26% 0.0126 248.45)",
+          "oklch(38% 0.0126 248.45)",
+          "oklch(49% 0.0126 248.45)",
+          "oklch(61% 0.0126 248.45)",
+          "oklch(72% 0.0126 248.45)",
+          "oklch(84% 0.0126 248.45)",
+          "oklch(95% 0.0126 248.45)"
+        ]
+      },
+      "strip": {
+        "role": "neutral",
+        "displayName": "Header and shelf",
+        "tonalRamp": [
+          "oklch(15% 0.0115 254.08)",
+          "oklch(26% 0.0115 254.08)",
+          "oklch(38% 0.0115 254.08)",
+          "oklch(49% 0.0115 254.08)",
+          "oklch(61% 0.0115 254.08)",
+          "oklch(72% 0.0115 254.08)",
+          "oklch(84% 0.0115 254.08)",
+          "oklch(95% 0.0115 254.08)"
         ]
       },
       "tile": {
         "role": "neutral",
-        "displayName": "Thumbnail gray",
+        "displayName": "Catalog gray",
         "tonalRamp": [
           "oklch(15% 0.0113 278.07)",
           "oklch(26% 0.0113 278.07)",
@@ -106,70 +204,56 @@
         "role": "neutral",
         "displayName": "Warm graphite",
         "tonalRamp": [
-          "oklch(15% 0.0168 42.96)",
-          "oklch(26% 0.0168 42.96)",
-          "oklch(38% 0.0168 42.96)",
-          "oklch(49% 0.0168 42.96)",
-          "oklch(61% 0.0168 42.96)",
-          "oklch(72% 0.0168 42.96)",
-          "oklch(84% 0.0168 42.96)",
-          "oklch(95% 0.0168 42.96)"
+          "oklch(15% 0.0172 55.60)",
+          "oklch(26% 0.0172 55.60)",
+          "oklch(38% 0.0172 55.60)",
+          "oklch(49% 0.0172 55.60)",
+          "oklch(61% 0.0172 55.60)",
+          "oklch(72% 0.0172 55.60)",
+          "oklch(84% 0.0172 55.60)",
+          "oklch(95% 0.0172 55.60)"
         ]
       },
       "line": {
         "role": "neutral",
         "displayName": "Divider gray",
         "tonalRamp": [
-          "oklch(15% 0.0109 271.07)",
-          "oklch(26% 0.0109 271.07)",
-          "oklch(38% 0.0109 271.07)",
-          "oklch(49% 0.0109 271.07)",
-          "oklch(61% 0.0109 271.07)",
-          "oklch(72% 0.0109 271.07)",
-          "oklch(84% 0.0109 271.07)",
-          "oklch(95% 0.0109 271.07)"
+          "oklch(15% 0.0170 251.81)",
+          "oklch(26% 0.0170 251.81)",
+          "oklch(38% 0.0170 251.81)",
+          "oklch(49% 0.0170 251.81)",
+          "oklch(61% 0.0170 251.81)",
+          "oklch(72% 0.0170 251.81)",
+          "oklch(84% 0.0170 251.81)",
+          "oklch(95% 0.0170 251.81)"
         ]
       },
       "soft": {
         "role": "neutral",
         "displayName": "Soft gray",
         "tonalRamp": [
-          "oklch(15% 0.0150 268.45)",
-          "oklch(26% 0.0150 268.45)",
-          "oklch(38% 0.0150 268.45)",
-          "oklch(49% 0.0150 268.45)",
-          "oklch(61% 0.0150 268.45)",
-          "oklch(72% 0.0150 268.45)",
-          "oklch(84% 0.0150 268.45)",
-          "oklch(95% 0.0150 268.45)"
+          "oklch(15% 0.0173 250.88)",
+          "oklch(26% 0.0173 250.88)",
+          "oklch(38% 0.0173 250.88)",
+          "oklch(49% 0.0173 250.88)",
+          "oklch(61% 0.0173 250.88)",
+          "oklch(72% 0.0173 250.88)",
+          "oklch(84% 0.0173 250.88)",
+          "oklch(95% 0.0173 250.88)"
         ]
       },
       "text": {
         "role": "neutral",
         "displayName": "Chalk",
         "tonalRamp": [
-          "oklch(15% 0.0027 286.35)",
-          "oklch(26% 0.0027 286.35)",
-          "oklch(38% 0.0027 286.35)",
-          "oklch(49% 0.0027 286.35)",
-          "oklch(61% 0.0027 286.35)",
-          "oklch(72% 0.0027 286.35)",
-          "oklch(84% 0.0027 286.35)",
-          "oklch(95% 0.0027 286.35)"
-        ]
-      },
-      "online": {
-        "role": "secondary",
-        "displayName": "Connected mint",
-        "tonalRamp": [
-          "oklch(15% 0.1318 161.53)",
-          "oklch(26% 0.1318 161.53)",
-          "oklch(38% 0.1318 161.53)",
-          "oklch(49% 0.1318 161.53)",
-          "oklch(61% 0.1318 161.53)",
-          "oklch(72% 0.1318 161.53)",
-          "oklch(84% 0.1318 161.53)",
-          "oklch(95% 0.1318 161.53)"
+          "oklch(15% 0.0034 247.86)",
+          "oklch(26% 0.0034 247.86)",
+          "oklch(38% 0.0034 247.86)",
+          "oklch(49% 0.0034 247.86)",
+          "oklch(61% 0.0034 247.86)",
+          "oklch(72% 0.0034 247.86)",
+          "oklch(84% 0.0034 247.86)",
+          "oklch(95% 0.0034 247.86)"
         ]
       }
     },
@@ -192,7 +276,7 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Parameter and material labels"
+        "purpose": "Dimension labels and values"
       },
       "button": {
         "displayName": "Button",
@@ -200,19 +284,36 @@
       },
       "primary": {
         "displayName": "Primary",
-        "purpose": "Primary actions"
+        "purpose": "Print queue action"
+      },
+      "inspector": {
+        "displayName": "Inspector",
+        "purpose": "Studio section headings"
+      },
+      "tool": {
+        "displayName": "Tool",
+        "purpose": "Camera and inspection controls"
+      },
+      "export": {
+        "displayName": "Export",
+        "purpose": "STL and CAD downloads"
       }
     },
     "shadows": [
       {
-        "name": "rail",
-        "value": "0 4px 12px #0002",
-        "purpose": "Camera tools above the grid."
+        "name": "toolbar",
+        "value": "0 4px 14px #050a1026",
+        "purpose": "Camera and inspection controls above the grid."
       },
       {
-        "name": "composer",
-        "value": "0 6px 14px #06081147",
-        "purpose": "Request field above the stage."
+        "name": "plane-grip",
+        "value": "0 3px 12px #08111160",
+        "purpose": "Draggable grip on the selected plane."
+      },
+      {
+        "name": "lower-panel",
+        "value": "0 5px 18px #080b0e38",
+        "purpose": "Request field or clipping controls below the toolbar."
       },
       {
         "name": "dialog",
@@ -235,6 +336,11 @@
         "name": "button-press",
         "value": "translateY(1px)",
         "purpose": "Pressed buttons."
+      },
+      {
+        "name": "cut-in",
+        "value": "0.18s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Reveal the cut panel with a short clip and fade when motion is allowed."
       }
     ],
     "breakpoints": [
@@ -247,16 +353,28 @@
         "value": "860px"
       },
       {
+        "name": "compact-zoom-width",
+        "value": "545px"
+      },
+      {
+        "name": "text-navigation-width",
+        "value": "475px"
+      },
+      {
         "name": "small-phone-width",
         "value": "420px"
       },
       {
-        "name": "narrow-phone-width",
-        "value": "370px"
+        "name": "narrow-toolbar-width",
+        "value": "364px"
       },
       {
-        "name": "compact-height-at-width-861px-and-up",
-        "value": "820px"
+        "name": "compact-shelf-height-at-width-861px-and-up",
+        "value": "805px"
+      },
+      {
+        "name": "expanded-landscape-height",
+        "value": "500px"
       }
     ]
   },
@@ -267,7 +385,7 @@
       "refersTo": "button-primary",
       "description": "Main action in the inspector.",
       "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-primary\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\"/><path d=\"M20.7 3.3 9.34 14.66\"/></svg>הוספה לתור ההדפסה</button>",
-      "css": ".ds-primary{font:700 15.6px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-primary svg{width:19px;height:19px;flex:none}.ds-primary:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}.ds-primary{min-height:45px;border-radius:9px;padding:0 17px;background:var(--orange,#ff8b4a);color:#21150e}.ds-primary svg{transform:scaleX(-1)}.ds-primary:hover{background:#ffa066}"
+      "css": ".ds-primary{font:700 14.55px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-primary svg{width:19px;height:19px;flex:none}.ds-primary:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}.ds-primary{height:41px;border-radius:9px;padding:0 17px;background:var(--orange,#ff985e);color:#21150e}.ds-primary svg{transform:scaleX(-1)}.ds-primary:hover{background:#ffa066}@media(max-width:860px){.ds-primary{padding:0 12px}}"
     },
     {
       "name": "Download action",
@@ -275,7 +393,7 @@
       "refersTo": "button-outline",
       "description": "Secondary action for an STL export.",
       "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-outline\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/></svg>הורדת STL</button>",
-      "css": ".ds-outline{font:550 15.6px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-outline svg{width:19px;height:19px;flex:none}.ds-outline:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-outline:active{transform:translateY(1px)}.ds-outline:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-outline{transition:none}}.ds-outline{min-height:45px;padding:0 17px;border:1px solid #3d3f46;background:var(--surface,#25262c);color:var(--text,#f3f3f5);border-radius:9px}.ds-outline:hover{background:#303137;color:white;border-color:#60626a}"
+      "css": ".ds-outline{font:550 14.55px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-outline svg{width:19px;height:19px;flex:none}.ds-outline:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-outline:active{transform:translateY(1px)}.ds-outline:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-outline{transition:none}}.ds-outline{height:41px;padding:0 17px;border:1px solid #3d3f46;background:var(--surface,#222831);color:var(--text,#f4f6f8);border-radius:9px}.ds-outline:hover{background:#303137;color:white;border-color:#60626a}@media(max-width:860px){.ds-outline{padding:0 12px}}"
     },
     {
       "name": "Close dialog",
@@ -283,15 +401,15 @@
       "refersTo": "button-square",
       "description": "Square icon button for a compact action.",
       "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-square\" aria-label=\"סגירה\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>",
-      "css": ".ds-square{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-square svg{width:19px;height:19px;flex:none}.ds-square:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-square:active{transform:translateY(1px)}.ds-square:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-square{transition:none}}.ds-square{height:38px;width:38px;border:1px solid #3d3f46;background:var(--surface,#25262c);color:var(--text,#f3f3f5);border-radius:9px}.ds-square:hover{background:#303137;color:white;border-color:#60626a}"
+      "css": ".ds-square{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-square svg{width:19px;height:19px;flex:none}.ds-square:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-square:active{transform:translateY(1px)}.ds-square:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-square{transition:none}}.ds-square{height:38px;width:38px;border:1px solid #3d3f46;background:var(--surface,#222831);color:var(--text,#f4f6f8);border-radius:9px}.ds-square:hover{background:#303137;color:white;border-color:#60626a}"
     },
     {
       "name": "Studio navigation",
       "kind": "nav",
       "refersTo": "navigation-selected",
       "description": "An orange underline identifies the active page.",
-      "html": "<nav dir=\"rtl\" lang=\"he\" class=\"ds-nav\" aria-label=\"ניווט ראשי\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" aria-current=\"page\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/></svg>סטודיו</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/></svg>קטלוג</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\"/><path d=\"M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1\"/></svg>בקשות</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/></svg>תור הדפסה</button></nav>",
-      "css": ".ds-item{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-item svg{width:19px;height:19px;flex:none}.ds-item:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-item:active{transform:translateY(1px)}.ds-item:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-item{transition:none}}.ds-nav{display:flex;max-width:100%;overflow-x:auto;background:#191a1e;gap:clamp(20px,2.45vw,48px);height:68px;border-bottom:1px solid var(--line,#33353b)}.ds-item{position:relative;white-space:nowrap;background:none;color:#b7bac3}.ds-item:hover,.ds-item[aria-current]{color:var(--orange,#ff8b4a)}.ds-item[aria-current]:after{content:\"\";position:absolute;inset:auto 0 0;height:3px;border-radius:2px;background:var(--orange,#ff8b4a)}.ds-item:focus-visible{outline-offset:-3px}"
+      "html": "<nav dir=\"rtl\" lang=\"he\" class=\"ds-nav\" aria-label=\"ניווט ראשי\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" aria-current=\"page\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/></svg>סטודיו</button><button type=\"button\" class=\"ds-item\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/></svg>ספרייה</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/></svg>קטלוג</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\"/><path d=\"M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1\"/></svg>בקשות</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/></svg>תור הדפסה</button></nav>",
+      "css": ".ds-item{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-item svg{width:19px;height:19px;flex:none}.ds-item:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-item:active{transform:translateY(1px)}.ds-item:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-item{transition:none}}.ds-nav{display:flex;max-width:100%;overflow-x:auto;background:#171b20;gap:clamp(20px,2.45vw,48px);height:59px;border-bottom:1px solid var(--line,#323941)}.ds-item{position:relative;white-space:nowrap;background:none;color:#b7bac3}.ds-item:hover,.ds-item[aria-current]{color:var(--orange,#ff985e)}.ds-item[aria-current]:after{content:\"\";position:absolute;inset:auto 0 0;height:3px;border-radius:2px;background:var(--orange,#ff985e)}.ds-item:focus-visible{outline-offset:-3px}@media(min-width:861px) and (max-width:1240px),(max-width:475px){.ds-item svg{display:none}}@media(max-width:860px){.ds-nav{height:44px;gap:5px;justify-content:space-between}.ds-item{font-size:13.65px;gap:5px}}@media(max-width:420px){.ds-item{font-size:13.05px}}"
     },
     {
       "name": "Catalog search",
@@ -299,7 +417,7 @@
       "refersTo": "search",
       "description": "Search by model name or category.",
       "html": "<label dir=\"rtl\" lang=\"he\" class=\"ds-search\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/></svg><input type=\"search\" placeholder=\"חיפוש לפי שם או קטגוריה\" aria-label=\"חיפוש בקטלוג\"></label>",
-      "css": ".ds-search{font:400 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;}.ds-search svg{width:19px;height:19px;flex:none}.ds-search:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-search{transition:none}}.ds-search{display:flex;align-items:center;gap:11px;padding:12px 15px;border:1px solid #44464f;border-radius:10px;background:#222329;color:var(--text,#f3f3f5)}.ds-search input{flex:1;min-width:0;background:none;outline:none;border:0;color:inherit;font:inherit;caret-color:var(--orange,#ff8b4a)}.ds-search input::placeholder{color:#a6a9b3;opacity:1}.ds-search:focus-within{border-color:var(--orange,#ff8b4a)}"
+      "css": ".ds-search{font:400 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;}.ds-search svg{width:19px;height:19px;flex:none}.ds-search:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-search{transition:none}}.ds-search{display:flex;align-items:center;gap:11px;padding:12px 15px;border:1px solid #44464f;border-radius:10px;background:#222329;color:var(--text,#f4f6f8)}.ds-search input{flex:1;min-width:0;background:none;outline:none;border:0;color:inherit;font:inherit;caret-color:var(--orange,#ff985e)}.ds-search input::placeholder{color:#afb6c1;opacity:1}.ds-search:focus-within{border-color:var(--orange,#ff985e)}"
     },
     {
       "name": "Height field",
@@ -307,7 +425,7 @@
       "refersTo": "measurement",
       "description": "An editable value with a muted unit.",
       "html": "<label class=\"ds-value\" lang=\"he\" dir=\"ltr\"><input type=\"number\" value=\"148\" min=\"80\" max=\"256\" aria-label=\"גובה\"><small>mm</small></label>",
-      "css": ".ds-value{font:500 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;}.ds-value:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-value{transition:none}}.ds-value{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;height:33px;min-width:86px;box-sizing:border-box;padding:0 9px;border-radius:7px;border:1px solid #393b42;background:#25262b;color:var(--text,#f3f3f5)}.ds-value input{width:44px;font:inherit;font-size:14.1px;background:none;border:0;padding:0;color:inherit;appearance:textfield;caret-color:var(--orange,#ff8b4a)}.ds-value input::-webkit-inner-spin-button{appearance:none}.ds-value input:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-value small{font-size:12.15px;color:var(--soft,#aaaeb8)}"
+      "css": ".ds-value{font:500 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;}.ds-value:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-value{transition:none}}.ds-value{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;height:31px;min-width:86px;box-sizing:border-box;padding:0 9px;border-radius:7px;border:1px solid #36404a;background:#12171c;color:var(--text,#f4f6f8)}.ds-value input{width:51px;font:inherit;font-size:14.1px;background:none;border:0;padding:0;color:inherit;appearance:textfield;caret-color:var(--orange,#ff985e)}.ds-value input::-webkit-inner-spin-button{appearance:none}.ds-value input:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-value small{font-size:12.15px;color:var(--soft,#b4bdc7)}.ds-value:focus-within{outline:1px solid var(--orange,#ff985e)}@media(max-width:860px){.ds-value{height:36px}.ds-value input{font-size:16px}}"
     },
     {
       "name": "Preview colors",
@@ -315,7 +433,7 @@
       "refersTo": "swatch",
       "description": "A check and ring identify the selected display color.",
       "html": "<div class=\"ds-palette\" dir=\"rtl\" lang=\"he\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"כתום\" aria-pressed=\"true\" style=\"--swatch:#ff803c\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"לבן\" aria-pressed=\"false\" style=\"--swatch:#e8e5db\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"אפור\" aria-pressed=\"false\" style=\"--swatch:#63656e\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"סגול\" aria-pressed=\"false\" style=\"--swatch:#8d84ed\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"כחול\" aria-pressed=\"false\" style=\"--swatch:#52b4ed\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"ירוק\" aria-pressed=\"false\" style=\"--swatch:#52c7a6\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"ורוד\" aria-pressed=\"false\" style=\"--swatch:#eb648b\"></button></div>",
-      "css": ".ds-color{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-color svg{width:19px;height:19px;flex:none}.ds-color:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-color:active{transform:translateY(1px)}.ds-color:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-color{transition:none}}.ds-palette{display:flex;justify-content:space-between;gap:6px;max-width:380px;padding:8px;background:var(--panel,#1b1c20)}.ds-color{width:clamp(24px,1.95vw,31px);aspect-ratio:1;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #fff2}.ds-color:hover,.ds-color[aria-pressed=true]{outline:2px solid var(--swatch);outline-offset:3px}.ds-color svg{color:#140f0c;stroke-width:3px;width:16px}"
+      "css": ".ds-color{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-color svg{width:19px;height:19px;flex:none}.ds-color:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-color:active{transform:translateY(1px)}.ds-color:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-color{transition:none}}.ds-palette{display:flex;justify-content:space-between;gap:6px;max-width:380px;padding:8px;background:var(--panel,#191d22)}.ds-color{width:25px;aspect-ratio:1;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #fff2}.ds-color:hover,.ds-color[aria-pressed=true]{outline:2px solid var(--swatch);outline-offset:3px}.ds-color svg{color:#140f0c;stroke-width:3px;width:16px}@media(min-width:365px) and (max-width:860px){.ds-color{width:30px}}"
     },
     {
       "name": "Model thumbnail",
@@ -323,23 +441,32 @@
       "refersTo": "model-tile",
       "description": "The calibration cube projected from its mesh for this static example.",
       "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-tile\" aria-pressed=\"true\"><svg aria-hidden=\"true\" viewBox=\"-22 -17 44 34\"><path stroke=\"#419c83\" stroke-width=\".06\" fill=\"#419c83\" d=\"M-13.72,8.15 -3.44,14.19 -3.44,-4.53ZM-13.72,8.15 -3.44,-4.53 -13.72,-10.57Z\"/><path stroke=\"#1c4439\" stroke-width=\".06\" fill=\"#1c4439\" d=\"M-3.44,14.19 13.72,10.57 13.72,-8.15ZM-3.44,14.19 13.72,-8.15 -3.44,-4.53Z\"/><path stroke=\"#52c2a2\" stroke-width=\".06\" fill=\"#52c2a2\" d=\"M3.44,-14.19 -13.72,-10.57 0.00,-9.36ZM-13.72,-10.57 -3.44,-4.53 0.00,-9.36ZM-3.44,-4.53 13.72,-8.15 0.00,-9.36ZM13.72,-8.15 3.44,-14.19 0.00,-9.36Z\"/></svg>קוביית כיול</button>",
-      "css": ".ds-tile{font:550 13.65px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-tile:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-tile:active{transform:translateY(1px)}.ds-tile:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-tile{transition:none}}.ds-tile{position:relative;flex-direction:column;gap:5px;min-width:114px;padding:8px 6px;background:#222329;border:1px solid #34353c;border-radius:11px;color:#dbdce2;white-space:nowrap}.ds-tile svg{width:100%;height:clamp(62px,8.3vh,104px)}.ds-tile:hover{background:#2c2d33;color:white}.ds-tile[aria-pressed=true]{background:#302622;border-color:var(--orange,#ff8b4a);color:#ff9b63}.ds-tile[aria-pressed=true]:after{content:\"\";position:absolute;top:10px;right:11px;width:6px;height:6px;border-radius:50%;background:var(--orange,#ff8b4a)}"
+      "css": ".ds-tile{font:550 12.75px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-tile:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-tile:active{transform:translateY(1px)}.ds-tile:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-tile{transition:none}}.ds-tile{position:relative;flex-direction:column;gap:3px;min-width:97px;padding:5px 2px 6px;background:transparent;border:1px solid transparent;border-radius:9px;color:#dbdce2;white-space:nowrap}.ds-tile svg{width:100%;height:clamp(40px,6.1vh,70px)}.ds-tile:hover{background:#222930;color:white}.ds-tile[aria-pressed=true]{background:#312822;border-color:#805538;color:#ffad7d}.ds-tile[aria-pressed=true]:after{content:\"\";position:absolute;top:10px;right:11px;width:5px;height:5px;border-radius:50%;background:var(--orange,#ff985e)}@media(min-width:861px) and (max-height:805px){.ds-tile{height:52px;flex-direction:row;gap:4px;line-height:1.2}.ds-tile svg{width:42%;height:40px}}"
     },
     {
       "name": "Design request",
       "kind": "custom",
       "refersTo": "composer",
       "description": "Inline attachment and send buttons stay next to the request.",
-      "html": "<div class=\"ds-composer\" dir=\"rtl\" lang=\"he\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/></svg><input aria-label=\"בקשת עיצוב\" placeholder=\"תארו מודל או צרפו תמונה או סרטון\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-file\" aria-label=\"צירוף תמונה או סרטון\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/></svg></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-send\" aria-label=\"שליחת בקשה\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button></div>",
-      "css": ".ds-composer button{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-composer button svg{width:19px;height:19px;flex:none}.ds-composer button:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-composer button:active{transform:translateY(1px)}.ds-composer button:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-composer button{transition:none}}.ds-composer{display:flex;align-items:center;gap:12px;max-width:660px;background:#292b31;border:1px solid #4a4c53;padding:8px 15px 8px 9px;border-radius:16px;box-shadow:0 6px 14px #06081147;font:15px Heebo,Arial,sans-serif;color:var(--text,#f3f3f5)}.ds-composer:focus-within{border-color:#d78a5f}.ds-composer>svg{width:21px;height:21px;color:var(--orange,#ff8b4a);flex:none}.ds-composer input{flex:1;min-width:0;outline:0;background:none;border:0;color:inherit;caret-color:var(--orange,#ff8b4a);font:inherit}.ds-composer input::placeholder{color:#a6a9b3;opacity:1}.ds-composer button{width:37px;height:37px;border-radius:10px}.ds-file{color:#c2c4ce;background:none}.ds-file:hover{color:white}.ds-send{background:var(--orange,#ff8b4a);color:#21150e}.ds-send:hover{background:#ffa066}"
+      "html": "<div class=\"ds-composer\" dir=\"rtl\" lang=\"he\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/></svg><input aria-label=\"בקשת עיצוב\" placeholder=\"מה תרצו ליצור? תארו מודל או צרפו תמונה או סרטון\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-file\" aria-label=\"צירוף תמונה או סרטון\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/></svg></button><button type=\"button\" class=\"ds-file\" aria-label=\"חיפוש תמונות וסרטוני ייחוס ברשת\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16\"/><path d=\"M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2\"/><circle cx=\"13\" cy=\"7\" r=\"1\" fill=\"currentColor\"/><rect x=\"8\" y=\"2\" width=\"14\" height=\"14\" rx=\"2\"/></svg></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-send\" aria-label=\"שליחת בקשה\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button></div>",
+      "css": ".ds-composer button{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-composer button svg{width:19px;height:19px;flex:none}.ds-composer button:focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:3px}.ds-composer button:active{transform:translateY(1px)}.ds-composer button:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-composer button{transition:none}}.ds-composer{display:flex;align-items:center;gap:12px;max-width:700px;background:#222a32;border:1px solid #44505b;padding:8px 15px 8px 9px;border-radius:14px;box-shadow:0 5px 18px #080b0e38;font:15px Heebo,Arial,sans-serif;color:var(--text,#f4f6f8)}.ds-composer:focus-within{border-color:var(--orange,#ff985e)}.ds-composer>svg{width:21px;height:21px;color:var(--orange,#ff985e);flex:none}.ds-composer input{flex:1;min-width:0;outline:0;background:none;border:0;color:inherit;caret-color:var(--orange,#ff985e);font:inherit}.ds-composer input::placeholder{color:#afb6c1;opacity:1}.ds-composer button{width:37px;height:37px;border-radius:10px}.ds-file{color:#c2c4ce;background:none}.ds-file:hover{color:white}.ds-send{background:var(--orange,#ff985e);color:#21150e}.ds-send:hover{background:#ffa066}@media(max-width:860px){.ds-composer{gap:5px;padding:6px 10px 6px 6px}.ds-composer input{font-size:16px}.ds-composer button{width:33px;height:34px}}"
+    },
+    {
+      "name": "Camera toolbar and clipping planes",
+      "kind": "custom",
+      "refersTo": "toolbar",
+      "description": "The active cut tool and depth controls share the cyan of the selected plane.",
+      "html": "<div lang=\"he\" dir=\"rtl\" class=\"ds-view\"><div class=\"ds-rail\" dir=\"ltr\" role=\"group\" aria-label=\"מצלמה ותצוגה\"><button type=\"button\" class=\"ds-fit\" aria-label=\"איפוס מצלמה ומרכוז\" title=\"מרכוז ואיפוס · Home\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/></svg></button><button type=\"button\" class=\"ds-pan\" aria-pressed=\"false\" aria-label=\"הזזה בגרירה\" title=\"הזזה בגרירה · Shift\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2\"/><path d=\"M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2\"/><path d=\"M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8\"/><path d=\"M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15\"/></svg></button><div class=\"ds-zoom\"><button type=\"button\" class=\"ds-farther\" aria-label=\"התרחקות\" title=\"התרחקות\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/></svg></button><button type=\"button\" class=\"ds-magnification\" aria-label=\"התאמה למסך בזווית הנוכחית\" title=\"התאמה למסך בזווית הנוכחית\" > 100% </button><button type=\"button\" class=\"ds-closer\" aria-label=\"התקרבות\" title=\"התקרבות\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg></button></div><hr /><button type=\"button\" class=\"ds-grid\" aria-label=\"רשת\" title=\"רשת\" aria-pressed=\"true\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M3 15h18\"/><path d=\"M9 3v18\"/><path d=\"M15 3v18\"/></svg></button><button type=\"button\" class=\"ds-wire\" aria-label=\"רשת משולשים\" title=\"רשת משולשים\" aria-pressed=\"false\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.83 2.38a2 2 0 0 1 2.34 0l8 5.74a2 2 0 0 1 .73 2.25l-3.04 9.26a2 2 0 0 1-1.9 1.37H7.04a2 2 0 0 1-1.9-1.37L2.1 10.37a2 2 0 0 1 .73-2.25z\"/></svg></button><button type=\"button\" class=\"ds-xray\" aria-label=\"תצוגה שקופה\" title=\"תצוגה שקופה\" aria-pressed=\"false\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"15\" cy=\"9\" r=\"7\"/><circle cx=\"9\" cy=\"15\" r=\"7\"/></svg></button><button type=\"button\" class=\"ds-slicer\" aria-label=\"מישורי חתך\" title=\"מישורי חתך\" aria-pressed=\"true\" dir=\"rtl\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><path d=\"M7 12h10\"/></svg>חתך </button></div><section class=\"ds-cutPanel\" aria-label=\"מישורי חתך בתצוגה\"><div class=\"ds-actions\"><select class=\"ds-planeList\" aria-label=\"בחירת מישור\"><option>מישור 1 · Z</option></select><button type=\"button\" class=\"ds-addPlane\" aria-label=\"הוספת מישור\" title=\"הוספת מישור\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg></button><select class=\"ds-planeAxis\" aria-label=\"כיוון המישור\" dir=\"ltr\"><option>X</option><option>Y</option><option selected>Z</option><option>מבט</option></select><button type=\"button\" class=\"ds-flipPlane\" aria-label=\"היפוך הצד המוסתר\" title=\"היפוך הצד המוסתר\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3 4 7l4 4\"/><path d=\"M4 7h16\"/><path d=\"m16 21 4-4-4-4\"/><path d=\"M20 17H4\"/></svg><span>היפוך</span></button><button type=\"button\" class=\"ds-togglePlane\" aria-label=\"הפעלת מישור\" title=\"הפעלת מישור\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg></button><button type=\"button\" class=\"ds-deletePlane\" aria-label=\"מחיקת מישור\" title=\"מחיקת מישור\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/></svg></button><button type=\"button\" class=\"ds-closePlanes\" aria-label=\"חזרה לדגם השלם\" title=\"חזרה לדגם השלם · Esc\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button></div><div class=\"ds-depth\"><button type=\"button\" class=\"ds-showGuide\" title=\"הצגת מסגרת וידית\" aria-label=\"הצגת מסגרת וידית\" aria-pressed=\"true\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 3a2 2 0 0 0-2 2\"/><path d=\"M19 3a2 2 0 0 1 2 2\"/><path d=\"M21 19a2 2 0 0 1-2 2\"/><path d=\"M5 21a2 2 0 0 1-2-2\"/><path d=\"M9 3h1\"/><path d=\"M9 21h1\"/><path d=\"M14 3h1\"/><path d=\"M14 21h1\"/><path d=\"M3 9v1\"/><path d=\"M21 9v1\"/><path d=\"M3 14v1\"/><path d=\"M21 14v1\"/></svg></button><input type=\"range\" value=\"5000\" dir=\"ltr\" class=\"ds-cutRange\" min=\"0\" max=\"10000\" step=\"1\" aria-label=\"הזזת מישור חתך\" /><label dir=\"ltr\" ><input class=\"ds-cutValue\" type=\"number\" value=\"74\" min=\"0\" step=\"any\" inputmode=\"decimal\" aria-label=\"מרחק החתך מהקצה במילימטרים\" />mm</label ><button type=\"button\" class=\"ds-measureLayer\" title=\"מדידת שכבה בחתך שטוח\" aria-label=\"מדידת שכבה בחתך שטוח\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z\"/><path d=\"m14.5 12.5 2-2\"/><path d=\"m11.5 9.5 2-2\"/><path d=\"m8.5 6.5 2-2\"/><path d=\"m17.5 15.5 2-2\"/></svg><span>מדידה</span></button></div></section></div>",
+      "css": ".ds-view{display:grid;justify-items:center;gap:16px;width:min(100%,525px);font:15px Heebo,Arial,sans-serif;font-variant-numeric:tabular-nums;container-type:inline-size}.ds-rail,.ds-cutPanel{border:1px solid var(--edge,#39414b);background:var(--dock,#1b2128);max-width:100%;box-sizing:border-box}.ds-rail,.ds-zoom,.ds-actions,.ds-depth{display:flex;align-items:center}.ds-rail{padding:4px;gap:2px;border-radius:13px;box-shadow:0 4px 14px #050a1026;overflow:auto}.ds-rail hr{flex:none;width:1px;height:21px;border:0;background:var(--edge,#39414b);margin:0 6px}.ds-view button{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:5px;width:36px;height:36px;border:0;padding:0;border-radius:8px;font:550 13.65px Heebo,Arial,sans-serif;color:#d5dce4;background:none;cursor:pointer;transition:color .16s,background-color .16s,border-color .16s}.ds-view svg{width:18px;height:18px;flex:none}.ds-view button:hover{color:white;background:#333e47}.ds-view button:active{transform:translateY(1px)}.ds-view :focus-visible{outline:2px solid var(--orange,#ff985e);outline-offset:-2px}.ds-view .ds-magnification{width:53px;font-size:12.6px}.ds-view .ds-slicer{padding:0 11px;width:auto}.ds-rail [aria-pressed=true]{background:#43322b;color:#ffaf7c}.ds-rail .ds-slicer[aria-pressed=true],.ds-cutPanel button[aria-pressed=true]{background:#173c3b;color:var(--cut,#83eddb)}.ds-cutPanel{display:grid;gap:4px;padding:6px 10px;width:100%;border-color:#3a585b;border-radius:14px;box-shadow:0 5px 18px #080b0e38}.ds-actions,.ds-depth{gap:6px;min-width:0}.ds-cutPanel :is(select,label){box-sizing:border-box;display:flex;align-items:center;height:34px;border-radius:7px;border:1px solid #37434c;background:#11171c;padding:0 8px;font:400 13.5px Heebo,Arial,sans-serif;color:var(--text,#f4f6f8);color-scheme:dark;min-width:0}.ds-cutPanel select{flex:auto;cursor:pointer}.ds-cutPanel .ds-planeAxis{flex:0 0 70px}.ds-cutPanel :is(.ds-flipPlane,.ds-measureLayer){width:auto;padding:0 8px}.ds-cutPanel label{gap:4px;color:#aebbc7}.ds-cutValue{width:64px;appearance:textfield;border:0;background:none;font:400 14.4px Heebo,Arial,sans-serif;color:var(--cut,#83eddb);text-align:center}.ds-cutValue::-webkit-inner-spin-button{appearance:none}.ds-cutRange{flex:1;min-width:32px;margin:0 6px;height:32px;accent-color:var(--cut,#83eddb);cursor:pointer}@media(prefers-reduced-motion:reduce){.ds-view button{transition:none}}@container(max-width:505px){.ds-rail{padding:3px;gap:0}.ds-rail hr{margin:0 3px}.ds-rail button{height:39px}.ds-cutPanel{padding:5px 7px;gap:3px}.ds-actions,.ds-depth{gap:3px}.ds-cutPanel :is(.ds-flipPlane,.ds-measureLayer){width:36px;padding:0}.ds-cutPanel span{display:none}.ds-cutPanel .ds-planeAxis{flex-basis:58px}.ds-cutPanel :is(select,label){height:36px;padding:0 4px;font-size:12.9px}.ds-cutValue{font-size:16px}}@container(max-width:415px){.ds-zoom :is(.ds-farther,.ds-closer){display:none}.ds-rail button{width:40px}.ds-view .ds-slicer{width:auto;padding:0 8px}.ds-view .ds-magnification{width:49px}}@container(max-width:345px){.ds-rail button{width:35px}.ds-view .ds-slicer{padding:0 5px}.ds-view .ds-magnification{width:42px;font-size:11.4px}.ds-actions{gap:1px}.ds-cutPanel .ds-actions button{width:30px}.ds-cutPanel .ds-planeAxis{flex-basis:52px}}@container(max-width:298px){.ds-actions,.ds-depth{flex-wrap:wrap}}"
     }
   ],
   "narrative": {
     "northStar": "The photographer’s turntable",
-    "overview": "The model occupies the brightest part of a graphite stage. A fading grid and a soft contact shadow make its orientation easy to read.\n\nCompact Hebrew controls sit around the edges. The shelf shows the same geometry under the same lighting so a silhouette stays recognizable at thumbnail size.",
+    "overview": "The model occupies the brightest part of a graphite stage. A fading grid and a soft contact shadow make its orientation easy to read.\n\nCompact Hebrew controls sit around the edges. A metric scale and a movable plane let the maker inspect the model from the current angle. The shelf shows the same geometry under the same lighting so a silhouette stays recognizable at thumbnail size.",
     "keyCharacteristics": [
       "A shaded model against a quiet grid",
       "Orange controls with distinct selection marks",
+      "A cyan guide and grip on the selected clipping plane",
       "Right-to-left labels alongside left-to-right measurements"
     ],
     "rules": [
@@ -356,6 +483,7 @@
     ],
     "dos": [
       "Do preserve the camera angle when adjusting a dimension.",
+      "Do keep the clipping guide aligned with the model during pan, zoom and rotation.",
       "Do show printer connection state in words alongside the dot."
     ],
     "donts": [

@@ -44,6 +44,12 @@ import {
   EyeOff,
   Blend,
   ScanLine,
+  Minimize,
+  Hand,
+  MoveVertical,
+  ArrowLeftRight,
+  SquareDashed,
+  Ruler,
 } from 'lucide'
 const icons = {
   Box,
@@ -90,6 +96,12 @@ const icons = {
   EyeOff,
   Blend,
   ScanLine,
+  Minimize,
+  Hand,
+  MoveVertical,
+  ArrowLeftRight,
+  SquareDashed,
+  Ruler,
 }
 export const $ = (selector) => document.querySelector(selector)
 export const $$ = (selector) => [...document.querySelectorAll(selector)]

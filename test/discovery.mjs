@@ -6,9 +6,7 @@ import { chromium } from 'playwright'
 import { build } from 'esbuild'
 
 const site = 'http://127.0.0.1:5988/'
-const styles = ['style', 'references', 'commons', 'discovery']
-  .map((name) => readFileSync('web/' + name + '.css', 'utf8'))
-  .join('\n')
+const styles = readFileSync('dist/style.css', 'utf8')
 const {
   outputFiles: [fixture],
 } = await build({

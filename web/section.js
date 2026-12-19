@@ -3,7 +3,7 @@ import { bounds } from '../shared/geometry.js'
 import { cutPlane, contours, planeAxes, scan, snap } from '../shared/sections.js'
 const fmt = (n) => Number(n.toFixed(3)) + ' mm'
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
-export function inspectSection(mesh) {
+export function inspectSection(mesh, initial) {
   if (!mesh) return
   const box = bounds(mesh)
   modal(
@@ -288,5 +288,6 @@ export function inspectSection(mesh) {
     },
     { once: true }
   )
-  reset(2)
+  reset(initial?.axis ?? 2)
+  if (initial) slice(Math.max(1, Math.ceil((initial.fraction * box.size[axis]) / +pitch.value)))
 }

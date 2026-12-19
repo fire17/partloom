@@ -1,3 +1,4 @@
+import { navigateCanvas } from './space.js'
 import { matrices, transformMesh, joinMeshes } from '../shared/motion.js'
 import { cadMenu } from './cad-files.js'
 import { $, api, esc, icon, mm, toast } from './ui.js'
@@ -398,26 +399,15 @@ export function library({ navigate, restore, inspect }) {
     })
   }
   new ResizeObserver(() => draw()).observe(canvas)
-  let drag
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId)
-    drag = e
-  }
-  canvas.onpointermove = (e) => {
-    if (!drag) return
-    cam.yaw += (e.clientX - drag.clientX) * 0.009
-    cam.tilt = Math.max(-1.56, Math.min(1.56, cam.tilt + (e.clientY - drag.clientY) * 0.009))
-    drag = e
-    draw(true)
-  }
-  canvas.onlostpointercapture = () => {
-    drag = null
-    draw()
-  }
-  canvas.ondblclick = () => {
-    cam = home()
-    draw()
-  }
+  navigateCanvas(
+    canvas,
+    () => cam,
+    draw,
+    () => {
+      cam = home()
+      draw()
+    }
+  )
   function clampStep(n) {
     return Math.max(0, Math.min(steps.length - 1, n))
   }

@@ -8,6 +8,9 @@ import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
 import { models, modelById, defaults, colors, checkParams } from '../shared/models.js'
 import { generate, fit } from '../shared/geometry.js'
 import { render, home } from './render.js'
+import { inspection } from './planes.js'
+import { stageRenderer } from './solid.js'
+import { projection, navigateCanvas, zoomAt, clamp } from './space.js'
 import { initCatalog } from './catalog.js'
 import { initRequests } from './requests.js'
 
@@ -34,14 +37,16 @@ let page = 'studio',
 const canvas = $('#model'),
   mobile = matchMedia('(max-width:860px)')
 function resizeCopy() {
+  if (!$('#modeBox').hidden) return $('#mode').onchange?.()
   $('#idea').placeholder = mobile.matches
-    ? 'תארו מודל או צרפו תמונה או סרטון'
+    ? 'מה ליצור?'
     : 'מה תרצו ליצור? תארו מודל או צרפו תמונה או סרטון'
 }
 resizeCopy()
 mobile.onchange = resizeCopy
 function navigate(next) {
   if (page === 'library' && next !== 'library') shelf.leave()
+  if (next !== 'studio' && $('#studio').classList.contains('big')) focusView(false)
   page = next
   $$('main').forEach((el) => (el.hidden = el.id !== page))
   $$('nav button').forEach((el) => el.classList.toggle('selected', el.dataset.page === page))
@@ -58,45 +63,45 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-page]')
   if (btn) navigate(btn.dataset.page)
 })
-function axes() {
-  const { yaw: a, tilt: b } = view,
-    c = Math.cos(a),
-    s = Math.sin(a),
-    t = Math.sin(b)
-  $('#axes').innerHTML =
-    [
-      [c, -s * t, '#ff796e', 'X'],
-      [-s, -c * t, '#75d49e', 'Y'],
-      [0, -Math.cos(b), '#79adff', 'Z'],
-    ]
-      .map(([x, y, col, label], i) => {
-        const X = 41 + 27 * x,
-          Y = 49 + 27 * y
-        return (
-          '<path stroke="' +
-          col +
-          '" stroke-width="1.8" d="M41 49L' +
-          X +
-          ' ' +
-          Y +
-          '"/><circle cx="' +
-          X +
-          '" cy="' +
-          Y +
-          '" r="3" fill="' +
-          col +
-          '"/><text x="' +
-          (X + (i === 2 ? 0 : Math.sign(x) * 9)) +
-          '" y="' +
-          (Y + (i === 2 ? -6 : 4)) +
-          '" text-anchor="middle" fill="' +
-          col +
-          '" font-size="11" font-weight="600">' +
-          label +
-          '</text>'
-        )
-      })
-      .join('') + '<circle cx="41" cy="49" r="3.5" fill="#c8cbd4"/>'
+const paint = stageRenderer(canvas, () => draw())
+const sections = inspection(() => view, draw, measureSection)
+const marks = ['X', 'Y', 'Z'].map((label, i) => {
+  const group = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+  group.setAttribute('role', 'button')
+  group.setAttribute('aria-label', 'מבט מציר ' + label)
+  group.setAttribute('tabindex', '0')
+  group.innerHTML = '<path/><circle r="10"/><text text-anchor="middle" dy="4">' + label + '</text>'
+  group.style.color = ['#ff968a', '#8cdfaf', '#91beff'][i]
+  group.onclick = () => preset([3, 1, 2][i])
+  group.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      group.onclick()
+    }
+  }
+  $('#axes').append(group)
+  return group
+})
+function hud(frame) {
+  const { right, down, scale } = frame
+  marks.forEach((g, i) => {
+    const x = 45 + right[i] * 33,
+      y = 45 + down[i] * 33
+    g.children[0].setAttribute('d', 'M45 45L' + x + ' ' + y)
+    g.children[1].setAttribute('cx', x)
+    g.children[1].setAttribute('cy', y)
+    g.children[2].setAttribute('x', x)
+    g.children[2].setAttribute('y', y)
+  })
+  const limit = (mobile.matches ? 54 : 86) / scale
+  const exp = 10 ** Math.floor(Math.log10(limit))
+  const step = ([5, 2, 1].find((v) => v * exp <= limit) || 1) * exp
+  $('#ruler').style.width = step * scale + 'px'
+  $('#ruler').textContent = Number(step.toPrecision(3)) + ' mm'
+  $('#magnification').textContent =
+    (view.zoom < 0.01 || view.zoom >= 1000
+      ? (view.zoom * 100).toExponential(1)
+      : Math.round(view.zoom * 100)) + '%'
 }
 function draw(fast = false) {
   if (page !== 'studio') return
@@ -117,99 +122,66 @@ function draw(fast = false) {
     }
     if (!preview && !editingCode && !fast && mesh.fluted && !invalid)
       detail ??= generate(model.id, p, 'detail')
-    render(
-      canvas,
-      preview || codeMesh || (fast ? mesh : detail || mesh),
-      colors[color],
-      view,
-      false,
-      fast
-    )
-    axes()
+    const data = preview || codeMesh || detail || mesh
+    const frame = projection(data, view, w, h)
+    hud(frame)
+    const cuts = sections.display(data, frame)
+    paint(data, colors[color], { ...view, cuts }, fast, projection(data, view, width, height))
   })
   if (fast) settle = setTimeout(() => draw(), 135)
 }
 new ResizeObserver(() => draw()).observe(canvas)
-const clamp = (n, l, h) => Math.min(h, Math.max(l, n))
-const pointers = new Map()
-function move(dx, dy) {
-  view.yaw += dx * 0.009
-  view.tilt = clamp(view.tilt + dy * 0.008, -1.565, 1.57)
-  $('#camera').selectedIndex = 4
-  draw(true)
-}
-function zoom(f) {
-  view.zoom = clamp(view.zoom * f, 0.35, 4)
-  draw(true)
-}
-canvas.onpointerdown = (e) => {
-  canvas.setPointerCapture(e.pointerId)
-  pointers.set(e.pointerId, e)
-}
-canvas.onpointermove = (e) => {
-  const old = pointers.get(e.pointerId)
-  if (!old) return
-  const second = [...pointers.values()].find((v) => v !== old)
-  if (second) {
-    const dist = (ev) =>
-      Math.max(1, Math.hypot(ev.clientX - second.clientX, ev.clientY - second.clientY))
-    zoom(dist(e) / dist(old))
-  } else if (e.shiftKey || e.buttons === 2) {
-    view.x = clamp(view.x + (e.clientX - old.clientX) / canvas.clientWidth, -0.45, 0.45)
-    view.y = clamp(view.y + (e.clientY - old.clientY) / canvas.clientHeight, -0.45, 0.45)
-    draw(true)
-  } else move(e.clientX - old.clientX, e.clientY - old.clientY)
-  pointers.set(e.pointerId, e)
-}
-canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId)
-canvas.oncontextmenu = (e) => e.preventDefault()
-canvas.addEventListener(
-  'wheel',
-  (e) => {
-    e.preventDefault()
-    zoom(Math.exp(-0.001 * e.deltaY))
-  },
-  { passive: false }
-)
-canvas.onkeydown = (e) => {
-  const action = {
-    ArrowLeft: () => move(-10, 0),
-    ArrowRight: () => move(10, 0),
-    ArrowUp: () => move(0, -12),
-    ArrowDown: () => move(0, 12),
-    '+': () => zoom(1.1),
-    '-': () => zoom(0.9),
-    Home: resetCamera,
-  }[e.key]
-  if (action) {
-    e.preventDefault()
-    action()
-  }
-}
-function resetCamera() {
-  view = { ...home(), grid: view.grid, wire: view.wire, xray: view.xray, opacity: view.opacity }
-  $('#camera').selectedIndex = 0
-  draw()
-}
-$('#camera').onchange = (e) => {
-  const i = e.target.selectedIndex
-  const [yaw, tilt] = [
+function preset(i) {
+  const angles = [
     [0.54, 0.34],
     [0, 0],
     [0, Math.PI / 2],
     [Math.PI / 2, 0],
-  ][i]
-  Object.assign(view, { yaw, tilt, x: 0, y: 0, zoom: 1 })
+    null,
+    [Math.PI, 0],
+    [-Math.PI / 2, 0],
+    [0, -Math.PI / 2],
+  ]
+  const [yaw, tilt] = angles[i] || [view.yaw, view.tilt]
+  Object.assign(view, { yaw, tilt, frameYaw: yaw, frameTilt: tilt, x: 0, y: 0, zoom: 1 })
+  $('#camera').selectedIndex = i
   draw()
 }
-$('#fit').onclick = canvas.ondblclick = resetCamera
-$('#closer').onclick = () => zoom(1.22)
-$('#farther').onclick = () => zoom(0.82)
-$('#slicer').onclick = $('#inspectModel').onclick = () => {
-  if (editingCode && !codeMesh) return toast('ממתינים לגאומטריה')
-  if (!source && !preview && !codeMesh && !invalid) detail = generate(model.id, p, 'detail')
-  inspectSection(preview || codeMesh || detail || mesh)
+function panMode(pan) {
+  canvas.dataset.mode = pan ? 'pan' : 'orbit'
+  $('#pan').setAttribute('aria-pressed', String(pan))
 }
+function resetCamera() {
+  panMode(false)
+  preset(0)
+}
+navigateCanvas(
+  canvas,
+  () => view,
+  draw,
+  resetCamera,
+  () => {
+    $('#camera').selectedIndex = 4
+  }
+)
+$('#pan').onclick = () => panMode(canvas.dataset.mode !== 'pan')
+$('#camera').onchange = (e) => preset(e.target.selectedIndex)
+$('#fit').onclick = resetCamera
+$('#magnification').onclick = () => preset($('#camera').selectedIndex)
+$('#closer').onclick = () => {
+  zoomAt(view, 1.25)
+  draw(true)
+}
+$('#farther').onclick = () => {
+  zoomAt(view, 0.8)
+  draw(true)
+}
+function measureSection(initial) {
+  if (editingCode && !codeMesh) return toast('ממתינים לגאומטריה')
+  if (!source && !preview && !codeMesh && !invalid) detail ??= generate(model.id, p, 'detail')
+  inspectSection(preview || codeMesh || detail || mesh, initial)
+}
+$('#inspectModel').onclick = () => measureSection()
 $('#opacity').oninput = (e) => {
   view.opacity = Number(e.target.value) / 100
   draw(true)
@@ -221,13 +193,26 @@ for (const k of ['grid', 'wire', 'xray'])
     e.currentTarget.setAttribute('aria-pressed', String(view[k]))
     draw()
   }
-$('#expand').onclick = () => {
-  $('#studio').classList.toggle('big')
+function focusView(active) {
+  $('#studio').classList.toggle('big', active)
+  const expand = $('#expand')
+  expand.innerHTML = icon(active ? 'Minimize' : 'Maximize')
+  expand.ariaLabel = expand.title = active ? 'חזרה לסטודיו' : 'מסך מלא'
+  expand.setAttribute('aria-pressed', String(active))
   draw()
 }
+$('#expand').onclick = () => focusView(!$('#studio').classList.contains('big'))
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') $('#studio').classList.remove('big')
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+  if (!$('#cutPanel').hidden) sections.close()
+  else if ($('#studio').classList.contains('big')) focusView(false)
 })
+$('#editJump').onclick = () => $('aside').scrollIntoView({ block: 'start' })
+$('#backToScene').onclick = () => window.scrollTo(0, 0)
+$('#toggleShelf').onclick = () => {
+  $('#strip').hidden = !$('#strip').hidden
+  $('#toggleShelf').setAttribute('aria-expanded', String(!$('#strip').hidden))
+}
 function selectColor(i) {
   color = i
   $$('#swatches button').forEach((b, j) => {
@@ -400,11 +385,17 @@ function select(m, draft = null, file = null, preserveView = false, reset = fals
   $('#review').hidden = true
   if (m.review) m.review($('#review'))
   if (!reset) shelf.begin($('#review').hidden ? undefined : $('#review').dataset.version)
-  if (!preserveView) resetCamera()
+  if (!preserveView) {
+    sections.clear()
+    resetCamera()
+  }
   update()
   if (!retain) navigate('studio')
   $$('.tile').forEach((b) => b.classList.toggle('active', b.dataset.id === m.id))
-  if (!retain) $('aside').scrollTop = 0
+  if (!retain) {
+    $('aside').scrollTop = 0
+    $('.controls').scrollTop = 0
+  }
   if (restored) shelf.resume(restored)
   else if (reset) remember('איפוס')
   else if (file && !m.review) remember('ייבוא STL')
@@ -551,7 +542,7 @@ $('#help').onclick = () => {
     'עבודה בסטודיו',
     '<button class="outline" id="helpInstall">' +
       icon('Download') +
-      'התקנה ופתיחת קובצי STL</button><h3>עיצוב לפי מידות</h3><p>גררו לסיבוב וצבטו לקירוב. במחשב אפשר להזיז עם Shift וגרירה. לחיצה כפולה מאפסת את המצלמה.</p><p>נסו לכתוב ״אגרטל בגובה 120 מ״מ ובקוטר 85 מ״מ עם פסים מתפתלים״. כשהחיבור ל־Genie פעיל, הבנייה והבדיקה מוצגות בסטודיו.</p>' +
+      'התקנה ופתיחת קובצי STL</button><h3>עיצוב לפי מידות</h3><p>גררו לסיבוב. הזיזו שתי אצבעות יחד כדי להזיז את המודל, וצבטו כדי להתקרב לנקודה שבחרתם. במחשב אפשר להזיז עם Shift וגרירה, או עם הלחצן הימני. לחיצה כפולה או Home מחזירים למרכז.</p><h3>חתך בתצוגה</h3><p>לחצו על חתך ובחרו ציר או מבט. גררו את הידית או הקלידו מרחק מהקצה במ״מ. אפשר להוסיף מישורים ולהפוך את הצד המוסתר. לחצו שוב על חתך לחזרה לדגם השלם. הייצוא כולל תמיד את כל הדגם.</p><p>נסו לכתוב ״אגרטל בגובה 120 מ״מ ובקוטר 85 מ״מ עם פסים מתפתלים״. כשהחיבור ל־Genie פעיל, הבנייה והבדיקה מוצגות בסטודיו.</p>' +
       '<h3 dir="ltr">Code Mode</h3><p>בחרו דוגמה או פתחו עיצוב של Genie. שנו מידות במחוונים או ערכו את הנוסחאות בלשונית הקוד. התצוגה מתעדכנת אוטומטית. השוו למקור לפני שמירה ושליחה לבדיקה כגרסה חדשה.</p>' +
       '<h3>שחזור חלק</h3><p>צרפו תמונות או סרטון מלפנים, מהצד ומאחור עם סרגל במישור החלק. ציינו את המרחקים בין מרכזי החורים ואת עובי הדופן. תמונה עוזרת להבין את הצורה. למידות מדויקות דרושה מדידה.</p>' +
       '<h3>חיבור למדפסת</h3><p>הוראות החיבור למחשב השני נמצאות בקובץ README של הפרויקט. כשמפעילים שם את הגשר, מצב החיבור מתעדכן בתור. הבדיקה הפיזית נעשית ב־Bambu Studio.</p><button id="helpTest" class="primary">פתיחת דיסק בדיקה</button>'
@@ -612,11 +603,13 @@ const { sync, reviewVersion, restoreCode, codeSource } = initRequests(
       $('#review').replaceChildren()
       shelf.begin()
       showPreview(null)
+      sections.clear()
       resetCamera()
       window.dispatchEvent(new Event('studio-changed'))
     },
     captureView: () => ({
       view: { ...view },
+      inspection: sections.snapshot(),
       camera: $('#camera').selectedIndex,
       color,
       scale: source ? p?.scale : 100,
@@ -624,6 +617,7 @@ const { sync, reviewVersion, restoreCode, codeSource } = initRequests(
     restoreView(snapshot) {
       if (!snapshot?.view) return
       view = { ...snapshot.view }
+      sections.restore(snapshot.inspection)
       $('#camera').selectedIndex = snapshot.camera
       if (colors[snapshot.color]) selectColor(snapshot.color)
       for (const key of ['grid', 'wire', 'xray'])

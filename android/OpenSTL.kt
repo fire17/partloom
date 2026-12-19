@@ -31,6 +31,71 @@ class OpenSTL: Activity(){
     private val worker=Executors.newSingleThreadExecutor()
     private val main=Handler(Looper.getMainLooper())
     private lateinit var stage:ModelView
+    private lateinit var viewport:FrameLayout
+    private lateinit var guide:PlaneGuide
+    private lateinit var promptBar:LinearLayout
+    private lateinit var planeChoice:TextView
+    private lateinit var flip:TextView
+    private lateinit var axisChoice:TextView
+    private lateinit var plus:TextView
+    private val planes=mutableListOf<Slice>()
+    private var selected=0
+    private val axes get()=arrayOf("X","Y","Z",t("View","מבט"))
+    private fun newSlice(axis:Int):Slice{
+        val eye=stage.eye()
+        val n=if(axis==3)eye else FloatArray(3){if(it==axis)1f else 0f}
+        val other=planes.firstOrNull{p->(0..2).sumOf{p.normal[it].toDouble()*n[it]}>.99999}
+        return if(other==null)Slice(axis,n,.5f,axis!=3&&eye[axis]<0f)
+               else Slice(axis,n,(other.offset+(if(other.flip).2f else -.2f)).coerceIn(0f,1f),!other.flip)
+    }
+    private fun applyPlanes(){
+        val m=stage.mesh?:return
+        val open=tools.visibility==View.VISIBLE&&planes.isNotEmpty()
+        val data=FloatArray(16){if(it%4==3)-1f else 0f}
+        if(open){
+            val p=planes[selected]
+            for((i,s) in planes.withIndex())s.store(m,data,i)
+            planeChoice.text=t("Plane ","מישור ")+(selected+1)
+            axisChoice.text=axes[p.axis]
+            mark(flip,p.flip)
+            plus.isEnabled=planes.size<4
+            plus.alpha=if(plus.isEnabled)1f else .4f
+            depth.progress=(p.offset*10000+.5f).toInt()
+            plane.text=units(p.span(m)*p.offset)+" mm"
+            guide.slice=p
+        }else guide.slice=null
+        stage.slices=data
+        stage.requestRender()
+    }
+    private fun inspect(on:Boolean){
+        if(on&&stage.mesh==null)return
+        if(on&&planes.isEmpty()){planes.add(newSlice(2));selected=0}
+        tools.visibility=if(on) View.VISIBLE else View.GONE
+        promptBar.visibility=if(on)View.GONE else View.VISIBLE
+        mark(cutButton,on)
+        if(on&&wide==true)tools.post{tools.requestRectangleOnScreen(Rect(0,0,tools.width,tools.height),true)}
+        applyPlanes()
+    }
+    private fun positionInput(){
+        val m=stage.mesh?:return
+        val current=planes.getOrNull(selected)?:return
+        val extent=current.span(m)
+        val field=EditText(this).apply{
+            inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(units(current.offset*extent))
+            selectAll()
+        }
+        val box=column().padded(22,8)
+        box.add(field)
+        val dlg=AlertDialog.Builder(this).setTitle(t("Distance from edge","מרחק מהקצה")+" · mm")
+            .setView(box).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+            val value=field.text.toString().replace(',','.').toFloatOrNull()
+            if(value==null||value !in 0f..extent)field.error="0 – "+units(extent)+" mm"
+            else{current.offset=value/extent;applyPlanes();dlg.dismiss()}
+        }
+    }
     private lateinit var link:Genie
     private lateinit var title:TextView
     private lateinit var detail:TextView
@@ -98,6 +163,9 @@ class OpenSTL: Activity(){
     private lateinit var layout:LinearLayout
     private lateinit var controls:List<Pair<View,LinearLayout.LayoutParams>>
     private var wide:Boolean?=null
+    private lateinit var topBar:LinearLayout
+    private lateinit var modelInfo:LinearLayout
+    private lateinit var measurements:LinearLayout
     override fun onConfigurationChanged(config:android.content.res.Configuration) {
         super.onConfigurationChanged(config)
         reflow(config)
@@ -110,9 +178,15 @@ class OpenSTL: Activity(){
         layout.removeAllViews()
         if(horizontal){
             layout.orientation=LinearLayout.HORIZONTAL
-            layout.add(stage,0,-1,1f)
+            layout.add(viewport,0,-1,1f)
             val panel=column()
-            for((v,params) in controls) if(v!==stage)panel.addView(v,params)
+            for((v,params) in controls) if(v!==viewport){
+                val compact=LinearLayout.LayoutParams(params)
+                if(v===topBar)compact.height=dp(46)
+                if(v===modelInfo)compact.topMargin=0
+                if(v===measurements)compact.height=dp(44)
+                panel.addView(v,compact)
+            }
             layout.add(ScrollView(this).apply{addView(panel)},minOf(380,config.screenWidthDp/2),-1)
         }else{
             layout.orientation=LinearLayout.VERTICAL
@@ -132,6 +206,7 @@ class OpenSTL: Activity(){
             }
         }
         val header=row().padded()
+        topBar=header
         val logo=ImageView(this).apply{setImageDrawable(applicationInfo.loadIcon(packageManager))}
         header.add(logo,32,32)
         header.add(label("Partloom",21,white,true),0,40,1f,9)
@@ -139,20 +214,29 @@ class OpenSTL: Activity(){
         header.add(status,-2,40)
         val open=button(t("＋  Open","＋  פתיחה"),true){pick()}
         header.add(open,92,40,0f,14)
-        root.add(header,-1,66)
+        root.add(header,-1,58)
         root.add(View(this).apply{setBackgroundColor(line)},-1,1)
         val info=column().padded(20)
+        modelInfo=info
         title=label("Partloom STL",21,white,true)
         detail=label("",13,muted)
         info.add(title,-1,30)
         info.add(detail,-1,22)
         title.setOnClickListener{if(names.size>1)chooseEntry()}
-        root.add(info,-1,54,0f,14)
+        root.add(info,-1,54,0f,6)
         busy=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{
             isIndeterminate=true;indeterminateTintList=ColorStateList.valueOf(accent);visibility=View.INVISIBLE}
         root.add(busy,-1,4)
         stage=ModelView(this)
-        root.add(stage,-1,0,1f)
+        guide=PlaneGuide(stage){value->
+            planes.getOrNull(selected)?.let{it.offset=value;applyPlanes()}
+        }
+        stage.onCamera={guide.invalidate()}
+        viewport=FrameLayout(this).apply{
+            addView(stage,FrameLayout.LayoutParams(-1,-1))
+            addView(guide,FrameLayout.LayoutParams(-1,-1))
+        }
+        root.add(viewport,-1,0,1f)
         val display=row().padded()
         val fit=button(t("Fit","איפוס")){stage.home()}
         val top=button(t("Top","על")){stage.home(0f,0f)}
@@ -165,6 +249,7 @@ class OpenSTL: Activity(){
         display.add(color,42,40,0f,7)
         root.add(display,-1,44)
         val stats=row().padded(18)
+        measurements=stats
         dims=label("",16,white,true).apply{textDirection=View.TEXT_DIRECTION_LTR}
         saveButton=button(t("Save","שמירה")){exportOptions()}
         stats.add(dims,0,44,1f)
@@ -176,37 +261,64 @@ class OpenSTL: Activity(){
             mark(glassButton,stage.glass)
             stage.requestRender()
         }
-        cutButton=button(t("Section","חתך")){
-            val on=tools.visibility!=View.VISIBLE
-            tools.visibility=if(on) View.VISIBLE else View.GONE
-            mark(cutButton,on)
-            stage.cut=if(on)depth.progress/1000f else 1f
-            stage.requestRender()
-        }
+        cutButton=button(t("Section","חתך")){inspect(tools.visibility!=View.VISIBLE)}
         workButton=button(t("Work","עבודות")){showWork()}
         rail.add(glassButton,0,44,1f)
         rail.add(cutButton,0,44,1f,8)
         rail.add(workButton,0,44,1.2f,8)
         root.add(rail,-1,46)
-        tools=row().padded()
-        plane=label("",13,aqua,true)
+        tools=column().padded(12,4)
+        val actions=row()
+        planeChoice=button(t("Plane 1","מישור 1")){
+            val opts=planes.mapIndexed{i,s->t("Plane ","מישור ")+(i+1)+" · "+axes[s.axis]+" · "+units(s.offset*s.span(stage.mesh!!))+" mm"}.toTypedArray()
+            AlertDialog.Builder(this).setTitle(t("Planes","מישורי חתך")).setItems(opts){_,i->selected=i;applyPlanes()}.show()
+        }
+        actions.add(planeChoice,0,40,1.4f)
+        plus=button("+"){
+            if(planes.size<4){
+                val axis=listOf(2,0,1).firstOrNull{a->planes.none{it.axis==a}}?:3
+                planes.add(newSlice(axis));selected=planes.lastIndex;applyPlanes()
+            }
+        }.apply{contentDescription=t("Add plane","הוספת מישור");textSize=22f}
+        actions.add(plus,40,40,0f,5)
+        axisChoice=button("Z"){
+            AlertDialog.Builder(this).setTitle(t("Plane normal","כיוון המישור")).setItems(axes){_,i->
+                if(i!=planes[selected].axis||i==3){
+                    planes.removeAt(selected)
+                    planes.add(selected,newSlice(i))
+                    applyPlanes()
+                }
+            }.show()
+        }.apply{contentDescription=t("Plane normal","כיוון המישור")}
+        actions.add(axisChoice,0,40,1f,5)
+        flip=button(t("Flip","היפוך")){
+            val p=planes[selected];p.flip=!p.flip;applyPlanes()
+        }
+        actions.add(flip,0,40,1f,5)
+        actions.add(button(t("Remove","מחיקה")){
+            planes.removeAt(selected);selected=(selected-1).coerceAtLeast(0)
+            inspect(planes.isNotEmpty())
+        },0,40,1.4f,5)
+        tools.add(actions,-1,42)
+        val position=row()
+        plane=button("0 mm"){positionInput()}.apply{setTextColor(aqua);textDirection=View.TEXT_DIRECTION_LTR}
         depth=SeekBar(this).apply{
-            max=1000;thumbTintList=ColorStateList.valueOf(aqua);progressTintList=ColorStateList.valueOf(aqua)
+            max=10000;thumbTintList=ColorStateList.valueOf(aqua);progressTintList=ColorStateList.valueOf(aqua)
+            contentDescription=t("Plane position","מיקום המישור")
             setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                 override fun onProgressChanged(s:SeekBar,v:Int,user:Boolean){
-                    val fraction=v/1000f
-                    plane.text="Z  "+units((stage.mesh?.span(2)?:0f)*fraction)+" mm"
-                    if(user) {stage.cut=fraction;stage.requestRender()}
+                    if(user) {planes[selected].offset=v/10000f;applyPlanes()}
                 }
                 override fun onStartTrackingTouch(s:SeekBar){}
                 override fun onStopTrackingTouch(s:SeekBar){}
             })
-            progress=500
         }
-        tools.add(plane,106,40);tools.add(depth,0,42,1f)
+        position.add(plane,92,38);position.add(depth,0,42,1f,6)
+        tools.add(position,-1,44)
         tools.visibility=View.GONE
-        root.add(tools,-1,46)
+        root.add(tools,-1,96)
         val foot=row().padded()
+        promptBar=foot
         progress=label(t("✦   Ask Genie to design…","✦   בקשת עיצוב מ־Genie…"),15,muted).apply{
             setPadding(dp(15),0,dp(15),0)
             background=shape(panel,23,line)
@@ -214,7 +326,7 @@ class OpenSTL: Activity(){
         }
         foot.add(progress,0,46,1f)
         foot.add(button("＋",true){compose()}.apply{textSize=23f;contentDescription=t("New design","עבודה חדשה")},46,46,0f,8)
-        root.add(foot,-1,76)
+        root.add(foot,-1,96)
         layout=root
         controls=(0 until root.childCount).map{val v=root.getChildAt(it);v to (v.layoutParams as LinearLayout.LayoutParams)}
         reflow(resources.configuration)
@@ -350,9 +462,8 @@ class OpenSTL: Activity(){
                     dims.text=(0..2).joinToString(" × "){units(m.span(it))}+" mm"
                     val reset=stage.mesh==null||owner==null||received<2
                     stage.mesh=m
-                    if(reset)stage.home()
-                    stage.cut=1f;tools.visibility=View.GONE;mark(cutButton,false)
-                    depth.progress=500;plane.text="Z  "+units(m.span(2)/2f)+" mm"
+                    if(reset){stage.home();planes.clear();selected=0;inspect(false)}
+                    else applyPlanes()
                     stage.requestRender()
                     saveButton.isEnabled=!preview
                 }

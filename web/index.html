@@ -77,7 +77,10 @@
                 <option>מבט קדמי</option>
                 <option>מבט על</option>
                 <option>מבט צד</option>
-                <option disabled>זווית חופשית</option></select
+                <option disabled>זווית חופשית</option>
+                <option>מבט אחורי</option>
+                <option>צד שני</option>
+                <option>מבט תחתון</option></select
               ><i data-i="ChevronDown"></i
             ></label>
           </div>
@@ -85,27 +88,118 @@
             <canvas
               id="model"
               tabindex="0"
-              aria-label="תצוגה תלת־ממדית. לסיבוב גררו או השתמשו בחצים. לקירוב וריחוק השתמשו בפלוס ובמינוס."
+              aria-label="תצוגה תלת־ממדית. גרירה לסיבוב, שתי אצבעות להזזה ולזום, לחיצה כפולה לאיפוס. במקלדת השתמשו בחצים, בפלוס ובמינוס ובמקש Home."
             ></canvas>
+            <svg id="planeGuide" aria-hidden="true" hidden>
+              <polygon />
+              <path />
+              <circle r="3.5" />
+            </svg>
+            <button
+              id="planeGrip"
+              hidden
+              aria-label="גרירת מישור החתך"
+              title="גררו להזזת המישור או השתמשו בחצים"
+            >
+              <i data-i="MoveVertical"></i>
+            </button>
           </div>
-          <div class="rail">
-            <button id="closer" aria-label="התקרבות" title="התקרבות"><i data-i="Plus"></i></button>
-            <button id="farther" aria-label="התרחקות" title="התרחקות"><i data-i="Minus"></i></button>
-            <button id="fit" aria-label="איפוס מצלמה" title="איפוס מצלמה"><i data-i="Scan"></i></button>
+          <div class="rail" role="group" aria-label="מצלמה ותצוגה">
+            <button id="fit" aria-label="איפוס מצלמה ומרכוז" title="מרכוז ואיפוס · Home">
+              <i data-i="RotateCcw"></i>
+            </button>
+            <button id="pan" aria-pressed="false" aria-label="הזזה בגרירה" title="הזזה בגרירה · Shift">
+              <i data-i="Hand"></i>
+            </button>
+            <div class="zoomSteps">
+              <button id="farther" aria-label="התרחקות" title="התרחקות"><i data-i="Minus"></i></button>
+              <button
+                id="magnification"
+                aria-label="התאמה למסך בזווית הנוכחית"
+                title="התאמה למסך בזווית הנוכחית"
+              >
+                100%
+              </button>
+              <button id="closer" aria-label="התקרבות" title="התקרבות"><i data-i="Plus"></i></button>
+            </div>
             <hr />
             <button id="grid" aria-label="רשת" title="רשת" aria-pressed="true">
               <i data-i="Grid3x3"></i>
             </button>
-            <button id="wire" aria-label="קווי מתאר" title="רשת משולשים" aria-pressed="false">
+            <button id="wire" aria-label="רשת משולשים" title="רשת משולשים" aria-pressed="false">
               <i data-i="Pentagon"></i>
             </button>
             <button id="xray" aria-label="תצוגה שקופה" title="תצוגה שקופה" aria-pressed="false">
               <i data-i="Blend"></i>
             </button>
-            <button id="slicer" aria-label="חתכים ומדידת מרווחים" title="חתכים ומדידת מרווחים">
-              <i data-i="ScanLine"></i>
+            <button
+              id="slicer"
+              aria-label="מישורי חתך"
+              title="מישורי חתך"
+              aria-pressed="false"
+              aria-controls="cutPanel"
+            >
+              <i data-i="ScanLine"></i>חתך
             </button>
           </div>
+          <div id="ruler" dir="ltr" aria-hidden="true"></div>
+          <section id="cutPanel" aria-label="מישורי חתך בתצוגה" hidden>
+            <div class="cutActions">
+              <select id="planeList" aria-label="בחירת מישור"></select>
+              <button id="addPlane" aria-label="הוספת מישור" title="הוספת מישור">
+                <i data-i="Plus"></i>
+              </button>
+              <select id="planeAxis" aria-label="כיוון המישור" dir="ltr">
+                <option>X</option>
+                <option>Y</option>
+                <option>Z</option>
+                <option>מבט</option>
+              </select>
+              <button id="flipPlane" aria-label="היפוך הצד המוסתר" title="היפוך הצד המוסתר">
+                <i data-i="ArrowLeftRight"></i><span>היפוך</span>
+              </button>
+              <button id="togglePlane" aria-label="הפעלת מישור" title="הפעלת מישור">
+                <i data-i="Eye"></i>
+              </button>
+              <button id="deletePlane" aria-label="מחיקת מישור" title="מחיקת מישור">
+                <i data-i="Trash2"></i>
+              </button>
+              <button id="closePlanes" aria-label="חזרה לדגם השלם" title="חזרה לדגם השלם · Esc">
+                <i data-i="X"></i>
+              </button>
+            </div>
+            <div class="cutDepth">
+              <button
+                id="showGuide"
+                title="הצגת מסגרת וידית"
+                aria-label="הצגת מסגרת וידית"
+                aria-pressed="true"
+              >
+                <i data-i="SquareDashed"></i>
+              </button>
+              <input
+                type="range"
+                id="cutRange"
+                min="0"
+                max="10000"
+                step="1"
+                aria-label="הזזת מישור חתך"
+              />
+              <label dir="ltr"
+                ><input
+                  id="cutValue"
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputmode="decimal"
+                  aria-label="מרחק החתך מהקצה במילימטרים"
+                />mm</label
+              >
+              <button id="measureLayer" title="מדידת שכבה בחתך שטוח" aria-label="מדידת שכבה בחתך שטוח">
+                <i data-i="Ruler"></i><span>מדידה</span>
+              </button>
+            </div>
+          </section>
           <label id="xrayTools" hidden
             >צפיפות<input
               type="range"
@@ -116,7 +210,10 @@
               aria-label="צפיפות התצוגה השקופה"
           /></label>
           <span id="codeLabel" hidden></span>
-          <svg id="axes" viewBox="0 0 82 82" aria-hidden="true"></svg>
+          <svg id="axes" viewBox="0 0 90 90" role="group" aria-label="בחירת מבט לפי ציר"></svg>
+          <button id="editJump" aria-label="עריכה וייצוא">
+            <i data-i="SlidersHorizontal"></i>עריכה וייצוא<i data-i="ChevronDown"></i>
+          </button>
           <form id="composer">
             <div id="conversation" hidden>
               <label
@@ -155,7 +252,7 @@
             ><span id="spark"><i data-i="Sparkles"></i></span>
             <input
               id="idea"
-              placeholder="מה תרצו ליצור? תארו מודל או צרפו תמונה או סרטון"
+              placeholder="מה ליצור?"
               maxlength="2500"
               aria-label="בקשת עיצוב"
             />
@@ -182,7 +279,11 @@
         </section>
         <section class="shelf">
           <div class="sectionTitle">
-            <h2>מודלים להתחלה</h2>
+            <h2>
+              <button id="toggleShelf" aria-expanded="true" aria-controls="strip">
+                <i data-i="ChevronDown"></i>מודלים להתחלה
+              </button>
+            </h2>
             <button data-page="catalog">לכל המודלים<i data-i="ArrowLeft"></i></button>
           </div>
           <div id="strip"></div>
@@ -291,16 +392,18 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
           </div>
         </section>
         <div class="controls">
+          <button id="backToScene"><i data-i="ArrowUp"></i>חזרה למודל</button>
           <section id="workQueue">
             <h2>עבודות בסדנה</h2>
             <div></div>
           </section>
           <div class="sectionTitle">
-            <h2><i data-i="SlidersHorizontal"></i>הגדרות המודל</h2>
+            <h2><i data-i="SlidersHorizontal"></i>עריכת המודל</h2>
             <button id="reset" title="איפוס הגדרות" aria-label="איפוס הגדרות">
               <i data-i="RotateCcw"></i>איפוס
             </button>
           </div>
+          <div id="params"></div>
           <button id="openCode" class="outline" hidden aria-controls="codeMode">
             <svg
               viewBox="0 0 24 24"
@@ -315,14 +418,10 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
             </svg>
             <span dir="ltr">Code Mode</span><small>מידות ונוסחאות</small>
           </button>
-          <button class="outline" id="inspectModel">
-            <i data-i="ScanLine"></i>חתכים ומדידת מרווחים
-          </button>
           <div class="designTools">
-            <button class="outline" id="assemblyButton"><i data-i="Orbit"></i>תנועה והרכבה</button
-            ><button id="cadDownload" class="outline"><i data-i="Download"></i>CAD</button>
+            <button class="outline" id="inspectModel"><i data-i="Ruler"></i>מדידת שכבה</button>
+            <button class="outline" id="assemblyButton"><i data-i="Orbit"></i>תנועה והרכבה</button>
           </div>
-          <div id="params"></div>
           <section id="watch" hidden>
             <h3><i data-i="Sparkles"></i><span id="watchPass"></span></h3>
             <p id="watchLabel" dir="auto"></p>
@@ -355,7 +454,10 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
           </button>
           <p id="warning" hidden></p>
           <button id="enqueue" class="primary"><i data-i="Send"></i>הוספה לתור ההדפסה</button>
-          <button id="download" class="outline"><i data-i="Download"></i>הורדת STL</button>
+          <div class="exports">
+            <button id="download" class="outline"><i data-i="Download"></i>הורדת STL</button
+            ><button id="cadDownload" class="outline"><i data-i="Download"></i>CAD</button>
+          </div>
         </div>
       </aside>
     </main>

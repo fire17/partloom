@@ -137,7 +137,64 @@ function smoothSTL(mesh) {
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 export const home = () => ({ yaw: 0.54, tilt: 0.34, zoom: 1, x: 0, y: 0, grid: true, wire: false })
-export function render(canvas, mesh, hex, view = home(), thumb = false, fast = false) {
+export function shaded(mesh) {
+  const src = mesh.pos.length === mesh.faces.length * 3 ? smoothSTL(mesh) : mesh
+  return { pos: src.pos, faces: src.faces, ns: normals(src).ns }
+}
+export function ground(ctx, W, H, view, { scale, ox, oy }, size, span = size[0], thumb = false) {
+  const c = Math.cos(view.yaw),
+    s = Math.sin(view.yaw),
+    u = Math.cos(view.tilt),
+    v = Math.sin(view.tilt),
+    center = size[2] / 2
+  const base = oy + center * u * scale
+  if (ctx && !thumb && view.grid && v > 0 && Math.abs(ox) < W * 10 && Math.abs(base) < H * 10) {
+    ctx.save()
+    const spacing = scale * 10 * Math.pow(2, Math.round(Math.log2(W / (10 * scale * 22))))
+    const len = Math.min(
+      180,
+      Math.ceil(
+        (H + Math.abs(base - H / 2)) / (Math.max(v, 0.11) * spacing) +
+          (W + Math.abs(ox - W / 2)) / spacing
+      )
+    )
+    const fade = ctx.createLinearGradient(0, 0, 0, H)
+    fade.addColorStop(0, '#89909f00')
+    fade.addColorStop(0.2, '#89909f0c')
+    fade.addColorStop(0.75, '#89909f3d')
+    fade.addColorStop(1, '#89909f00')
+    ctx.strokeStyle = fade
+    for (let major = 0; major <= 1; major++) {
+      ctx.lineWidth = (major ? 1.4 : 0.78) * clamp(W / 980, 0.85, 2)
+      ctx.beginPath()
+      for (let i = -len; i <= len; i++) {
+        if (+(i % 5 === 0) !== major) continue
+        const a = i * spacing,
+          b = len * spacing
+        ctx.moveTo(ox + a * c - b * s, base - v * (a * s + b * c))
+        ctx.lineTo(ox + a * c + b * s, base - v * (a * s - b * c))
+        ctx.moveTo(ox - b * c - a * s, base - v * (-b * s + a * c))
+        ctx.lineTo(ox + b * c - a * s, base - v * (b * s + a * c))
+      }
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  if (ctx && v > 0 && scale * span < W * 12 && !view.cuts?.length) {
+    const radius = span * scale * 0.64
+    ctx.save()
+    ctx.translate(ox, base)
+    ctx.scale(1, Math.max(0.09, v))
+    const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
+    shadow.addColorStop(0, '#020309ed')
+    shadow.addColorStop(0.45, '#040508a6')
+    shadow.addColorStop(1, '#04050800')
+    ctx.fillStyle = shadow
+    ctx.fillRect(-radius, -radius, 2 * radius, 2 * radius)
+    ctx.restore()
+  }
+}
+export function render(canvas, mesh, hex, view = home(), thumb = false, fast = false, frame) {
   const ctx = canvas.getContext?.('2d'),
     W = canvas.width,
     H = canvas.height
@@ -172,55 +229,25 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
     if (sy < ymin) ymin = sy
     if (sy > ymax) ymax = sy
   }
-  const scale = (thumb ? 0.87 : 0.785) * zoom * Math.min(W / (xmax - xmin), H / (ymax - ymin))
-  const ox = W * (0.5 + view.x) - (scale * (xmax + xmin)) / 2,
-    oy = H * (0.492 + view.y) - (scale * (ymax + ymin)) / 2
-  const base = oy + center * u * scale
-  if (ctx && !thumb && view.grid && v > 0) {
-    ctx.save()
-    const spacing = scale * 10 * Math.pow(2, Math.round(Math.log2(W / (10 * scale * 22))))
-    const len = Math.min(
-      180,
-      Math.ceil(
-        (H + Math.abs(base - H / 2)) / (Math.max(v, 0.11) * spacing) +
-          (W + Math.abs(ox - W / 2)) / spacing
-      )
-    )
-    const fade = ctx.createLinearGradient(0, 0, 0, H)
-    fade.addColorStop(0, '#89909f00')
-    fade.addColorStop(0.2, '#89909f0c')
-    fade.addColorStop(0.75, '#89909f3d')
-    fade.addColorStop(1, '#89909f00')
-    ctx.strokeStyle = fade
-    for (let major = 0; major <= 1; major++) {
-      ctx.lineWidth = (major ? 1.4 : 0.78) * clamp(W / 980, 0.85, 2)
-      ctx.beginPath()
-      for (let i = -len; i <= len; i++) {
-        if (+(i % 5 === 0) !== major) continue
-        const a = i * spacing,
-          b = len * spacing
-        ctx.moveTo(ox + a * c - b * s, base - v * (a * s + b * c))
-        ctx.lineTo(ox + a * c + b * s, base - v * (a * s - b * c))
-        ctx.moveTo(ox - b * c - a * s, base - v * (-b * s + a * c))
-        ctx.lineTo(ox + b * c - a * s, base - v * (b * s + a * c))
+  const scale =
+    frame?.scale ?? (thumb ? 0.87 : 0.785) * zoom * Math.min(W / (xmax - xmin), H / (ymax - ymin))
+  const ox = frame?.ox ?? W * (0.5 + view.x) - (scale * (xmax + xmin)) / 2,
+    oy = frame?.oy ?? H * (0.492 + view.y) - (scale * (ymax + ymin)) / 2
+  ground(ctx, W, H, view, { scale, ox, oy }, size, xmax - xmin, thumb)
+  const planes = view.cuts || []
+  const slicing = planes.length > 0
+  const flags = slicing ? new Uint8Array(pos.length / 3) : null
+  const distances = []
+  if (slicing)
+    for (let n = 0; n < planes.length; n++) {
+      const [a, b, c, d] = planes[n].eq
+      const ds = new Float32Array(flags.length)
+      for (let i = 0, k = 0; i < pos.length; i += 3, k++) {
+        ds[k] = a * pos[i] + b * pos[i + 1] + c * (pos[i + 2] - center) + d
+        if (ds[k] > 0) flags[k] |= 1 << n
       }
-      ctx.stroke()
+      distances.push(ds)
     }
-    ctx.restore()
-  }
-  if (ctx && v > 0) {
-    const radius = (xmax - xmin) * scale * 0.64
-    ctx.save()
-    ctx.translate(ox, base)
-    ctx.scale(1, Math.max(0.09, v))
-    const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
-    shadow.addColorStop(0, '#020309ed')
-    shadow.addColorStop(0.45, '#040508a6')
-    shadow.addColorStop(1, '#04050800')
-    ctx.fillStyle = shadow
-    ctx.fillRect(-radius, -radius, 2 * radius, 2 * radius)
-    ctx.restore()
-  }
   const { ns, flat } = normals(mesh)
   const L = clamp(Math.floor(xmin * scale + ox), 0, W),
     T = clamp(Math.floor(ymin * scale + oy), 0, H)
@@ -273,7 +300,9 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       ex = cx - ax,
       ey = cy - ay
     const det = dx * ey - dy * ex
-    if ((!density && !imported && det >= 0) || Math.abs(det) < 0.00001) continue
+    if (slicing && flags[a / 3] & flags[b / 3] & flags[d / 3]) continue
+    const crossing = slicing && flags[a / 3] | flags[b / 3] | flags[d / 3]
+    if ((!slicing && !density && !imported && det >= 0) || Math.abs(det) < 0.00001) continue
     const l = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)),
       r = Math.min(width - 1, Math.floor(Math.max(ax, bx, cx) - 0.5))
     const t = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)),
@@ -362,8 +391,16 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
         p += du * (start - l)
         q += dv * (start - l)
       }
-      for (let x = start, j = y * width + start; x <= end; x++, j++, p += du, q += dv) {
+      pixel: for (let x = start, j = y * width + start; x <= end; x++, j++, p += du, q += dv) {
         if (p < -0.00001 || q < -0.00001 || p + q > 1.00001) continue
+        let edge = false
+        if (crossing)
+          for (let n = 0; n < distances.length; n++) {
+            const ds = distances[n]
+            const dist = ds[a / 3] * (1 - p - q) + ds[b / 3] * p + ds[d / 3] * q
+            if (dist > 0) continue pixel
+            if (dist * scale > -1.8) edge = true
+          }
         if (density) {
           density[j] += weight + (view.wire && (p < wa || q < wb || 1 - p - q < wc) ? 1.45 : 0)
           continue
@@ -386,6 +423,14 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
           shine = 5
         }
         const idx = j * 4
+        if (edge || (slicing && det > 0 && !view.wire)) {
+          const t = edge ? 1 : (x + y) % 11 < 2 ? 0.58 : 0.33
+          data[idx] = 89 * t
+          data[idx + 1] = 240 * t
+          data[idx + 2] = 224 * t
+          data[idx + 3] = 255
+          continue
+        }
         data[idx] = rgb[0] * k + shine
         data[idx + 1] = rgb[1] * k * (0.67 + 0.33 * k) + shine * 0.94
         data[idx + 2] = rgb[2] * k * (0.73 + 0.27 * k) + shine * 0.84

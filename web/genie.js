@@ -12,6 +12,10 @@ export function setupLink(sync) {
     $('#conversation').hidden = $('#modeBox').hidden || !['design', 'medium', 'max'].includes(mode.value)
     const thread = mode.value === 'thread'
     $('#findRefs').hidden = $('#attach').hidden = thread
+    if (!$('#modeBox').hidden && matchMedia('(max-width: 860px)').matches) {
+      $('#idea').placeholder = thread ? 'כתבו הודעה' : mode.value ? 'שאלו את Genie' : 'בחרו תבנית'
+      return
+    }
     if (!$('#modeBox').hidden)
       $('#idea').placeholder = thread
         ? 'הודעה לשיחה הפרטית ב־Codex'

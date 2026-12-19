@@ -4728,3 +4728,956 @@ dialog:has(#sectionView) {
     display: inline;
   }
 }
+
+/* Keep the geometry in one coordinate system across every inspection mode. */
+:root {
+  --bg: #111418;
+  --panel: #191d22;
+  --surface: #222831;
+  --line: #323941;
+  --soft: #b4bdc7;
+  --text: #f4f6f8;
+  --orange: #ff985e;
+  --cut: #83eddb;
+  --dock: #1b2128;
+  --edge: #39414b;
+}
+::selection {
+  background: #914621;
+  color: #fff;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #afb6c1;
+}
+header {
+  background: #171b20;
+}
+#install:not(:hover) {
+  color: var(--soft);
+  border-color: transparent;
+  background: none;
+}
+#install:hover {
+  color: var(--text);
+  border-color: var(--edge);
+  background: var(--surface);
+}
+#workBar {
+  background: #14181d;
+  height: 42px;
+}
+#workTabs button[aria-pressed='true'] {
+  background: #272425;
+}
+#workTabs .workDot.busy {
+  box-shadow: none;
+}
+#workTabs button {
+  flex-shrink: 0;
+}
+#newWork {
+  font-weight: 650;
+}
+#editJump,
+#backToScene {
+  display: none;
+}
+#studio .stage {
+  --base: 14px;
+  --dockY: calc(var(--base) + 106px);
+  --foot: calc(var(--dockY) + 26px);
+  background: radial-gradient(ellipse at 50% 41%, #323b46 0%, #232b33 44%, #161b21 83%);
+}
+#studio .stage:has(#live.backgroundTask:not([hidden])):has(#conversation:not([hidden])):not(.cutting) {
+  --dockY: calc(var(--base) + 145px);
+}
+#studio .stage .scene,
+#studio:not(.previewing):has(#review:not([hidden])) .stage .scene {
+  inset: 38px 0 var(--foot);
+  isolation: isolate;
+}
+#solid,
+#planeGuide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scene:has(#model[hidden]) :is(#solid, #planeGuide, #planeGrip) {
+  display: none;
+}
+#model[data-mode='pan'] {
+  cursor: move;
+}
+#planeGuide polygon {
+  fill: #48e1cc0d;
+  stroke: #77e8d2a8;
+  stroke-width: 1.25;
+  stroke-dasharray: 6 4;
+}
+#planeGuide path {
+  stroke: var(--cut);
+  stroke-width: 1.4;
+}
+#planeGuide circle {
+  fill: var(--cut);
+  stroke: #133631;
+}
+#planeGrip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 41px;
+  height: 41px;
+  border-radius: 50%;
+  background: #103f3c;
+  color: var(--cut);
+  border: 1.5px solid;
+  box-shadow: 0 3px 12px #08111160;
+  touch-action: none;
+  cursor: grab;
+}
+#planeGrip svg {
+  transform: rotate(var(--angle));
+  width: 23px;
+  height: 23px;
+}
+#planeGrip:active {
+  cursor: grabbing;
+  background: var(--cut);
+  color: #103532;
+}
+#studio .rail {
+  direction: ltr;
+  top: auto;
+  bottom: var(--dockY);
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: row;
+  gap: 2px;
+  padding: 4px;
+  max-height: none;
+  overflow: visible;
+  box-shadow: 0 4px 14px #050a1026;
+  background: var(--dock);
+  border-color: var(--edge);
+  border-radius: 13px;
+  max-width: calc(100% - 16px);
+}
+#studio .rail hr {
+  width: 1px;
+  height: 21px;
+  border: 0;
+  background: var(--edge);
+  margin: 0 6px;
+}
+#studio .rail button,
+#cutPanel button {
+  height: 36px;
+  width: 36px;
+  flex: none;
+  border-radius: 8px;
+  font-size: 0.91rem;
+  color: #d5dce4;
+  gap: 5px;
+}
+#studio .rail svg,
+#cutPanel svg {
+  width: 18px;
+  height: 18px;
+}
+#studio .rail button:hover,
+#cutPanel button:hover {
+  background: #333e47;
+  color: white;
+}
+#studio .rail [aria-pressed='true'] {
+  background: #43322b;
+  color: #ffaf7c;
+}
+#studio .rail #slicer {
+  width: auto;
+  padding: 0 11px;
+  direction: rtl;
+}
+#studio .rail #slicer[aria-pressed='true'],
+#cutPanel button[aria-pressed='true'] {
+  background: #173c3b;
+  color: var(--cut);
+}
+.zoomSteps {
+  display: flex;
+  align-items: center;
+}
+#studio .rail #magnification {
+  width: 53px;
+  font-size: 0.84rem;
+}
+#studio .views,
+#studio .title {
+  top: 18px;
+}
+#studio .views {
+  left: 20px;
+  gap: 6px;
+}
+#studio .views :is(.square, .camera) {
+  background: #191f26;
+  border-color: #3a444d;
+  border-radius: 9px;
+}
+#studio .title {
+  right: 22px;
+  gap: 2px;
+}
+#studio .title h1 {
+  font-size: 1.34rem;
+  font-weight: 610;
+}
+#studio .title #dims {
+  font-size: 0.89rem;
+  color: #c1cbd5;
+}
+#studio #axes {
+  position: absolute;
+  right: 19px;
+  bottom: calc(var(--dockY) - 8px);
+  width: 85px;
+  height: 85px;
+}
+#axes g {
+  pointer-events: all;
+  cursor: pointer;
+}
+#axes path {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  pointer-events: none;
+}
+#axes circle {
+  fill: #192129;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+#axes text {
+  fill: currentColor;
+  font-size: 12px;
+  font-weight: 650;
+}
+#axes g:is(:hover, :focus) circle {
+  fill: currentColor;
+}
+#axes g:is(:hover, :focus) text {
+  fill: #11212e;
+}
+#ruler {
+  position: absolute;
+  left: 24px;
+  bottom: calc(var(--dockY) + 12px);
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1;
+  border-bottom: 1px solid #9ca9b6;
+  padding-bottom: 8px;
+  color: #c5cfd9;
+  font-size: 0.8rem;
+  display: flex;
+  justify-content: center;
+}
+#ruler:before,
+#ruler:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 6px;
+  width: 1px;
+  background: #9ca9b6;
+}
+#ruler:before {
+  left: 0;
+}
+#ruler:after {
+  right: 0;
+}
+#studio #xrayTools {
+  top: 66px;
+  left: 20px;
+  z-index: 2;
+  border: 1px solid var(--edge);
+  color: var(--cut);
+}
+#studio #composer {
+  bottom: var(--base);
+  background: #222a32;
+  border-color: #44505b;
+  max-width: 700px;
+  width: min(86%, calc(100% - 32px));
+  border-radius: 14px;
+  box-shadow: 0 5px 18px #080b0e38;
+}
+#studio #composer:focus-within {
+  border-color: var(--orange);
+}
+#conversation :is(label, button) {
+  background: #1b2229;
+  border-radius: 8px;
+  border-color: #3b444e;
+}
+#composer #sceneContext[aria-pressed='true'] {
+  background: #1a3539;
+  border-color: #30545b;
+  color: #b2ece4;
+}
+#studio .cutting #composer,
+#studio.big #composer,
+#studio.big #workBar {
+  display: none;
+}
+#studio.big {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  z-index: 10;
+}
+body:has(#studio.big:not([hidden])) {
+  overflow: hidden;
+}
+#studio.big .stage {
+  height: 100dvh;
+  --base: max(12px, env(safe-area-inset-bottom));
+}
+#studio:is(.big, .editingCode) .stage:not(.cutting) {
+  --dockY: var(--base);
+}
+#studio.editingCode #codeLabel {
+  bottom: 70px;
+  left: 16px;
+}
+#studio.emptyWork:not(.previewing) #ruler,
+#studio:not(.editingCode, .previewing) .stage:has(#discoveryScene:not([hidden])) :is(#ruler, #cutPanel),
+.emptyWork .exports {
+  display: none;
+}
+#cutPanel {
+  position: absolute;
+  bottom: var(--base);
+  display: grid;
+  gap: 4px;
+  padding: 6px 10px;
+  width: min(525px, calc(100% - 24px));
+  background: var(--dock);
+  border: 1px solid #3a585b;
+  border-radius: 14px;
+  box-shadow: 0 5px 18px #080b0e38;
+}
+.cutActions,
+.cutDepth {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#cutPanel :is(select, label) {
+  height: 34px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  background: #11171c;
+  color: var(--text);
+  border: 1px solid #37434c;
+  padding: 0 8px;
+  font-size: 0.9rem;
+}
+#cutPanel select {
+  appearance: auto;
+  flex: auto;
+}
+#cutPanel #planeAxis {
+  flex: 0 0 70px;
+}
+#cutPanel #planeList {
+  min-width: 70px;
+}
+#cutPanel #flipPlane,
+#cutPanel #measureLayer {
+  width: auto;
+  padding: 0 8px;
+}
+#cutPanel label {
+  color: #aebbc7;
+  gap: 4px;
+}
+#cutPanel input[type='number'] {
+  width: 64px;
+  appearance: textfield;
+  font-size: 0.96rem;
+  color: var(--cut);
+  text-align: center;
+}
+#cutPanel input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#cutPanel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#cutRange {
+  flex: 1;
+  min-width: 32px;
+  margin: 0 6px;
+  height: 32px;
+  touch-action: none;
+  border-radius: 0;
+  background: linear-gradient(to right, var(--cut) var(--v), #444d58 var(--v)) center/100% 4px no-repeat;
+}
+#cutRange::-webkit-slider-thumb {
+  width: 17px;
+  height: 17px;
+  background: var(--cut);
+  border-color: #cdfcf2;
+}
+#cutRange::-moz-range-thumb {
+  background: var(--cut);
+  border-color: #cdfcf2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #cutPanel:not([hidden]) {
+    animation: cutIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes cutIn {
+    from {
+      clip-path: inset(40% 22% 0 round 12px);
+      opacity: 0.3;
+    }
+    to {
+      clip-path: inset(0 round 12px);
+      opacity: 1;
+    }
+  }
+}
+#studio .shelf {
+  padding: 10px 22px 14px;
+  background: #171b20;
+}
+#studio #toggleShelf {
+  font-size: 0.97rem;
+  color: #d8dfe5;
+  height: 25px;
+}
+#toggleShelf[aria-expanded='false'] svg {
+  transform: rotate(90deg);
+}
+#strip {
+  gap: 6px;
+  margin-top: 6px;
+}
+#strip .tile {
+  padding: 5px 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  gap: 3px;
+  font-size: 0.85rem;
+}
+#strip .tile:hover {
+  background: #222930;
+}
+#strip .tile canvas {
+  height: clamp(40px, 6.1vh, 70px);
+}
+#strip .tile.active {
+  color: #ffad7d;
+  border-color: #805538;
+  background: #312822;
+}
+#strip .tile.active:after {
+  width: 5px;
+  height: 5px;
+}
+#studio .controls {
+  padding: 18px 21px;
+}
+#studio .controls h2 {
+  font-size: 1.08rem;
+}
+#studio .controls .sectionTitle button {
+  height: 34px;
+}
+#studio #params {
+  margin: 15px 0 20px;
+  gap: 13px;
+}
+#studio #params .field {
+  font-size: 0.94rem;
+}
+#studio #params .value {
+  height: 31px;
+  background: #12171c;
+  border-color: #36404a;
+  border-radius: 7px;
+}
+#params .value:focus-within {
+  outline: 1px solid var(--orange);
+}
+#studio #params .value input {
+  width: 51px;
+}
+#params input[type='range'] {
+  height: 22px;
+  margin: 4px 0 0;
+  background: linear-gradient(to right, var(--orange) var(--v), #424952 var(--v)) center/100% 3px
+    no-repeat;
+  touch-action: pan-y;
+}
+#studio #openCode,
+#studio .designTools .outline {
+  margin: 0;
+  min-height: 39px;
+  background: #222930;
+  border-color: #343d47;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: #e5eaf1;
+}
+#studio .designTools {
+  margin: 7px 0 0;
+  gap: 7px;
+}
+#studio .designTools .outline {
+  flex: 1;
+  padding: 0 5px;
+  gap: 6px;
+}
+#studio .designTools svg {
+  width: 17px;
+}
+#studio :is(#openCode, .designTools .outline):hover {
+  background: #303c47;
+  border-color: #55616c;
+}
+#studio .finish {
+  margin-top: 17px;
+  padding-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 9px;
+  align-items: center;
+  font-size: 0.92rem;
+}
+#studio .finish p {
+  margin: 0;
+}
+#studio .finish .material {
+  height: 35px;
+}
+#studio #swatches {
+  grid-column: 1/-1;
+  margin: 0 4px 1px;
+}
+#studio #swatches button {
+  width: 25px;
+}
+#studio .actions {
+  background: var(--panel);
+  padding: 14px 20px 16px;
+  gap: 9px;
+}
+#studio .actions button:not(.printer) {
+  height: 41px;
+  min-height: 41px;
+  font-size: 0.97rem;
+  white-space: nowrap;
+}
+#studio .printer {
+  margin-bottom: 2px;
+}
+.exports {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+}
+#studio.emptyWork .finish {
+  display: none;
+}
+@media (min-width: 861px) {
+  :root {
+    --bar: 59px;
+  }
+  header {
+    padding: 0 21px;
+    gap: clamp(18px, 3vw, 55px);
+  }
+  header .brand {
+    font-size: 1.4rem;
+  }
+  header .brand img {
+    width: 29px;
+    height: 29px;
+  }
+  #studio {
+    grid-template-columns: minmax(0, 1fr) clamp(314px, 24vw, 370px);
+    min-height: 620px;
+  }
+  #studio:not(.big, .editingCode) aside {
+    overflow: hidden;
+  }
+  #studio .controls {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  #studio .actions {
+    flex: none;
+  }
+}
+@media (min-width: 861px) and (max-width: 1100px) {
+  #studio #axes {
+    width: 65px;
+    height: 65px;
+    bottom: calc(var(--dockY) + 54px);
+    right: 12px;
+  }
+  #ruler {
+    bottom: calc(var(--dockY) + 68px);
+    left: 15px;
+  }
+  #studio .rail {
+    gap: 0;
+  }
+  #studio .title {
+    max-width: 48%;
+  }
+}
+@media (min-width: 861px) and (max-height: 805px) {
+  #studio .shelf {
+    padding: 7px 18px;
+  }
+  #strip .tile {
+    height: 52px;
+    flex-direction: row;
+    gap: 4px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  #strip .tile canvas {
+    width: 42%;
+    height: 40px;
+  }
+  #studio #params {
+    gap: 7px;
+    margin: 9px 0 12px;
+  }
+  #studio .finish {
+    margin-top: 11px;
+    padding-top: 9px;
+    gap: 8px;
+  }
+  #studio .controls {
+    padding-top: 10px;
+  }
+  #studio .actions {
+    padding-block: 11px;
+  }
+}
+@media (max-width: 860px) {
+  #studio .stage {
+    --base: 48px;
+    --dockY: calc(var(--base) + 98px);
+    --foot: calc(var(--dockY) + 47px);
+  }
+  #studio:not(.big, .editingCode) .stage {
+    height: max(478px, calc(100svh - 99px));
+  }
+  #studio:not(.big, .editingCode):has(#workBar:not([hidden])) .stage {
+    height: max(466px, calc(100svh - 141px));
+  }
+  #studio:not(.big, .editingCode):has(#discovery:not([hidden])) .stage:not(.cutting) {
+    height: clamp(282px, min(54svh, 100svh - 354px), 550px);
+    --base: 10px;
+  }
+  #studio:has(#discovery:not([hidden])) #editJump {
+    display: none;
+  }
+  #studio:not(.big, .editingCode) .stage #editJump {
+    position: absolute;
+    bottom: 3px;
+    height: 41px;
+    gap: 8px;
+    color: #dce5ed;
+    font-size: 0.93rem;
+    width: 100%;
+    border-top: 1px solid #303942;
+    display: flex;
+  }
+  #studio:not(.big, .editingCode):has(#discovery:not([hidden])) .stage:not(.cutting) #editJump,
+  #studio.emptyWork:not(.previewing) #editJump {
+    display: none;
+  }
+  #studio.emptyWork:not(.previewing) .stage {
+    --base: 14px;
+  }
+  #studio .stage .scene,
+  #studio:not(.previewing):has(#review:not([hidden])) .stage .scene {
+    inset: 66px 0 var(--foot);
+  }
+  #studio .views {
+    left: 12px;
+    top: 14px;
+    gap: 5px;
+  }
+  #studio .views .square {
+    width: 36px;
+    height: 36px;
+  }
+  #studio .camera {
+    height: 36px;
+  }
+  #studio .title {
+    right: 14px;
+    top: 12px;
+    max-width: calc(100% - 184px);
+    gap: 0;
+  }
+  #studio .title h1 {
+    font-size: 1.1rem;
+  }
+  #studio .title #dims {
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  #studio .title #saved {
+    font-size: 0.78rem;
+  }
+  #studio #composer {
+    width: calc(100% - 24px);
+  }
+  #studio .rail {
+    gap: 1px;
+    max-width: calc(100% - 12px);
+    padding: 3px;
+  }
+  #studio .rail hr {
+    margin: 0 3px;
+  }
+  #studio .rail button {
+    width: 38px;
+    height: 39px;
+  }
+  #studio .rail #slicer {
+    padding: 0 8px;
+  }
+  #studio #axes,
+  #studio:has(#conversation:not([hidden])) #axes {
+    width: 68px;
+    height: 68px;
+    bottom: calc(var(--dockY) + 54px);
+    right: 10px;
+  }
+  #studio #ruler {
+    left: 17px;
+    bottom: calc(var(--dockY) + 66px);
+    font-size: 0.75rem;
+  }
+  #studio #xrayTools {
+    top: 57px;
+    left: 11px;
+  }
+  #studio .controls {
+    padding: 10px 18px 16px;
+  }
+  #studio .controls #backToScene {
+    display: flex;
+    color: var(--soft);
+    font-size: 0.91rem;
+    align-self: center;
+    min-height: 42px;
+    margin-bottom: 5px;
+  }
+  #studio .controls #params {
+    gap: 13px 20px;
+  }
+  #studio #params .field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  #studio #params .value {
+    width: 100%;
+    height: 36px;
+    padding-inline: 9px;
+  }
+  #studio #params .value input {
+    flex: 1;
+    width: 100%;
+  }
+  #studio #swatches {
+    max-width: 380px;
+    width: calc(100% - 8px);
+  }
+  #studio #swatches button {
+    width: 30px;
+  }
+  #studio .actions {
+    padding: 16px 18px max(23px, env(safe-area-inset-bottom));
+  }
+  #studio .shelf {
+    padding: 12px 16px 16px;
+  }
+  #strip .tile {
+    min-width: 97px;
+  }
+  #studio :is(#grid, #wire) {
+    display: inline-flex;
+  }
+  #cutPanel {
+    padding: 5px 7px;
+    gap: 3px;
+    width: min(525px, calc(100% - 14px));
+  }
+  .cutActions,
+  .cutDepth {
+    gap: 3px;
+  }
+  #cutPanel :is(#flipPlane, #measureLayer) span {
+    display: none;
+  }
+  #cutPanel :is(#flipPlane, #measureLayer) {
+    width: 36px;
+    padding: 0;
+  }
+  #cutPanel #planeAxis {
+    flex-basis: 58px;
+  }
+  #cutPanel :is(select, label) {
+    padding: 0 4px;
+    font-size: 0.86rem;
+    height: 36px;
+  }
+  #cutPanel #cutValue {
+    font-size: 16px;
+  }
+  #studio.editingCode:not(.big) .stage {
+    --base: 6px;
+    --foot: 42px;
+  }
+  #studio.editingCode:not(.big) .stage .scene {
+    inset: 48px 0 var(--foot);
+  }
+  #studio.editingCode:not(.big) :is(#axes, #ruler, #codeLabel) {
+    display: none;
+  }
+  #studio.editingCode:not(.big):has(.cutting) {
+    grid-template-rows: max(395px, 48svh) minmax(330px, 1fr);
+    height: auto;
+  }
+  #studio.editingCode:not(.big) .stage.cutting {
+    --foot: 147px;
+  }
+  #studio.editingCode:not(.big):has(.cutting) aside {
+    height: 65svh;
+  }
+}
+@media (max-width: 545px) {
+  .zoomSteps :is(#farther, #closer) {
+    display: none;
+  }
+  #studio .rail button {
+    width: 40px;
+  }
+  #studio .rail #magnification {
+    width: 49px;
+  }
+  #studio .rail #slicer {
+    padding: 0 8px;
+  }
+  #studio .rail {
+    gap: 0;
+  }
+}
+@media (max-width: 364px) {
+  #studio .rail button {
+    width: 35px;
+  }
+  #studio .rail #magnification {
+    width: 42px;
+    font-size: 0.76rem;
+  }
+  #studio .rail #slicer {
+    padding: 0 5px;
+  }
+  #studio .title {
+    max-width: calc(100% - 153px);
+    right: 9px;
+  }
+  #studio .views {
+    left: 7px;
+  }
+  #studio .camera {
+    width: 84px;
+  }
+  #studio .title #dims {
+    font-size: 0.73rem;
+  }
+  #cutPanel .cutActions {
+    gap: 1px;
+  }
+  #cutPanel .cutActions button,
+  #cutPanel #flipPlane {
+    width: 30px;
+  }
+  #cutPanel #planeAxis {
+    flex-basis: 52px;
+  }
+  #studio #swatches button {
+    width: 25px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #studio.big .stage.cutting {
+    --dockY: 12px;
+    --foot: 55px;
+  }
+  #studio.big .stage.cutting .scene {
+    right: min(39%, 305px);
+    left: 0;
+    top: 60px;
+  }
+  #studio.big #cutPanel {
+    width: 36%;
+    min-width: 245px;
+    right: 10px;
+    bottom: 50%;
+    transform: translateY(50%);
+  }
+  #studio.big .cutActions,
+  #studio.big .cutDepth {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #studio.big #axes,
+  #studio.big #ruler {
+    display: none;
+  }
+}
+@media (max-width: 860px) and (max-height: 735px) {
+  #studio:not(.big, .editingCode):has(#discovery:not([hidden]))
+    .stage:not(.cutting)
+    :is(.rail, #axes, #ruler) {
+    display: none;
+  }
+  #studio:not(.big, .editingCode):has(#discovery:not([hidden])) .stage:not(.cutting) .scene {
+    inset: 44px 0 90px;
+  }
+}
+#studio.big
+  .stage:has(#live.backgroundTask:not([hidden])):has(#conversation:not([hidden])):not(.cutting) {
+  --dockY: var(--base);
+}
+#studio:not(.editingCode)
+  .stage:has(#discoveryScene:not([hidden])):not(:has(#attachment:not([hidden])))
+  #editJump {
+  display: none;
+}

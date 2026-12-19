@@ -1,4 +1,4 @@
-# Partloom STL 2.0 for Android
+# Partloom STL 2.1 for Android
 
 [Download the signed APK](https://3d.akeyo.io/Partloom-STL.apk) and open it on Android 8 or later. If you received the app in a ZIP, extract the APK first. It has its own launcher icon and uses Android views and OpenGL ES. It can upgrade the original Partloom STL file opener in place. No browser installation is required.
 
@@ -6,7 +6,7 @@
 
 - Tap an STL in your file manager. Choose **Partloom STL**, then **Always** if Android offers it. Some file managers hide the filename and report a generic content type. Use **Share → Partloom STL** or **Open → Browse files** in the app in that case.
 - Open binary or ASCII STL files, including gzip-compressed models and ZIP archives. Use **Share** or the app's file picker for ZIP. Select a model when the archive has more than one STL. Tap the model title to switch.
-- Drag to rotate, pinch to zoom, move two fingers to pan and double-tap to reset. Use **X-ray** for transparency or **Section** to move the horizontal clipping plane. Dimensions assume millimetres.
+- Drag to rotate, pinch to zoom, move two fingers to pan and double-tap to reset. Use **X-ray** for transparency or **Section** to cut the model in its current view. Drag the turquoise grip along the normal, move the slider or tap the millimetre value for an exact position. Change Z to X, Y or View to define a new orientation. **Flip** reverses the hidden side. Use **+** to add up to four planes and tap the plane name to switch. Tap **Section** again to show the complete model. Dimensions assume millimetres.
 - **Save** writes the original geometry as STL or ZIP. Display settings do not change the exported mesh. The viewer keeps the last successfully opened model in private app storage for offline use.
 - The app accepts up to 32 MiB per input and per expanded STL, 500,000 triangles and 512 entries per ZIP.
 
