@@ -1,0 +1,177 @@
+import { DatabaseSync } from 'node:sqlite'
+import { join } from 'node:path'
+import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { buildModel, design } from './design.js'
+
+const enabled = process.env.PARTLOOM_GENIE === '1'
+const direct = enabled && Boolean(process.env.PARTLOOM_THREAD_ID)
+const active = new Map()
+export function workshop(db, dir, broadcast) {
+  const query = (s) => db.prepare(s)
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,mode TEXT,parent TEXT,progress TEXT,plan TEXT,revision INTEGER,active INTEGER,checked INTEGER DEFAULT 0)`
+  )
+  const link = new DatabaseSync(join(dir, 'genie.sqlite'))
+  link.exec(`PRAGMA busy_timeout=2000;
+  CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER,role TEXT);
+  CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,role TEXT,created INTEGER);`)
+  const endpoint = () => {
+    try {
+      const data = JSON.parse(readFileSync(join(dir, 'endpoint.json'), 'utf8'))
+      if (Date.now() / 1000 - data.time < 18 && /^[a-f0-9]{64}$/.test(data.peer)) return data.peer
+    } catch {}
+  }
+  const info = (owner) => ({ enabled, direct: owner && direct, link: Boolean(endpoint()), owner })
+  const local = (role) => {
+    if (role === 'reset') {
+      link.exec('DELETE FROM invites; DELETE FROM devices;')
+      return { ok: true }
+    }
+    const peer = endpoint()
+    if (!peer) return { error: 'Genie Link is offline' }
+    const token = randomBytes(24).toString('hex')
+    link.prepare('DELETE FROM invites WHERE expires<=?').run(Math.floor(Date.now() / 1000))
+    link
+      .prepare('INSERT INTO invites VALUES(?,?,?)')
+      .run(
+        createHash('sha256').update(token).digest('hex'),
+        Math.floor(Date.now() / 1000) + 300,
+        role === 'owner' ? 'owner' : 'studio'
+      )
+    return { url: 'https://3d.akeyo.io/#link=' + peer + '.' + token }
+  }
+  function task(id) {
+    const t = query('SELECT mode,parent,revision,progress,checked FROM tasks WHERE id=?').get(id)
+    return t ? { ...t, progress: JSON.parse(t.progress) } : null
+  }
+  function isPrivate(id) {
+    return query("SELECT 1 FROM tasks WHERE id=? AND mode='thread'").get(id)
+  }
+  function update(id, event, finish = false) {
+    const old = task(id)?.progress
+    if (!old) return
+    const history = old.history || []
+    const item = { ...event, time: Date.now() }
+    if (old.stage === event.stage && old.label === event.label && old.done === event.done) return
+    history.push(item)
+    query('UPDATE tasks SET progress=?,active=? WHERE id=?').run(
+      JSON.stringify({ ...item, history: history.slice(-110) }),
+      finish ? 0 : 1,
+      id
+    )
+    broadcast()
+  }
+  for (const old of query('SELECT id FROM tasks WHERE active=1').all())
+    update(
+      old.id,
+      { stage: 'interrupted', label: 'השרת הופעל מחדש. בדקו את הבקשה לפני ניסיון נוסף.' },
+      true
+    )
+  function cancel(id) {
+    const ctrl = active.get(id)
+    if (ctrl) {
+      ctrl.abort()
+      update(id, { stage: 'stopped', label: 'העבודה נעצרה' }, true)
+    }
+    return Boolean(ctrl)
+  }
+  async function route(id, body, signal) {
+    const child = spawn(process.env.PARTLOOM_PYTHON || 'python3', ['server/thread.py'], {
+      signal,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    child.on('error', () => {})
+    child.stdin.on('error', () => {})
+    child.stdin.end(JSON.stringify({ id, body }))
+    for await (const line of createInterface({ input: child.stdout })) {
+      const { reply, stage, label } = JSON.parse(line)
+      if (signal.aborted) return
+      if (reply) {
+        const file = query('SELECT 1 FROM results WHERE id=?').get(id)
+        query('UPDATE messages SET reply=? WHERE id=?').run(reply, id)
+        update(id, { stage: file ? 'ready' : 'answered', label, done: 1, total: 1 }, true)
+        return
+      }
+      if (stage === 'error') break
+      update(id, { stage, label })
+    }
+    throw Error('Check desktop chat before retrying')
+  }
+  async function start({ id, mode, parent, body, images }) {
+    const prev = parent && query('SELECT * FROM tasks WHERE id=?').get(parent)
+    const previous = prev?.plan ? JSON.parse(prev.plan) : null
+    const ctrl = new AbortController()
+    active.set(id, ctrl)
+    const signal = ctrl.signal
+    const timeout = setTimeout(() => ctrl.abort('timeout'), mode === 'thread' ? 3600000 : 180000)
+    const emit = (event) => {
+      if (!signal.aborted) update(id, event)
+    }
+    try {
+      query('INSERT INTO tasks (id,mode,parent,revision,progress,active) VALUES(?,?,?,?,?,1)').run(
+        id,
+        mode,
+        prev?.id || null,
+        (prev?.revision || 0) + 1,
+        '{}'
+      )
+      emit({ stage: 'opening', label: body.slice(0, 120) || 'תמונת ייחוס' })
+      if (mode === 'thread') return await route(id, body, signal)
+      const plan = await design({ body, previous, images, signal, update: emit })
+      if (signal.aborted) return
+      if (!plan.operations.length) {
+        query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
+        update(id, { stage: 'answered', label: plan.title, done: 1, total: 1 }, true)
+        return
+      }
+      const built = await buildModel(plan, signal, emit)
+      if (signal.aborted) return
+      const count = plan.operations.length * 2 + 1
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        query('INSERT OR REPLACE INTO results VALUES(?,?)').run(id, built.bytes)
+        query('UPDATE tasks SET plan=? WHERE id=?').run(JSON.stringify(plan), id)
+        query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
+        update(
+          id,
+          {
+            stage: 'ready',
+            label: plan.title.slice(0, 110),
+            done: count,
+            total: count,
+            size: built.size,
+            volume: built.volume,
+            triangles: built.triangles,
+          },
+          true
+        )
+        db.exec('COMMIT')
+      } catch (e) {
+        db.exec('ROLLBACK')
+        throw e
+      }
+    } catch (e) {
+      if (!signal.aborted || signal.reason === 'timeout') {
+        if (process.env.PARTLOOM_DEBUG) console.warn(String(e.message).slice(0, 160))
+        update(
+          id,
+          {
+            stage: 'error',
+            label:
+              mode === 'thread'
+                ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
+                : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
+          },
+          true
+        )
+      }
+    } finally {
+      active.delete(id)
+      clearTimeout(timeout)
+    }
+  }
+  return { start, task, info, local, cancel, isPrivate, busy: () => active.size >= 3 }
+}

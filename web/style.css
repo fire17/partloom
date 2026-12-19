@@ -1304,3 +1304,143 @@ dialog form label input {
   padding: 7px 11px;
   border-radius: 8px;
 }
+#link {
+  font-size: 0.93rem;
+  color: #dbdde4;
+  gap: 7px;
+  white-space: nowrap;
+}
+#link:hover {
+  color: var(--orange);
+}
+#link span {
+  width: 8px;
+  height: 8px;
+  background: #8c909b;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #8882;
+}
+#link.online span {
+  background: #66dba7;
+  box-shadow: 0 0 0 4px #66dba71c;
+}
+#link.waiting span {
+  background: var(--orange);
+}
+#invite canvas {
+  display: block;
+  border-radius: 12px;
+  margin: 18px auto 10px;
+  max-width: 100%;
+}
+#resetPairs {
+  margin-top: 20px;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+#modeBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 70px;
+}
+#modeBox select {
+  appearance: none;
+  padding: 6px 3px 6px 18px;
+  font-weight: 650;
+  color: var(--orange);
+  width: 100%;
+  cursor: pointer;
+}
+#modeBox select option {
+  background: var(--panel);
+  color: var(--text);
+}
+#modeBox svg {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  width: 16px;
+  color: var(--orange);
+}
+#spark {
+  display: flex;
+  color: var(--orange);
+}
+.task {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 17px 20px;
+  overflow-wrap: anywhere;
+}
+.taskTitle {
+  display: flex;
+  justify-content: space-between;
+  color: var(--orange);
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.task progress {
+  height: 7px;
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  accent-color: var(--orange);
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.task progress::-webkit-progress-bar {
+  background: #3c3d43;
+}
+.task progress::-webkit-progress-value {
+  background: var(--orange);
+}
+.task details {
+  margin-bottom: 0;
+  color: #bfc1cc;
+  font-size: 0.94rem;
+}
+.task details div {
+  padding-block: 5px;
+}
+.task summary {
+  color: var(--soft);
+}
+.task time {
+  margin-inline-end: 9px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 960px) {
+  #upload {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 860px) {
+  #upload {
+    font-size: 0;
+    gap: 0;
+  }
+  #link {
+    font-size: 0.86rem;
+    margin-inline-end: 5px;
+  }
+  #modeBox {
+    min-width: 66px;
+    font-size: 0.91rem;
+  }
+}
+@media (max-width: 370px) {
+  header {
+    padding-inline: 9px;
+  }
+  .tools {
+    gap: 4px;
+  }
+  .brand {
+    font-size: 1.1rem;
+    gap: 5px;
+  }
+}

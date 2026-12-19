@@ -1,6 +1,41 @@
 import { readFileSync, copyFileSync, writeFileSync } from 'node:fs'
-for (const file of ['index.html','style.css','main.js','importer.js','icon.svg','app.webmanifest','hebrew.woff2','latin.woff2']) copyFileSync('dist/'+file,'docs/'+file)
-for(const name of ['Heebo','Lucide'])copyFileSync('licenses/'+name+'.txt','docs/'+name+'.txt')
-const read=path=>JSON.parse(readFileSync('research/'+path+'.json'))
-writeFileSync('docs/sources.json',JSON.stringify({models:read('models/sources'),examples:read('models/examples'),parts:read('parts/sources'),references:read('parts/examples')}))
-copyFileSync('research/vehicles/sample.json','docs/vehicles.json')
+for (const file of [
+  'index.html',
+  'style.css',
+  'main.js',
+  'importer.js',
+  'icon.svg',
+  'app.webmanifest',
+  'hebrew.woff2',
+  'latin.woff2',
+])
+  copyFileSync('dist/' + file, 'docs/' + file)
+for (const name of ['Heebo', 'Lucide'])
+  copyFileSync('licenses/' + name + '.txt', 'docs/' + name + '.txt')
+const read = (path) => JSON.parse(readFileSync('research/' + path + '.json'))
+writeFileSync(
+  'docs/sources.json',
+  JSON.stringify({
+    models: read('models/sources'),
+    examples: read('models/examples'),
+    parts: read('parts/sources'),
+    references: read('parts/examples'),
+  })
+)
+copyFileSync('research/vehicles/sample.json', 'docs/vehicles.json')
+import { createHash } from 'node:crypto'
+const versioned = readFileSync('dist/index.html', 'utf8')
+  .replace('<html ', '<html data-hosted ')
+  .replace(
+    /\/(main\.js|style\.css)"/g,
+    (_, name) =>
+      '/' +
+      name +
+      '?v=' +
+      createHash('sha256')
+        .update(readFileSync('dist/' + name))
+        .digest('hex')
+        .slice(0, 12) +
+      '"'
+  )
+writeFileSync('docs/index.html', versioned)

@@ -1,4 +1,5 @@
-import {hosted} from './link.js'
+import { hosted, linked } from './link.js'
+import { setupLink, activity, running } from './genie.js'
 import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
 import { measure } from './measure.js'
 import { modelById } from '../shared/models.js'
@@ -60,6 +61,29 @@ export function initRequests(navigate, page, current, open, openFile) {
     events,
     media,
     version = 0
+  const showStatus = setupLink()
+  let busy = false,
+    poll,
+    online = false,
+    loading = false
+  const loaded = new Map()
+  if (hosted)
+    document.addEventListener('click', async (e) => {
+      const a = e.target.closest('a[href^="/api/"]')
+      if (!a) return
+      e.preventDefault()
+      try {
+        const file = await api(a.getAttribute('href').slice(5), null, true)
+        const blob = URL.createObjectURL(file),
+          temp = document.createElement('a')
+        temp.href = blob
+        temp.download = 'partloom-' + a.pathname.split('/')[3] + '.stl'
+        temp.click()
+        setTimeout(() => URL.revokeObjectURL(blob), 15000)
+      } catch (err) {
+        toast(err.message)
+      }
+    })
   function showJobs(jobs) {
     $('#jobs').innerHTML =
       jobs
@@ -103,6 +127,8 @@ export function initRequests(navigate, page, current, open, openFile) {
     )
   }
   function showMessages(messages) {
+    const expanded = $$('[data-log][open]').map((el) => el.dataset.log)
+    const previous = new Map($$('[data-media]').map((el) => [el.dataset.media, el]))
     $('#messages').innerHTML =
       messages
         .map((m, i) => {
@@ -111,40 +137,60 @@ export function initRequests(navigate, page, current, open, openFile) {
           return (
             '<article class="message">' +
             time(m.created) +
-            '<p class="question">' +
+            '<p class="question" dir="auto">' +
             esc(m.body || 'קובץ לבדיקה') +
             '</p>' +
             (m.mime
               ? '<' +
                 type +
-                ' src="/api/messages/' +
+                ' data-media="' +
                 m.id +
-                '/media" ' +
+                '" ' +
+                (hosted ? '' : 'src="/api/messages/' + m.id + '/media" ') +
                 (type === 'img'
                   ? 'alt="תמונת ייחוס" loading="lazy">'
                   : 'controls playsinline preload="none"></video>')
               : '') +
-            (m.reply ? '<p>' + esc(m.reply) + '</p>' : '') +
+            activity(m) +
+            (m.reply ? '<p dir="auto">' + esc(m.reply) + '</p>' : '') +
             (model
               ? '<p>טיוטה לפי תבנית · ' + model.name + ' · יש לבדוק את כל המידות</p>'
-              : m.hasFile
+              : m.hasFile || m.task
                 ? ''
                 : '<p>טרם צורף מודל</p>') +
             '<div class="buttons">' +
+            (running(m.task) && m.task.mode === 'design'
+              ? '<button class="outline" data-stop="' + m.id + '">עצירת התכנון</button>'
+              : '') +
             (m.mime ? '<button class="outline" data-measure="' + i + '">מדידה לפי סרגל</button>' : '') +
             (m.hasFile
               ? '<button class="primary" data-result="' +
                 m.id +
-                '">תצוגת STL</button><a class="outline" href="/api/messages/' +
+                '">' +
+                (m.task ? 'פתיחה בסטודיו' : 'תצוגת STL') +
+                '</button><a class="outline" href="/api/messages/' +
                 m.id +
                 '/result" download>הורדת הקובץ</a>'
               : '') +
             (model ? '<button class="primary" data-open="' + i + '">פתיחה בסטודיו</button>' : '') +
-            '<button class="outline" data-reply="' +
-            m.id +
-            '">' +
-            icon('Reply') +
-            'תגובה</button><button class="square" aria-label="מחיקת הבקשה" data-delete="' +
+            (m.task?.mode === 'design' && m.task.progress.stage === 'ready'
+              ? '<button class="outline" data-revise="' +
+                m.id +
+                '">' +
+                icon('Pencil') +
+                'בקשת שינוי</button>'
+              : '') +
+            (m.task?.mode === 'thread'
+              ? '<button class="outline" data-follow>' + icon('Reply') + 'המשך שיחה</button>'
+              : '') +
+            (m.task
+              ? ''
+              : '<button class="outline" data-reply="' +
+                m.id +
+                '">' +
+                icon('Reply') +
+                'תגובה</button>') +
+            '<button class="square" aria-label="מחיקת הבקשה" data-delete="' +
             m.id +
             '">' +
             icon('Trash2') +
@@ -157,6 +203,91 @@ export function initRequests(navigate, page, current, open, openFile) {
         'כאן יופיעו בקשות העיצוב',
         'כתבו בסטודיו מה ליצור. אפשר לצרף תמונה או סרטון של החלק ליד סרגל.'
       )
+    for (const key of expanded) {
+      const log = $('[data-log="' + key + '"]')
+      if (log) log.open = true
+    }
+    for (const [id, url] of loaded)
+      if (!messages.some((m) => m.id === id)) {
+        URL.revokeObjectURL(url)
+        loaded.delete(id)
+      }
+    for (const el of $$('[data-media]')) {
+      const id = el.dataset.media
+      if (previous.has(id)) {
+        el.replaceWith(previous.get(id))
+        continue
+      }
+      if (!hosted) continue
+      const load = async () => {
+        if (el.hasAttribute('src')) return
+        try {
+          const blob = await api('messages/' + id + '/media', null, true)
+          if (el.isConnected) {
+            const url = URL.createObjectURL(blob)
+            loaded.set(id, url)
+            el.src = url
+          }
+        } catch (err) {
+          toast(err.message)
+        }
+      }
+      const observer = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting) {
+          observer.disconnect()
+          load()
+        }
+      })
+      observer.observe(el)
+    }
+    for (const button of $$('[data-stop]'))
+      button.onclick = async () => {
+        try {
+          await api('messages/' + button.dataset.stop + '/stop', {})
+          await sync()
+        } catch (err) {
+          toast(err.message)
+        }
+      }
+    for (const button of $$('[data-follow]'))
+      button.onclick = () => {
+        navigate('studio')
+        $('#mode').value = 'thread'
+        $('#mode').onchange()
+        $('#idea').focus()
+      }
+    for (const button of $$('[data-revise]'))
+      button.onclick = () => {
+        const parent = messages.find((m) => m.id === button.dataset.revise)
+        modal(
+          'גרסה חדשה',
+          '<p>' +
+            esc(parent.task.progress.label) +
+            '</p><p dir="ltr">' +
+            mm(parent.task.progress.size) +
+            '</p><form id="revision"><textarea class="editor" placeholder="מה לשנות? לדוגמה, הגדילו את החורים לקוטר 6 מ״מ" maxlength="2500" required></textarea><p>הגרסה הקודמת תישאר זמינה להשוואה.</p><button class="primary">שליחה ל־Genie</button></form>'
+        )
+        $('#revision textarea').focus()
+        $('#revision').onsubmit = async (e) => {
+          e.preventDefault()
+          const text = $('#revision textarea').value.trim()
+          if (!text) return
+          const f = new FormData()
+          f.set('parent', parent.id)
+          f.set('body', text)
+          f.set('genie', 'design')
+          $('#revision button').disabled = true
+          try {
+            await api('messages', f)
+            close()
+            await sync()
+            navigate('requests')
+          } catch (err) {
+            close()
+            toast(err.message)
+          }
+        }
+      }
     $$('[data-measure]').forEach(
       (b) => (b.onclick = () => measure(b.closest('.message').querySelector('img,video')))
     )
@@ -165,7 +296,8 @@ export function initRequests(navigate, page, current, open, openFile) {
         (b.onclick = async () => {
           try {
             const blob = await api('messages/' + b.dataset.result + '/result', null, true)
-            openFile(new File([blob], 'design.stl'))
+            const m = messages.find((m) => m.id === b.dataset.result)
+            openFile(new File([blob], m?.task ? 'Genie-v' + m.task.revision + '.stl' : 'design.stl'))
           } catch (e) {
             toast(e.message)
           }
@@ -231,10 +363,21 @@ export function initRequests(navigate, page, current, open, openFile) {
   }
   async function sync() {
     const id = ++version
+    loading = true
     try {
       const s = await api('state')
       if (id !== version) return
       ai = s.ai
+      showStatus(s)
+      online = !!s.genie?.enabled
+      busy = s.messages.some((m) => running(m.task))
+      if (
+        last?.active.some((id) =>
+          s.messages.some((m) => m.id === id && m.task?.progress.stage === 'ready')
+        )
+      )
+        toast('המודל מוכן לבדיקה בבקשות')
+      const active = s.messages.filter((m) => running(m.task)).map((m) => m.id)
       if (!events && !hosted) {
         events = new EventSource('/api/events')
         events.onmessage = sync
@@ -251,6 +394,7 @@ export function initRequests(navigate, page, current, open, openFile) {
         if (
           last &&
           document.hidden &&
+          !busy &&
           'Notification' in window &&
           Notification.permission === 'granted'
         ) {
@@ -261,8 +405,20 @@ export function initRequests(navigate, page, current, open, openFile) {
         showMessages(s.messages)
       }
       if (jobs !== last?.jobs) showJobs(s.jobs)
-      last = { msg, jobs }
+      last = { msg, jobs, active }
     } catch (e) {
+      if (id !== version) return
+      online = false
+      showStatus()
+      if (hosted) {
+        if (!last || e.status === 403) toast(e.message)
+        if (e.status === 403) {
+          last = null
+          showMessages([])
+          showJobs([])
+        }
+      }
+
       if (e.status === 401) {
         if ($('#dialog').open) return
         modal(
@@ -285,6 +441,18 @@ export function initRequests(navigate, page, current, open, openFile) {
           el.textContent = 'אין חיבור לשרת'
           el.classList.remove('online')
         })
+    } finally {
+      if (id === version) {
+        loading = false
+        clearTimeout(poll)
+        if (!hosted || linked())
+          poll = setTimeout(
+            () => {
+              if (!document.hidden || busy) sync()
+            },
+            hosted ? (busy ? 520 : 6500) : 15000
+          )
+      }
     }
   }
   function attach(file) {
@@ -304,12 +472,16 @@ export function initRequests(navigate, page, current, open, openFile) {
     const form = new FormData(),
       body = $('#idea').value.trim(),
       file = media
+    const mode = $('#mode').value
+    if (mode === 'thread' && file) return toast('הצ׳אט מקבל טקסט בלבד. הסירו את הקובץ או בחרו Genie.')
+    if (mode && !online) return toast('ממתין לחיבור ל־Genie Link')
+    if (mode) form.set('genie', mode)
     form.set('body', body)
     if (file) form.set('media', file)
     $('.send').disabled = true
     try {
-      if (useAI) {
-        form.set('ai', 'yes')
+      if (useAI || mode === 'design') {
+        if (useAI) form.set('ai', 'yes')
         if (file?.type.startsWith('video/')) await frames(file, form)
       }
       const { draft } = await api('messages', form)
@@ -335,7 +507,8 @@ export function initRequests(navigate, page, current, open, openFile) {
       toast('כתבו מה ליצור או צרפו קובץ')
       return
     }
-    if (!ai) return submit(false)
+    if (hosted && linked() && loading && !online) return toast('ממתין לחיבור ל־Genie Link')
+    if (!ai || $('#mode').value) return submit(false)
     modal(
       'אופן הטיפול בבקשה',
       '<p>אפשר לשמור בסדנה בלבד או לשלוח לניתוח ב־OpenAI. ניתוח חיצוני כרוך בעלות וכולל את הטקסט ואת התמונה או ארבעה פריימים מהסרטון.</p><button id="local" class="primary">שמירה בסדנה בלבד</button><button id="ai" class="plain">שליחה לניתוח חיצוני</button>'
@@ -361,9 +534,6 @@ export function initRequests(navigate, page, current, open, openFile) {
     $('#requests>p').after(button)
   }
   sync()
-  setInterval(() => {
-    if (!document.hidden) sync()
-  }, 15000)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync()
   })

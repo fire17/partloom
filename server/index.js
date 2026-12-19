@@ -1,3 +1,4 @@
+import { workshop } from './workshop.js'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
@@ -58,6 +59,7 @@ const streams = new Set()
 function broadcast() {
   for (const res of streams) res.write('data: updated\n\n')
 }
+const genie = workshop(db, dir, broadcast)
 let lastSeen = 0
 setInterval(() => {
   for (const res of streams) res.write(': heartbeat\n\n')
@@ -102,7 +104,7 @@ const types = {
 const imageTypes = ['image/jpeg', 'image/webp', 'image/png']
 const mediaTypes = [...imageTypes, 'video/mp4', 'video/quicktime', 'video/webm']
 const hash = (data) => createHash('sha256').update(data).digest('hex')
-function state() {
+function state(owner) {
   const jobs = sql(
     'SELECT id,name,status,size,material,color,created FROM jobs ORDER BY created DESC LIMIT 100'
   )
@@ -112,8 +114,15 @@ function state() {
     'SELECT id,created,body,reply,draft,mime,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
   )
     .all()
-    .map((m) => ({ ...m, draft: JSON.parse(m.draft) }))
-  return { jobs, messages, bridge: Date.now() - lastSeen < 18000, ai: aiEnabled() }
+    .map((m) => ({ ...m, draft: JSON.parse(m.draft), task: genie.task(m.id) }))
+    .filter((m) => owner || m.task?.mode !== 'thread')
+  return {
+    jobs,
+    messages,
+    genie: genie.info(owner),
+    bridge: Date.now() - lastSeen < 18000,
+    ai: aiEnabled(),
+  }
 }
 async function design(req) {
   const type = req.headers['content-type'] || ''
@@ -259,7 +268,15 @@ async function handle(req, res) {
   }
   const cookie = h.cookie?.match(/(?:^|; )__Host-partloom=([a-f0-9]{48})(?:;|$)/)?.[1]
   ensure(local || equal(cookie, keys.studio) || equal(bearer, keys.studio), 'נדרש מפתח לסדנה', 401)
-  if (!post && path === '/api/state') return send(state())
+  const hostOnly = local && !h['x-genie-role']
+  const owner = hostOnly || (local && h['x-genie-role'] === 'owner')
+  if (post && path === '/api/link') {
+    ensure(hostOnly, 'Local pairing only', 403)
+    const { role } = await json(req)
+    ensure(['owner', 'studio', 'reset'].includes(role))
+    return send(genie.local(role))
+  }
+  if (!post && path === '/api/state') return send({ ...state(owner), hostOnly })
   if (!post && path === '/api/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'X-Accel-Buffering': 'no' })
     res.write('retry: 3000\n\n')
@@ -303,10 +320,17 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result)$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop)$/
   )
   if (match) {
     const [, kind, id, action] = match
+    if (kind === 'messages') {
+      ensure(owner || !genie.isPrivate(id), 'Private conversation', 403)
+      if (post && action === 'stop') {
+        ensure(!genie.isPrivate(id), 'Use Desktop to stop the turn', 409)
+        return send({ ok: genie.cancel(id) })
+      }
+    }
     if (kind === 'jobs' && action === 'cancel' && post) {
       ensure(
         sql("UPDATE jobs SET status='cancelled',file=NULL WHERE id=? AND status='queued'").run(id)
@@ -376,6 +400,8 @@ async function handle(req, res) {
       return send({ ok: true })
     }
     if (kind === 'messages' && action === 'remove' && post) {
+      genie.cancel(id)
+      sql('DELETE FROM tasks WHERE id=?').run(id)
       sql('DELETE FROM results WHERE id=?').run(id)
       sql('DELETE FROM messages WHERE id=?').run(id)
       broadcast()
@@ -393,12 +419,29 @@ async function handle(req, res) {
         (media instanceof File && mediaTypes.includes(media.type) && media.size <= 40 * 1024 ** 2),
       'נדרשים תמונה או סרטון עד 40MB'
     )
+    const mode = f.get('genie'),
+      parent = f.get('parent')
+    if (mode) {
+      ensure(!useAI && genie.info(owner).enabled, 'Genie Link is not enabled', 409)
+      ensure(
+        mode === 'design' || (mode === 'thread' && genie.info(owner).direct && body && !media),
+        'This mode requires owner access and a text message',
+        403
+      )
+      ensure(!genie.busy(), 'עד שלוש בקשות במקביל', 429)
+      if (parent)
+        ensure(
+          typeof parent === 'string' && genie.task(parent)?.mode === 'design',
+          'Missing original',
+          404
+        )
+    }
     ensure(!useAI || aiEnabled(), 'ניתוח חיצוני לא הוגדר')
     const id = randomUUID(),
-      draft = interpret(body),
+      draft = mode ? null : interpret(body),
       bytes = media ? Buffer.from(await media.arrayBuffer()) : null
     const images = []
-    if (useAI && media) {
+    if ((useAI || mode === 'design') && media) {
       if (imageTypes.includes(media.type)) images.push({ mime: media.type, data: bytes })
       else
         for (const frame of f.getAll('frame').slice(0, 4)) {
@@ -416,6 +459,7 @@ async function handle(req, res) {
       media?.type || null,
       bytes
     )
+    if (mode) void genie.start({ id, mode, parent, images, body })
     broadcast()
     send({ id, draft })
     if (useAI) {

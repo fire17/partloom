@@ -11,7 +11,7 @@ for (const subset of ['latin', 'hebrew'])
     'node_modules/@fontsource-variable/heebo/files/heebo-' + subset + '-wght-normal.woff2',
     'dist/' + subset + '.woff2'
   )
-for (const entry of ['main', 'importer']) {
+for (const entry of ['main', 'importer', 'qr']) {
   const {
     outputFiles: [file],
   } = await build({

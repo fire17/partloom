@@ -17,7 +17,8 @@
     "share": "node scripts/share.js",
     "browser": "node test/browser.mjs",
     "format": "prettier --write 'web/*.{html,css,js}' 'shared/*.js' 'test/*.{js,mjs}' 'scripts/*.js' 'server/*.js' 'bridge/*.{mjs,js}'",
-    "pages": "npm run build && node scripts/pages.js"
+    "pages": "npm run build && node scripts/pages.js",
+    "linked": "node scripts/linked.js"
   },
   "devDependencies": {
     "@fontsource-variable/heebo": "5.3.1",
@@ -25,5 +26,9 @@
     "lucide": "1.94.0",
     "playwright": "1.66.1",
     "prettier": "3.10.3"
+  },
+  "dependencies": {
+    "manifold-3d": "4.0.0",
+    "qrcode": "1.5.4"
   }
 }

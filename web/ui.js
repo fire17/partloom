@@ -1,4 +1,4 @@
-import {hosted,remote} from './link.js'
+import { hosted, remote } from './link.js'
 import {
   Box,
   LayoutGrid,
@@ -114,7 +114,7 @@ export function modal(title, content, locked = false) {
 }
 export const close = () => $('#dialog').close()
 export async function api(path, body, file = false) {
-  if (hosted)return remote(path,body,file)
+  if (hosted) return remote(path, body, file)
   const r = await fetch(
     '/api/' + path,
     body

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html data-hosted lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -7,7 +7,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/style.css?v=ee62b8637785" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   </head>
   <body>
@@ -24,7 +24,10 @@
         <button data-page="queue"><i data-i="Layers"></i>תור הדפסה</button>
       </nav>
       <div class="tools">
-        <button class="outline" id="upload"><i data-i="Upload"></i>ייבוא STL</button>
+        <button id="link" dir="ltr"><span></span>Genie Link</button
+        ><button class="outline" id="upload" aria-label="ייבוא STL">
+          <i data-i="Upload"></i>ייבוא STL
+        </button>
         <button class="square" id="help" title="עזרה וחיבור מכשירים" aria-label="עזרה וחיבור מכשירים">
           <i data-i="CircleHelp"></i>
         </button>
@@ -77,7 +80,13 @@
           <svg id="axes" viewBox="0 0 82 82" aria-hidden="true"></svg>
           <form id="composer">
             <div id="attachment" hidden></div>
-            <i data-i="Sparkles"></i>
+            <label id="modeBox" hidden
+              ><select id="mode" aria-label="מצב בקשה">
+                <option value="design">Genie</option>
+                <option value="thread">צ׳אט</option>
+                <option value="">תבנית</option></select
+              ><i data-i="ChevronDown"></i></label
+            ><span id="spark"><i data-i="Sparkles"></i></span>
             <input
               id="idea"
               placeholder="מה תרצו ליצור? תארו מודל או צרפו תמונה או סרטון"
@@ -167,7 +176,7 @@
         <h1>בקשות עיצוב</h1>
         <button class="outline" data-page="studio"><i data-i="Plus"></i>בקשה חדשה</button>
       </div>
-      <p>בקשות וקבצים משותפים לכל מי שמחובר לסדנה. אפשר להשיב ולצרף את המודל הפתוח בסטודיו.</p>
+      <p>בקשות עיצוב וקבצים משותפים בסדנה. הודעות צ׳אט ישירות זמינות לבעלים בלבד.</p>
       <div id="messages"></div>
     </main>
     <main id="queue" class="page" hidden>
@@ -200,6 +209,6 @@
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js"></script>
+    <script type="module" src="/main.js?v=0051d725f120"></script>
   </body>
 </html>

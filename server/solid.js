@@ -1,0 +1,55 @@
+import ManifoldModule from 'manifold-3d'
+import { fit, stl, MAX_FACES } from '../shared/geometry.js'
+function vector(v, min, max) {
+  if (!Array.isArray(v) || v.length !== 3 || v.some((x) => !Number.isFinite(x) || x < min || x > max))
+    throw Error('Invalid dimension')
+  return v
+}
+process.once('message', async (plan) => {
+  try {
+    const n = plan.operations.length
+    if (!n || n > 48) throw Error('Invalid operation count')
+    const module = await ManifoldModule()
+    module.setup()
+    const { Manifold: M } = module
+    let model
+    const progress = (stage, label, done) =>
+      process.send({ progress: { stage, label, done, total: 2 * n + 1 } })
+    for (const [i, op] of plan.operations.entries()) {
+      progress('building', op.label.slice(0, 120), n + i)
+      const [x, y, z] = vector(op.size, 0, 540)
+      if (x < 0.1 || z < 0.1 || (op.shape !== 'cone' && y < 0.1)) throw Error('Invalid feature size')
+      const shape =
+        op.shape === 'box'
+          ? M.cube([x, y, z], true)
+          : op.shape === 'sphere'
+            ? M.sphere(1, 48).scale([x / 2, y / 2, z / 2])
+            : ['cylinder', 'cone', 'hex'].includes(op.shape)
+              ? M.cylinder(
+                  z,
+                  x / 2,
+                  op.shape === 'cone' ? y / 2 : x / 2,
+                  op.shape === 'hex' ? 6 : 80,
+                  true
+                )
+              : null
+      if (!shape || !['add', 'cut'].includes(op.op) || (!model && op.op === 'cut'))
+        throw Error('Invalid primitive')
+      const part = shape.rotate(vector(op.rotate, -360, 360)).translate(vector(op.center, -520, 520))
+      model = model ? (op.op === 'add' ? model.add(part) : model.subtract(part)) : part
+      if (model.status() !== 'NoError' || model.numTri() > MAX_FACES || model.isEmpty())
+        throw Error('Invalid solid')
+    }
+    const t = model.numTri()
+    progress('checking', String(t) + ' △', 2 * n)
+    const volume = model.volume()
+    if (!Number.isFinite(volume) || volume <= 0 || model.decompose().length !== 1)
+      throw Error('Expected one connected solid')
+    const mesh = model.getMesh()
+    const result = fit({ pos: mesh.vertProperties, faces: mesh.triVerts })
+    if (result.size.some((v) => v > 256.001)) throw Error('Build volume exceeded')
+    process.send({ bytes: stl(result), size: result.size, volume, triangles: t }, () => process.exit())
+  } catch (e) {
+    process.send({ error: e.message }, () => process.exit(1))
+  }
+})
