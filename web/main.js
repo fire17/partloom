@@ -11,6 +11,7 @@ let detail,
   preview,
   codeMesh,
   renameCode,
+  selectedByUser = false,
   editingCode = false,
   downloading = false
 let page = 'studio',
@@ -309,11 +310,13 @@ function fields() {
     const progress = () => range.style.setProperty('--v', (100 * (p[k] - min)) / (max - min) + '%')
     progress()
     const set = (n, editing = false) => {
+      selectedByUser = true
       p[k] = n
       range.value = n
       if (!editing) num.value = n
       progress()
       update(true)
+      window.dispatchEvent(new Event('studio-changed'))
     }
     range.oninput = () => set(+range.value)
     num.oninput = () => {
@@ -325,8 +328,10 @@ function fields() {
     }
   }
 }
+window.addEventListener('studio-photo', lockActions)
+const temporaryView = () => editingCode || !!preview || !!$('#discoveryScene:not([hidden])')
 function lockActions() {
-  const blocked = editingCode || !!preview
+  const blocked = temporaryView()
   $('#download').disabled = blocked || downloading || (!!invalid && !source)
   $('#enqueue').disabled = blocked || !!invalid
 }
@@ -350,7 +355,10 @@ function showPreview(data, title) {
   draw(!!preview)
 }
 function select(m, draft = null, file = null, preserveView = false) {
-  if (model) window.dispatchEvent(new Event('studio-select'))
+  if (model) {
+    selectedByUser = true
+    window.dispatchEvent(new Event('studio-select'))
+  }
   const retain = preserveView && page === 'studio'
 
   model = m
@@ -367,6 +375,7 @@ function select(m, draft = null, file = null, preserveView = false) {
   if (!retain) navigate('studio')
   $$('.tile').forEach((b) => b.classList.toggle('active', b.dataset.id === m.id))
   if (!retain) $('aside').scrollTop = 0
+  window.dispatchEvent(new Event('studio-loaded'))
 }
 $('#reset').onclick = () => select(model, null, source)
 $('#rename').onclick = () => {
@@ -448,7 +457,7 @@ async function prepare(action) {
   return api(action, body, action === 'export')
 }
 $('#download').onclick = async (e) => {
-  if (editingCode || preview) return
+  if (temporaryView()) return
   downloading = true
   lockActions()
   const label = source ? 'import' : model.id
@@ -467,7 +476,7 @@ $('#download').onclick = async (e) => {
   }
 }
 $('#enqueue').onclick = () => {
-  if (editingCode || preview) return
+  if (temporaryView()) return
   modal(
     'הוספה לתור ההדפסה',
     '<h3>' +
@@ -480,7 +489,7 @@ $('#enqueue').onclick = () => {
   )
   const selected = mesh
   $('#confirmQueue').onclick = async (e) => {
-    if (editingCode || preview || mesh !== selected) {
+    if (temporaryView() || mesh !== selected) {
       close()
       return toast('המודל השתנה. בדקו את המידות ואשרו שוב.')
     }
@@ -518,7 +527,16 @@ const { sync } = initRequests(
   draft,
   (d) => select(modelById(d.id), structuredClone(d)),
   openFile,
-  { showPreview, showMesh, codeView, originalMesh: () => source }
+  {
+    showPreview,
+    showMesh,
+    codeView,
+    originalMesh: () => source,
+    scene: () =>
+      model && mesh
+        ? { title: name, scale: source ? p.scale : 100, mesh, selected: selectedByUser }
+        : null,
+  }
 )
 select(models[0])
 tiles($('#strip'), models.slice(0, 6))

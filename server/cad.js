@@ -31,7 +31,7 @@ function controls(params) {
     return { name, value, min, max, step }
   })
 }
-export async function interpreter(values) {
+export async function interpreter(values, baseSize) {
   const engine = await getQuickJS()
   const runtime = engine.newRuntime()
   runtime.setMemoryLimit(40 * 1024 * 1024)
@@ -80,6 +80,13 @@ export async function interpreter(values) {
   }
   try {
     evaluate('const __plValues=' + JSON.stringify(checkValues(values)) + '\n' + library)
+    // Don't reserve a lexical name in older scripts which use "base" for
+    // another purpose. A mesh-backed program gets immutable dimensions.
+    if (baseSize) {
+      if (!Array.isArray(baseSize) || baseSize.length !== 3 || !baseSize.every(Number.isFinite))
+        throw Error('Invalid base size')
+      evaluate('const baseSize=Object.freeze(' + JSON.stringify(baseSize) + '), base=__plBase')
+    } else evaluate('globalThis.base=__plBase')
   } catch (e) {
     close()
     throw e

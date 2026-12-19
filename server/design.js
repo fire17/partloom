@@ -1,11 +1,12 @@
-import { spawn, fork } from 'node:child_process'
-import { createInterface } from 'node:readline'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { fork } from 'node:child_process'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { modelId, effort, reviewEffort, instructions, programOf, validatedProgram } from './program.js'
+import { withAstra } from './astra.js'
+import { effort, reviewEffort, instructions, programOf, validatedProgram } from './program.js'
 import { inspect, revise } from './inspect.js'
-import { gzipSync } from 'node:zlib'
+import { gzipSync, gzip } from 'node:zlib'
+import { promisify } from 'node:util'
+const compressMesh = promisify(gzip)
 
 const object = (properties) => ({
   type: 'object',
@@ -51,23 +52,6 @@ export function patchProgram(previous, { title, set, edits, reply }) {
   }
   return { ...validatedProgram({ ...plan, title, values }), reply }
 }
-const features = [
-  'shell_tool',
-  'unified_exec',
-  'shell_snapshot',
-  'multi_agent',
-  'plugins',
-  'hooks',
-  'apps',
-  'memories',
-  'in_app_browser',
-  'view_image',
-  'goals',
-  'skill_mcp_dependency_install',
-  'remote_plugin',
-  'mcp_connection_sharing',
-  'tool_suggest',
-]
 // Parse only complete, flat operation objects, never braces inside JSON strings.
 export function operationStream(append) {
   let quoted = false,
@@ -99,6 +83,9 @@ export async function design({
   images = [],
   previous,
   previousSheet,
+  baseBytes,
+  origin,
+  reference,
   reasoning = effort,
   recheck,
   program,
@@ -107,85 +94,7 @@ export async function design({
   update,
   preview = () => {},
 }) {
-  const cwd = await mkdtemp(join(tmpdir(), 'partloom-draft-'))
-  const flags = [
-    'model_provider="openai"',
-    'analytics.enabled=false',
-    'notify=[]',
-    'web_search="disabled"',
-    'approval_policy="never"',
-    'sandbox_mode="read-only"',
-    ...features.map((k) => 'features.' + k + '=false'),
-  ]
-  const env = Object.fromEntries(
-    ['HOME', 'PATH', 'USER', 'LANG', 'TMPDIR', 'CODEX_HOME', 'SystemRoot']
-      .filter((k) => process.env[k])
-      .map((k) => [k, process.env[k]])
-  )
-  const proc = spawn('codex', ['app-server', '--stdio', ...flags.flatMap((f) => ['-c', f])], {
-    env,
-    cwd,
-    stdio: ['pipe', 'pipe', 'ignore'],
-    signal,
-  })
-  proc.on('error', () => {})
-  proc.stdin.on('error', () => {})
-  const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]()
-  let seq = 0
-  const send = (msg) => proc.stdin.write(JSON.stringify(msg) + '\n')
-  const read = async () => {
-    while (true) {
-      const line = await lines.next()
-      if (line.done) throw Error('Codex offline')
-      const event = JSON.parse(line.value)
-      if (event.method && event.id !== undefined) {
-        send({ id: event.id, error: { code: -32601, message: 'No tools' } })
-        continue
-      }
-      return event
-    }
-  }
-  const early = []
-  async function rpc(method, params) {
-    const id = ++seq
-    send({ id, method, params })
-    while (true) {
-      const event = await read()
-      if (event.id === id) {
-        if (event.error) throw Error(method + ': ' + String(event.error.message).slice(0, 180))
-        return event.result
-      }
-      if (method === 'turn/start') early.push(event)
-    }
-  }
-  try {
-    await rpc('initialize', { clientInfo: { name: 'genie_partloom', version: '1.0' } })
-    send({ method: 'initialized', params: {} })
-    const cfg = (await rpc('config/read', {})).config
-    const config = {}
-    for (const name of Object.keys(cfg.mcp_servers || {})) {
-      if (!/^[a-z0-9_-]+$/i.test(name)) throw Error('Invalid MCP name')
-      config['mcp_servers.' + name + '.enabled'] = false
-    }
-    const session = await rpc('thread/start', {
-      cwd,
-      ephemeral: true,
-      model: modelId,
-      modelProvider: 'openai',
-      approvalPolicy: 'never',
-      sandbox: 'read-only',
-      config,
-      developerInstructions: instructions,
-    })
-    if (
-      session.sandbox?.type !== 'readOnly' ||
-      session.sandbox.networkAccess !== false ||
-      session.approvalPolicy !== 'never'
-    )
-      throw Error('Expected isolated session')
-    if (session.model !== modelId || session.modelProvider !== 'openai')
-      throw Error('Astra 6.3 unavailable')
-    const threadId = session.thread.id
+  return withAstra({ signal, instructions }, async ({ session, threadId, cwd, turnFor }) => {
     const engine = {
       model: session.model,
       provider: session.modelProvider,
@@ -194,13 +103,16 @@ export async function design({
       session: threadId.slice(0, 8),
     }
     previous = previous && programOf(previous)
-    const services = await rpc('mcpServerStatus/list', { threadId, limit: 100 })
-    if (services.nextCursor || services.data.some((s) => s.tools?.length || s.runtimeStatus === 'ready'))
-      throw Error('Unexpected tools')
     const input = [
       {
         type: 'text',
-        text: JSON.stringify({ request: body, context, priorDesign: previous || undefined }),
+        text: JSON.stringify({
+          request: body,
+          context,
+          importedBase: origin,
+          webReference: reference,
+          priorDesign: previous || undefined,
+        }),
       },
     ]
     for (const [i, img] of images.entries()) {
@@ -225,46 +137,76 @@ export async function design({
         { type: 'localImage', path }
       )
     }
-    async function turnFor(input, outputSchema, onDelta, reasoning = effort) {
-      const turn = (
-        await rpc('turn/start', {
-          threadId,
-          input,
-          model: modelId,
-          effort: reasoning,
-          outputSchema,
-          approvalPolicy: 'never',
-          sandboxPolicy: { type: 'readOnly', networkAccess: false },
-        })
-      ).turn.id
-      let text = '',
-        completed = ''
-      while (true) {
-        const msg = early.shift() || (await read()),
-          p = msg.params || {}
-        if (p.threadId !== threadId) continue
-        if (msg.method === 'model/rerouted' && p.toModel !== modelId)
-          throw Error('Astra 6.3 unavailable')
-        if (msg.method === 'item/agentMessage/delta' && p.turnId === turn) {
-          text += p.delta
-          if (text.length > 90000) throw Error('Output too large')
-          onDelta?.(p.delta)
+    // For new designs based on web photos, get a first measurable silhouette
+    // in the same session before the more expensive detail pass. This geometry
+    // can only go to the temporary viewer, never to results or the printer.
+    let designInput = input
+    let sketch
+    if (reference && images.length && !previous && !recheck && !program && reasoning !== 'medium') {
+      update({
+        engine,
+        stage: 'sketching',
+        label: 'בונה סקיצה מהתמונה · ' + reference.title.slice(0, 80),
+      })
+      const instruction =
+        'First provide a quick temporary 3D study of the main silhouette and proportions from the web reference, preserving specified scale. ONE short self-contained CAD block, under 900 characters, with the defining contours and major negative space. No controls, probes, surface details, accessories or long loops in this temporary study. It must be one joined solid. Return zero blocks for a question, ambiguous fit or unsafe request. A subsequent turn will handle the detailed design. This is not the final model.'
+      const draft = await turnFor(
+        [...input, { type: 'text', text: instruction }],
+        shapeSchema,
+        undefined,
+        'medium'
+      )
+      if (!draft.operations.length) return { plan: draft, engine }
+      try {
+        if (draft.operations.length > 2 || JSON.stringify(draft.operations).length > 4000)
+          throw Error('Skip complex sketch')
+        const temp = validatedProgram(draft)
+        const shape = await builder(
+          signal,
+          () => {},
+          () => {}
+        ).finish(temp, true)
+        signal.throwIfAborted()
+        if (shape.triangles <= 80000) {
+          const path = join(cwd, 'proportions.png')
+          await writeFile(path, shape.sheet, { mode: 0o600 })
+          sketch = { path, mm: shape.size.map((d) => +d.toFixed(2)), title: temp.title }
+          preview(gzipSync(shape.bytes, { level: 1 }))
         }
-        if (msg.method === 'item/completed' && p.turnId === turn && p.item?.type === 'agentMessage')
-          completed = p.item.text
-        if (msg.method === 'turn/completed' && p.turn.id === turn) {
-          if (p.turn.status !== 'completed')
-            throw Error('Incomplete turn: ' + (p.turn.error?.message || p.turn.status).slice(0, 120))
-          return JSON.parse(completed || text)
-        }
+      } catch {
+        signal.throwIfAborted()
       }
+      designInput = [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            task: 'Now create the full detailed final design for the original request. The preliminary study is disposable. Return the entire program from the beginning, including all geometry. Reuse useful contours, fix proportions and add fine details, controls and checks as appropriate. Prioritize the user request and real web reference over the study. Never call an automatically found photo a user upload.',
+            request: body,
+            temporaryStudyMm: sketch?.mm,
+            studyRenderAttached: !!sketch,
+          }),
+        },
+      ]
+      if (sketch) designInput.push({ type: 'localImage', path: sketch.path })
     }
-    update({ engine, stage: 'designing', label: body.slice(0, 94) || 'תמונת ייחוס', done: 0, total: 0 })
+    update({
+      engine,
+      stage: 'designing',
+      title: sketch ? 'סקיצה · ' + sketch.title : origin?.title,
+      label: sketch
+        ? 'סקיצה ראשונית · ' + sketch.mm.join(' × ') + ' מ״מ · מתכנן פרטים'
+        : origin
+          ? 'עורך ' + origin.triangles + ' משולשים · ' + body.slice(0, 72)
+          : body.slice(0, 94) || 'תמונת ייחוס',
+      done: 0,
+      total: 0,
+    })
     let stream
     try {
       const append = operationStream((op, count, title) => {
+        const first = !stream
         stream ??= builder(signal, (p) => update({ ...p, title: title?.slice(0, 100) }), preview)
-        stream.append(op, count)
+        stream.append(op, count, first ? baseBytes : undefined)
       })
       let plan = program
       if (!plan) {
@@ -275,7 +217,7 @@ export async function design({
             text: 'Revision. Use set for changes to existing parameter values within their ranges. Only send the minimum necessary zero-based block edits (index, remove, insert). Unchanged code and current parameter overrides persist automatically. For new controls set defaults in code. To answer a question without a model, leave set and edits empty. Rebuilds get their own visual review.',
           })
           plan = patchProgram(previous, await turnFor(input, revisionSchema, undefined, reasoning))
-        } else plan = await turnFor(input, shapeSchema, append, reasoning)
+        } else plan = await turnFor(designInput, shapeSchema, append, reasoning)
       }
       if (!plan.operations.length) return { plan, engine }
       const result = await inspect(plan, {
@@ -286,8 +228,12 @@ export async function design({
             pass === 1 && stream
               ? stream
               : builder(signal, (p) => update({ ...p, pass, title: plan.title.slice(0, 100) }), preview)
-          const built = await job.finish(plan, true)
+          const built = await job.finish(
+            baseBytes && job !== stream ? { ...plan, baseBytes } : plan,
+            true
+          )
           if (built.triangles <= 80000) preview(gzipSync(built.bytes, { level: 1 }))
+          else if (baseBytes) preview(await compressMesh(built.bytes, { level: 1 }))
           return built
         },
         review: async (data, built) => {
@@ -335,11 +281,7 @@ export async function design({
     } finally {
       stream?.close()
     }
-  } finally {
-    proc.stdin.end()
-    proc.kill()
-    await rm(cwd, { recursive: true, force: true })
-  }
+  })
 }
 
 // The isolated worker interprets each block in QuickJS and validates its emitted geometry.
@@ -375,8 +317,8 @@ function builder(signal, update, preview) {
     ended = true
   })
   return {
-    append(op, count) {
-      if (!ended && child.connected) child.send({ op, count })
+    append(op, count, baseBytes) {
+      if (!ended && child.connected) child.send({ op, count, baseBytes })
     },
     async finish(plan, inspect) {
       const timer = setTimeout(() => child.kill(), 26000)
@@ -385,6 +327,7 @@ function builder(signal, update, preview) {
         return await result
       } finally {
         clearTimeout(timer)
+        if (child.exitCode === null && !child.killed) child.kill()
       }
     },
     close() {

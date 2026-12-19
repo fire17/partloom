@@ -1,3 +1,5 @@
+import { strategies } from './intent.js'
+import { MAX_BASE_BYTES } from './base.js'
 import { validatedProgram } from './program.js'
 import { buildModel } from './design.js'
 import { gzip } from 'node:zlib'
@@ -122,7 +124,7 @@ function state(owner, sender) {
     'SELECT id,created,body,reply,draft,mime,(SELECT COUNT(*) FROM frames WHERE frames.id=messages.id) AS frameCount,(SELECT key FROM receipts WHERE receipts.id=messages.id AND device=?) AS submission,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
   )
     .all(sender)
-    .map((m) => ({ ...m, draft: JSON.parse(m.draft), task: genie.task(m.id) }))
+    .map((m) => ({ ...m, draft: JSON.parse(m.draft), task: genie.task(m.id, sender) }))
     .filter((m) => owner || m.task?.mode !== 'thread')
   return {
     jobs,
@@ -331,6 +333,16 @@ async function handle(req, res) {
     previews++
     try {
       const plan = validatedProgram(data)
+      if (data.baseId !== undefined) {
+        ensure(
+          typeof data.baseId === 'string' && genie.task(data.baseId)?.mode === 'design',
+          'Missing base',
+          404
+        )
+        const base = genie.assets.input(data.baseId)
+        ensure(base, 'Missing base', 404)
+        plan.baseBytes = base.bytes
+      }
       const abort = new AbortController()
       res.once('close', () => {
         if (!res.writableFinished) abort.abort()
@@ -383,12 +395,39 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|program|frames\/[0-7]|views\/[1-3])$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|program|origin|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|frames\/[0-7]|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
     if (kind === 'messages') {
       ensure(owner || !genie.isPrivate(id), 'Private conversation', 403)
+      if (post && ['vote', 'pick'].includes(action)) {
+        const { item, value } = await json(req)
+        ensure(typeof item === 'string' && genie.task(id)?.mode === 'design', 'אין תוצאות כאלה', 404)
+        if (action === 'pick') return send({ ok: genie.pick(id, item) })
+        ensure(genie.assets.vote(id, item, sender, value), 'הפריט לא נמצא')
+        return send({ ok: true })
+      }
+      if (!post && action === 'origin') {
+        const base = genie.assets.input(id)
+        ensure(base, 'אין קובץ מקור', 404)
+        return file(base.bytes, 'source-' + id)
+      }
+      if (!post && /^(?:original|asset|candidate)\//.test(action)) {
+        const [type, item] = action.split('/')
+        const record = genie.assets.resource(id, item, type !== 'asset')
+        ensure(record, 'הפריט אינו זמין', 404)
+        if (type === 'asset') {
+          res.writeHead(200, { 'content-type': record.mime })
+          return res.end(record.data)
+        }
+        ensure(record.item.kind === 'stl', 'אין קובץ STL', 404)
+        if (type === 'original' || !pack) return file(record.data, 'source-' + item)
+        const { bytes } = await compute('stl', record.data)
+        const compact = await compute('packed', bytes)
+        res.writeHead(200, { 'content-type': 'application/x-partloom-mesh' })
+        return res.end(compact)
+      }
       if (!post && action === 'program') {
         const data = genie.program(id)
         ensure(data, 'אין תוכנית למודל הזה', 404)
@@ -496,6 +535,8 @@ async function handle(req, res) {
     }
     if (kind === 'messages' && action === 'remove' && post) {
       genie.cancel(id)
+      genie.assets.forget(id)
+      sql('DELETE FROM conversation WHERE job=?').run(id)
       sql('DELETE FROM tasks WHERE id=?').run(id)
       sql('DELETE FROM results WHERE id=?').run(id)
       sql('DELETE FROM sheets WHERE id=?').run(id)
@@ -534,10 +575,61 @@ async function handle(req, res) {
           typeof parent === 'string' &&
             mode === 'design' &&
             genie.task(parent)?.mode === 'design' &&
-            !!genie.task(parent)?.progress.size,
+            !!genie.task(parent)?.progress.size &&
+            !(
+              genie.task(parent).progress.source?.kind === 'stl' &&
+              genie.task(parent).progress.source.editable === false
+            ),
           'Missing original',
           404
         )
+    }
+    const strategy = f.get('strategy') || (parent ? 'edit' : 'auto')
+    const choice = f.get('choice'),
+      sourceTask = f.get('sourceTask'),
+      baseFile = f.get('baseFile')
+    const scale = Number(f.get('displayScale') || 100)
+    ensure(
+      strategies.includes(strategy) && Number.isFinite(scale) && scale > 0 && scale <= 10000,
+      'מצב עבודה לא תקין'
+    )
+    const turn = f.get('turn')
+    if (turn)
+      ensure(
+        mode === 'design' && typeof turn === 'string' && genie.task(turn)?.mode === 'design',
+        'אין שיחה כזו'
+      )
+    if (sourceTask || choice) {
+      ensure(
+        mode === 'design' &&
+          !parent &&
+          !baseFile &&
+          !f.has('program') &&
+          !recheck &&
+          typeof sourceTask === 'string' &&
+          typeof choice === 'string' &&
+          genie.task(sourceTask)?.mode === 'design' &&
+          genie.assets.resource(sourceTask, choice),
+        'הבחירה אינה זמינה',
+        404
+      )
+    }
+    let upload
+    if (baseFile) {
+      ensure(
+        mode === 'design' &&
+          !parent &&
+          !recheck &&
+          !f.has('program') &&
+          baseFile instanceof File &&
+          baseFile.size > 0 &&
+          baseFile.size <= MAX_BASE_BYTES,
+        'קובץ STL לא תקין או גדול מדי'
+      )
+      upload = {
+        title: String(f.get('baseTitle') || 'STL').slice(0, 100),
+        bytes: new Uint8Array(await baseFile.arrayBuffer()),
+      }
     }
     let program
     if (f.has('program')) {
@@ -587,20 +679,21 @@ async function handle(req, res) {
       if (useAI || mode === 'design') ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
     }
     // Keep the original design intent and the most recent reference set on revisions.
-    const context = []
-    for (let prior = parent, n = 0; prior && n < 8; n++) {
+    const context = [],
+      priorImages = []
+    for (let prior = turn || parent, n = 0; prior && n < 8; n++) {
       const row = sql(
-        "SELECT messages.id,messages.body,messages.mime,tasks.parent FROM messages JOIN tasks USING(id) WHERE messages.id=? AND tasks.mode='design'"
+        "SELECT messages.id,messages.body,messages.reply,messages.mime,COALESCE((SELECT prior FROM conversation WHERE job=messages.id),tasks.parent) AS parent FROM messages JOIN tasks USING(id) WHERE messages.id=? AND tasks.mode='design'"
       ).get(prior)
       if (!row) break
-      context.unshift(row.body)
-      if (row.mime && !images.length) {
+      context.unshift({ request: row.body, reply: row.reply?.slice(0, 1200) })
+      if (row.mime && !images.length && !priorImages.length) {
         if (imageTypes.includes(row.mime))
-          images.push({
+          priorImages.push({
             mime: row.mime,
             data: sql('SELECT media FROM messages WHERE id=?').get(prior).media,
           })
-        images.push(...sql('SELECT mime,data FROM frames WHERE id=? ORDER BY idx').all(prior))
+        priorImages.push(...sql('SELECT mime,data FROM frames WHERE id=? ORDER BY idx').all(prior))
       }
       prior = row.parent
     }
@@ -625,7 +718,25 @@ async function handle(req, res) {
       sql('INSERT INTO receipts VALUES(?,?,?,?)').run(key, sender, id, author)
       for (const [i, frame] of frames.entries())
         sql('INSERT INTO frames VALUES(?,?,?,?)').run(id, i, frame.mime, frame.data)
-      if (mode) genie.enqueue({ id, mode, parent, images, body, recheck, program, context, reasoning })
+      if (mode)
+        genie.enqueue({
+          id,
+          mode,
+          parent,
+          images,
+          body,
+          recheck,
+          program,
+          context,
+          reasoning,
+          priorImages,
+          strategy,
+          sourceTask,
+          choice,
+          upload,
+          scale,
+          turn,
+        })
       db.exec('COMMIT')
     } catch (error) {
       db.exec('ROLLBACK')

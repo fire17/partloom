@@ -80,6 +80,25 @@
           <span id="codeLabel" hidden></span>
           <svg id="axes" viewBox="0 0 82 82" aria-hidden="true"></svg>
           <form id="composer">
+            <div id="conversation" hidden>
+              <label
+                id="strategyBox"
+                title="בחיפוש נשלחות מילות נושא למאגרי רשת. ליצירה בלי חיפוש בחרו מאפס או עריכה."
+              >
+                <select id="strategy" aria-label="דרך העבודה">
+                  <option value="auto">אוטומטי</option>
+                  <option value="search">חיפוש STL</option>
+                  <option value="hybrid">חיפוש ועריכה</option>
+                  <option value="images">תמונות</option>
+                  <option value="create">מאפס</option>
+                  <option value="edit">עריכת הדגם</option></select
+                ><i data-i="ChevronDown"></i>
+              </label>
+              <button id="sceneContext" type="button" hidden aria-pressed="true"></button>
+              <button id="chatHistory" type="button" title="שיחת העיצוב" aria-label="שיחת העיצוב" hidden>
+                <i data-i="MessagesSquare"></i>
+              </button>
+            </div>
             <button id="live" type="button" hidden aria-live="polite"></button>
             <div id="attachment" hidden></div>
             <label id="modeBox" hidden
@@ -292,16 +311,16 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
         <button class="outline" id="importAgain"><i data-i="Upload"></i>ייבוא STL</button>
       </div>
       <div class="tabs">
-        <button data-group="models" class="selected">מודלים</button
-        ><button data-group="vehicles">כלי רכב</button><button data-group="parts">חלקי חילוף</button
-        ><button data-group="online">חיפוש ברשת</button>
+        <button data-group="stl" class="selected">חיפוש STL</button
+        ><button data-group="models">תבניות</button><button data-group="vehicles">כלי רכב</button
+        ><button data-group="parts">חלקי חילוף</button><button data-group="online">חיפוש ברשת</button>
       </div>
       <label class="search"
         ><i data-i="Search"></i
         ><input
           id="query"
           type="search"
-          placeholder="חיפוש לפי שם או קטגוריה"
+          placeholder="איזה דגם לחפש? למשל בנצ׳י או מגדלור"
           aria-label="חיפוש בקטלוג"
           maxlength="100"
       /></label>

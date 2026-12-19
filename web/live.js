@@ -3,9 +3,12 @@ import { isPacked, unpackSTL } from '../shared/packed.js'
 import { running, labels, activity } from './genie.js'
 
 export function seeViews(m) {
-  const reports = m.task.progress.reports
+  const sourced = m.task.progress.stage === 'sourced'
+  const reports = sourced
+    ? [{ pass: 1, note: 'תצוגה של קובץ המקור מארבע זוויות. הדגם עבר בדיקה גאומטרית בלבד.' }]
+    : m.task.progress.reports
   modal(
-    'בדיקה חזותית · גרסה ' + m.task.revision,
+    (sourced ? 'דגם המקור · גרסה ' : 'בדיקה חזותית · גרסה ') + m.task.revision,
     '<div id="sheetView"><img id="sheet" role="button" tabindex="0" aria-pressed="false" title="הגדלת התצוגה" alt="שני מבטים אלכסוניים, מבט על ומבט קדמי של המודל"></div><div class="buttons" id="passes"></div><p id="viewNote" class="finding" dir="auto"></p>'
   )
   const sheet = $('#sheet'),
@@ -35,7 +38,9 @@ export function seeViews(m) {
     const pass = Number(r.pass)
     const btn = document.createElement('button')
     btn.className = 'outline'
-    btn.textContent = 'סבב ' + pass + ' · ' + (r.accepted ? 'הבדיקה עברה' : 'נדרש שיפור')
+    btn.textContent = sourced
+      ? 'תצוגת המקור'
+      : 'סבב ' + pass + ' · ' + (r.accepted ? 'הבדיקה עברה' : 'נדרש שיפור')
     btn.onclick = async () => {
       for (const b of buttons.children) b.setAttribute('aria-pressed', String(b === btn))
       note.textContent =
@@ -92,7 +97,7 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
     fetching = false,
     shown
   function follow(token) {
-    if (token) window.dispatchEvent(new Event('studio-follow'))
+    if (token) window.dispatchEvent(new CustomEvent('studio-follow', { detail: token }))
     if (shown) showPreview(null)
     shown = undefined
     $('#watch').hidden = true
@@ -147,7 +152,8 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
       if (final) {
         const p = m.task.progress
         showMesh(data, p.label, (el) => reviewVersion(m.id, el))
-        toast(p.stage === 'draft' ? 'טיוטה לבדיקה · יש הערות מ־Genie' : 'המודל מוכן בסטודיו')
+        if (p.stage !== 'sourced')
+          toast(p.stage === 'draft' ? 'טיוטה לבדיקה · יש הערות מ־Genie' : 'המודל מוכן בסטודיו')
       } else if (running(current().task)) {
         shown = seq
         $('#watch').hidden = false
@@ -174,6 +180,7 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
     const mine = current()
     const live = $('#live')
     const active = mine || (!target && list.find((m) => running(m.task)))
+    live.classList.toggle('backgroundTask', !!active && !mine)
     live.hidden = !active || !running(active.task)
     if (mine && !running(mine.task)) {
       if ($('#dialog').open && $('#liveDetails')) $('#dialog').close()
@@ -181,7 +188,9 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
       else {
         end()
         if (!$('#studio').hidden) {
-          if (mine.reply && !$('#dialog').open)
+          window.dispatchEvent(new CustomEvent('studio-answer', { detail: mine }))
+          if (mine.task.discovery && mine.reply) toast(mine.reply)
+          else if (mine.reply && !$('#dialog').open)
             modal('Genie', '<p dir="auto">' + esc(mine.reply) + '</p>')
           else toast(mine.task.progress.label)
         }
@@ -235,5 +244,5 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
   }
   window.addEventListener('hashchange', openLink)
   openLink()
-  return { follow, refresh, detach: end }
+  return { follow, refresh, detach: end, currentToken: () => target }
 }

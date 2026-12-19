@@ -19,7 +19,7 @@ const angles = [
   [0, Math.PI / 2],
   [0, 0],
 ]
-export function views(bytes, cameras = []) {
+function sheet(mesh, cameras) {
   const shots = [
     ...angles,
     ...cameras.map(({ yawDegrees, tiltDegrees, zoom, x, y }) => [
@@ -30,10 +30,23 @@ export function views(bytes, cameras = []) {
       y,
     ]),
   ]
+  return raster(mesh, shots, 384, 2)
+}
+
+export function views(bytes, cameras = []) {
+  return sheet(parseSTL(bytes), cameras)
+}
+
+// The shared mesh lets the rasterizer reuse its indexed shading cache across
+// the studio sheet and discovery thumbnail, even for a 250k-face source.
+export function sourceViews(bytes, cameras = []) {
   const mesh = parseSTL(bytes)
-  const width = 384,
-    side = width * 2,
-    height = width * Math.ceil(shots.length / 2),
+  return { sheet: sheet(mesh, cameras), thumb: raster(mesh, [angles[0]], 232, 1) }
+}
+
+function raster(mesh, shots, width, columns) {
+  const side = width * columns,
+    height = width * Math.ceil(shots.length / columns),
     stride = side * 3 + 1
   const raw = Buffer.alloc(stride * height, 35)
   for (let y = 0; y < height; y++) raw[y * stride] = 0
@@ -46,8 +59,8 @@ export function views(bytes, cameras = []) {
       true
     )
     if (!tile) continue
-    const x0 = (i % 2) * width + tile.left,
-      y0 = (i >> 1) * width + tile.top
+    const x0 = (i % columns) * width + tile.left,
+      y0 = Math.floor(i / columns) * width + tile.top
     for (let y = 0; y < tile.height; y++) {
       let offset = (y0 + y) * stride + 1 + x0 * 3
       for (let x = 0; x < tile.width; x++, offset += 3) {

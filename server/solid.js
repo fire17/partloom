@@ -4,10 +4,12 @@ import { views } from './views.js'
 import { fit, stl } from '../shared/geometry.js'
 import { interpreter } from './cad.js'
 import { construct, measure } from './shapes.js'
+import { describeBase, readBase } from './base-mesh.js'
 const mod = await ManifoldModule()
 mod.setup()
-const solid = construct(mod)
-let model,
+let solid,
+  source,
+  model,
   ended = false,
   vm,
   params = [],
@@ -50,11 +52,23 @@ let pending = Promise.resolve()
 process.on('message', (msg) => {
   pending = pending.then(() => handle(msg))
 })
-async function handle({ op, count, plan, inspect }) {
+async function handle({ op, count, plan, inspect, importBytes, allowAssembly, baseBytes }) {
   if (ended) return
   try {
+    if (importBytes !== undefined) {
+      ended = true
+      process.send(describeBase(mod, importBytes, allowAssembly), () => process.exit())
+      return
+    }
+    const input = baseBytes ?? plan?.baseBytes
+    if (!solid) {
+      if (input !== undefined) source = readBase(mod, input)
+      solid = construct(mod, source)
+    } else if (input !== undefined && !source) {
+      throw Error('Missing base: send the STL before the first operation')
+    }
     if (!vm && (op?.code !== undefined || plan?.operations?.some((o) => o.code !== undefined)))
-      vm = await interpreter(plan?.values)
+      vm = await interpreter(plan?.values, source?.size)
     if (op) return apply(op, count, true)
     ended = true
     const n = plan.operations.length
@@ -63,8 +77,11 @@ async function handle({ op, count, plan, inspect }) {
       throw Error('Inconsistent operation stream')
     for (const op of plan.operations.slice(built.length)) apply(op, n, false)
     vm?.close()
+    if (source && !solid.hasBase)
+      throw Error('Missing base: שמרו את המודל המקורי בתוכנית באמצעות add(base())')
     if (!model) throw Error('No geometry. Use add(shape).')
-    const t = model.numTri()
+    const original = solid.unchangedBase ? source.geometry : undefined
+    const t = original ? original.faces.length / 3 : model.numTri()
     process.send({
       progress: {
         stage: 'checking',
@@ -93,8 +110,13 @@ async function handle({ op, count, plan, inspect }) {
           locations.join(' / ')
       )
     }
-    const result = meshOf(model)
-    if (result.size.some((v) => v > 256.001)) throw Error('Build volume exceeded')
+    const result = original || meshOf(model)
+    if (result.size.some((v) => v > 256.001)) {
+      const dimensions = result.size.map((v) => +v.toFixed(2)).join(' × ')
+      throw Error(
+        'Build volume exceeded: מידות הדגם ' + dimensions + ' מ״מ. הקטינו ל־256 מ״מ לכל היותר בכל ציר'
+      )
+    }
     const metrics = measure(model, checks, cameras)
     const bytes = stl(result)
     process.send(

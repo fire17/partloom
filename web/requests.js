@@ -1,3 +1,4 @@
+import { conversation } from './conversation.js'
 import { liveStudio, seeViews } from './live.js'
 import { initCommons } from './commons.js'
 import { initReferences, showReferences } from './references.js'
@@ -18,6 +19,8 @@ const status = {
 }
 const blank = (glyph, title, text) =>
   '<div class="empty">' + icon(glyph) + '<h2>' + title + '</h2><p>' + text + '</p></div>'
+const readOnly = (m) =>
+  m?.task?.progress.source?.kind === 'stl' && m.task.progress.source.editable === false
 export function initRequests(navigate, page, current, open, openFile, studio) {
   let ai = false,
     last,
@@ -34,8 +37,19 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   const loaded = new Map()
   let currentMessages = []
   const live = liveStudio(studio, reviewVersion, sync)
+  const chat = conversation({
+    studio,
+    live,
+    sync,
+    sendDesign,
+    navigate,
+    displayModel,
+    available: () => online || member(),
+  })
   const code = initCodeMode(studio, sendDesign, live.detach, () =>
-    $('#review').hidden ? null : currentMessages.find((m) => m.id === $('#review').dataset.version)
+    $('#review').hidden
+      ? null
+      : currentMessages.find((m) => m.id === $('#review').dataset.version && !readOnly(m))
   )
   async function sendDesign(form) {
     const id = crypto.randomUUID()
@@ -44,6 +58,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     form.set('reasoning', ['medium', 'max'].includes(selected) ? selected : 'high')
     const result = await outbound.send(form)
     live.follow(id)
+    chat.reset()
     if (page() !== 'studio') navigate('studio')
     if (result.stored && !online) toast('נשמר במכשיר · יישלח כשהחיבור יחזור')
     else await sync()
@@ -69,6 +84,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       ' סמ״ק</p><div class="buttons"><button id="editDesign" class="outline">' +
       icon('Pencil') +
       'בקשת שינוי</button></div>'
+    el.querySelector('#editDesign').hidden = readOnly(m)
     el.querySelector('#editDesign').onclick = () => $('[data-revise="' + id + '"]')?.click()
     const add = (text, fn) => {
       const button = document.createElement('button')
@@ -77,6 +93,45 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       button.onclick = fn
       el.querySelector('.buttons').append(button)
     }
+    const gallery = m.task.discovery ? id : p.source?.discoveryId
+    if (gallery && currentMessages.some((x) => x.id === gallery))
+      add('תוצאות החיפוש', () => chat.show(gallery))
+    if (readOnly(m)) {
+      const note = document.createElement('p')
+      note.className = 'verdict limited'
+      note.textContent =
+        'הרכבה של ' + Number(p.source.shells) + ' גופים · תצוגה והורדה בלבד. הנפח משוער.'
+      el.querySelector('.buttons').before(note)
+    }
+    if (p.source) {
+      const info = document.createElement('p')
+      info.className = 'sourceLine'
+      info.dir = 'auto'
+      const label = document.createElement(p.source.url ? 'a' : 'span')
+      if (p.source.url) {
+        label.href = p.source.url
+        label.target = '_blank'
+        label.rel = 'noopener noreferrer'
+      }
+      label.textContent = [
+        p.source.author?.includes(p.source.source) ? null : p.source.source,
+        p.source.author,
+        p.source.license,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      info.append(label)
+      el.querySelector('.buttons').before(info)
+      if (p.source.kind === 'stl') {
+        const link = document.createElement('a')
+        link.className = 'outline'
+        link.href = '/api/messages/' + id + '/origin'
+        link.download = 'original.stl'
+        link.textContent = 'הורדת המקור'
+        el.querySelector('.buttons').append(link)
+      }
+    }
+    if (p.stage === 'sourced') add('ארבע זוויות', () => seeViews(m))
     if (p.engine?.model) {
       const engine = document.createElement('div')
       engine.className = 'designEngine'
@@ -92,7 +147,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         p.triangles.toLocaleString('en-US') +
         ' משולשים · ' +
         p.instances +
-        ' פעולות' +
+        (p.instances === 1 ? ' פעולה' : ' פעולות') +
         (p.metrics.probes?.length ? ' · ' + p.metrics.probes.length + ' מדידות' : '')
       checks.append(summary)
       const surface = document.createElement('p')
@@ -127,8 +182,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       el.querySelector('.buttons').before(verdict, detail)
       add(p.metrics?.cameras?.length ? 'שש זוויות' : 'ארבע זוויות', () => seeViews(m))
     }
-    if (m.body || m.mime)
-      add(p.reports ? 'בדיקה נוספת' : 'בדיקה חזותית', async (e) => {
+    if (!readOnly(m) && (m.body || m.mime))
+      add(p.reports?.length ? 'בדיקה נוספת' : 'בדיקה חזותית', async (e) => {
         const f = new FormData()
         f.set('parent', id)
         f.set('body', m.body || 'בדיקה נוספת מול תמונות הייחוס')
@@ -254,6 +309,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   }
   function showMessages(messages) {
     currentMessages = messages
+    chat.refresh(messages)
     live.refresh(messages)
     if (!$('#review').hidden) reviewVersion($('#review').dataset.version, $('#review'))
     const expanded = $$('[data-log][open]').map((el) => el.dataset.log)
@@ -289,6 +345,13 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
                 ? ''
                 : '<p>טרם צורף מודל</p>') +
             '<div class="buttons">' +
+            (m.task?.discovery
+              ? '<button class="outline" data-discover="' +
+                m.id +
+                '">תוצאות החיפוש · ' +
+                m.task.discovery.items.length +
+                '</button>'
+              : '') +
             (running(m.task) && m.task.mode === 'design'
               ? '<button class="outline" data-watch="' +
                 m.id +
@@ -314,7 +377,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
                 '/result" download>הורדת הקובץ</a>'
               : '') +
             (model ? '<button class="primary" data-open="' + i + '">פתיחה בסטודיו</button>' : '') +
-            (m.task?.mode === 'design' && m.task.progress.size
+            (m.task?.mode === 'design' && m.task.progress.size && !readOnly(m)
               ? '<button class="outline" data-revise="' +
                 m.id +
                 '">' +
@@ -381,6 +444,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       })
       observer.observe(el)
     }
+    for (const button of $$('[data-discover]'))
+      button.onclick = () => chat.show(button.dataset.discover, true)
     for (const button of $$('[data-watch]'))
       button.onclick = () => {
         live.follow(button.dataset.watch)
@@ -619,6 +684,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       if (useAI) form.set('ai', 'yes')
       if (file) await refs.append(form)
       if (mode === 'design') {
+        chat.prepare(form)
         await sendDesign(form)
         $('#idea').value = ''
         refs.clear()

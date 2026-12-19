@@ -48,7 +48,10 @@ function inspectionTools(body) {
     'beforeend',
     `
     <details class="codeHelp">
-      <summary>מדידות ומבטים לבדיקה</summary>
+      <summary>קובץ מקור, מדידות ומבטים</summary>
+      <p>בדגמים שנפתחו מחיפוש או קובץ מיובא, <bdi>baseSize</bdi> מכיל את מידות המקור במ״מ.
+      שמרו את גוף המקור לפחות פעם אחת. נקודת האפס במרכז התחתית והקנה מידה בכל ציר ניתן לשינוי.</p>
+      <pre dir="ltr">add(base(1, 1, 1))</pre>
       <p>בדיקת <bdi>probe</bdi> מודדת כמה מ״מ של חומר יש לאורך קו ישר במודל הסופי.
       בחרו שתי נקודות מחוץ לתיבה התוחמת של המודל והימנעו ממעבר על שפה.</p>
       <pre dir="ltr">probe(label, from, to, expectedMm, tolerance=0.1)</pre>
@@ -123,8 +126,8 @@ function inspectionTools(body) {
   }
 }
 
-function programOf({ operations, values }) {
-  return structuredClone({ operations, values: values || {} })
+function programOf({ operations, values, baseId }) {
+  return structuredClone({ operations, values: values || {}, ...(baseId ? { baseId } : {}) })
 }
 
 export function initCodeMode(studio, sendDesign, detach, current) {

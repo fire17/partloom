@@ -1,0 +1,135 @@
+#conversation {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  max-width: 100%;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#conversation :is(label, button) {
+  border: 1px solid #464851;
+  background: #22242af5;
+  color: #d6d7df;
+  border-radius: 18px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  height: 31px;
+  white-space: nowrap;
+}
+#strategyBox {
+  display: flex;
+  position: relative;
+  align-items: center;
+  flex: none;
+}
+#strategyBox select {
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  border: 0;
+  padding: 2px 12px 2px 26px;
+  line-height: 26px;
+  border-radius: 18px;
+  text-align: center;
+  field-sizing: content;
+}
+#strategyBox option {
+  color: white;
+  background: #25262b;
+}
+#strategyBox svg {
+  position: absolute;
+  left: 8px;
+  width: 14px;
+  pointer-events: none;
+  color: var(--orange);
+}
+#composer #sceneContext {
+  display: block;
+  width: auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: start;
+  padding: 0 12px;
+}
+#sceneContext[aria-pressed='true'] {
+  color: #a8efea;
+  border-color: #36535c;
+  background: #183137f2;
+}
+#composer #chatHistory {
+  width: 32px;
+  flex: none;
+}
+#conversation button:hover,
+#strategyBox:hover {
+  border-color: var(--orange);
+}
+#chatHistory svg {
+  width: 16px;
+}
+#composer:has(:is(#live, #attachment):not([hidden])) #conversation {
+  display: none;
+}
+.sourceLine {
+  font-size: 0.83rem;
+  overflow-wrap: anywhere;
+}
+.sourceLine a {
+  color: #9bd9d7;
+}
+#dialogue {
+  max-height: 55dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 1rem;
+}
+#dialogue article {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+#dialogue article strong {
+  display: block;
+  color: #ffb07f;
+}
+#dialogue p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.stlSearch {
+  margin-top: 18px;
+  max-width: 680px;
+}
+.stlSearch .buttons {
+  margin-block: 24px;
+}
+.stlSearch p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  #conversation {
+    gap: 4px;
+  }
+  #composer #sceneContext {
+    padding-inline: 8px;
+  }
+  #conversation :is(label, button) {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 860px) {
+  #studio:has(#conversation:not([hidden])) #axes {
+    bottom: 109px;
+  }
+}
+#composer:has(#live.backgroundTask:not([hidden])):has(#attachment[hidden]) #conversation {
+  display: flex;
+}
+#composer:has(#live.backgroundTask:not([hidden])):has(#conversation:not([hidden])) #live {
+  bottom: calc(100% + 46px);
+}

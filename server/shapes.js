@@ -47,8 +47,21 @@ function skin({ Manifold, Mesh }, rows) {
   cap(rows.at(-1), vertices + 1)
   return new Manifold(new Mesh({ numProp: 3, vertProperties: pos, triVerts: tri }))
 }
-function shapeOf(mod, op) {
+function shapeOf(mod, op, source) {
   const { Manifold: M, CrossSection: C } = mod
+  if (op.shape === 'base') {
+    if (!source) throw Error('Missing base: תחילה יש לבחור קובץ STL לעריכה')
+    const scale = op.scale
+    if (
+      !Array.isArray(scale) ||
+      scale.length !== 3 ||
+      scale.some((n) => !Number.isFinite(n) || n <= 0 || n > 1e6)
+    )
+      throw Error('Invalid base dimensions: קנה המידה בכל ציר חייב להיות מספר חיובי')
+    if (scale.some((s, i) => s * source.size[i] < 0.001 || s * source.size[i] > 540.001))
+      throw Error('מידות הבסיס לאחר שינוי קנה המידה חייבות להיות בין 0.001 ל־540 מ״מ')
+    return scale.every((s) => s === 1) ? source.model : source.model.scale(scale)
+  }
   if (op.shape === 'rings') return skin(mod, op.rows)
   if (op.shape === 'extrude' || op.shape === 'revolve') {
     const pts = op.points
@@ -89,9 +102,11 @@ function shapeOf(mod, op) {
   }
   throw Error('Unknown shape')
 }
-export function construct(mod) {
+export function construct(mod, source) {
   let instances = 0,
     total = 0,
+    hasBase = false,
+    original = false,
     body
   const M = mod.Manifold
   function apply(steps) {
@@ -112,25 +127,46 @@ export function construct(mod) {
             ? body.subtract(other)
             : body.intersect(other)
       if (kind === 'cut' && body.volume() >= before - 1e-6) throw Error('Cut misses the model')
-      if (body.status() !== 'NoError' || body.numTri() > MAX_FACES || body.isEmpty())
-        throw Error('Invalid solid')
+      if (body.status() !== 'NoError' || body.isEmpty()) throw Error('Invalid solid')
+      if (body.numTri() > MAX_FACES)
+        throw Error(
+          'הדגם הגיע ל־' +
+            body.numTri() +
+            ' משולשים. הפחיתו את רזולוציית הפרטים כדי להישאר מתחת ל־' +
+            MAX_FACES
+        )
       group = []
     }
     for (const op of steps) {
       if (!op || !['add', 'cut', 'keep'].includes(op.op)) throw Error('Invalid primitive')
       if (kind !== op.op || kind === 'keep') flush()
       kind = op.op
-      const part = shapeOf(mod, op)
+      const part = shapeOf(mod, op, source)
       total += part.numTri()
+      if (source && total > 650000)
+        throw Error('יותר מדי משולשים בתוכנית. הפחיתו את מספר עותקי הבסיס או את צפיפות הפרטים')
       if (total > 650000 || part.isEmpty() || part.status() !== 'NoError')
         throw Error('Empty, invalid or too complex feature')
-      group.push(part.rotate(vector(op.rotate, -3600, 3600)).translate(vector(op.center, -520, 520)))
+      const rotation = vector(op.rotate, -3600, 3600)
+      const offset = vector(op.center, -520, 520)
+      if (op.shape === 'base' && op.op === 'add') {
+        hasBase = true
+        original =
+          part === source.model && rotation.every((a) => a === 0) && offset.every((x) => x === 0)
+      }
+      group.push(part.rotate(rotation).translate(offset))
     }
     flush()
     return body
   }
   return {
     apply,
+    get hasBase() {
+      return hasBase
+    },
+    get unchangedBase() {
+      return original && instances === 1
+    },
     get instances() {
       return instances
     },

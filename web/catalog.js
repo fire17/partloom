@@ -4,11 +4,12 @@ import { models } from '../shared/models.js'
 export function initCatalog(tiles, navigate) {
   const results = $('#results'),
     query = $('#query')
-  let group = 'models',
+  let group = 'stl',
     sources,
     serial = 0,
     timer
   const placeholders = {
+    stl: 'איזה דגם לחפש? למשל בנצ׳י או מגדלור',
     models: 'חיפוש לפי שם או קטגוריה',
     vehicles: 'יצרן, דגם, שנתון או קוד דגם, למשל Corolla 2020',
     parts: 'מק״ט, שם חלק, דגם רכב או ספק',
@@ -32,6 +33,25 @@ export function initCatalog(tiles, navigate) {
       actions +
       '</div></article>'
     try {
+      if (group === 'stl') {
+        if (!$('#searchSTL')) {
+          results.innerHTML =
+            '<section class="stlSearch"><button id="searchSTL" class="primary">' +
+            icon('Search') +
+            'חיפוש STL בסטודיו</button><div class="buttons">' +
+            ['3DBenchy', 'אגרטל', 'פרש שחמט', 'Moon', 'מעמד לטלפון']
+              .map((name) => '<button class="outline" data-topic="' + name + '">' + name + '</button>')
+              .join('') +
+            '</div><p>Genie מחפש במאגרים פתוחים, בודק את הקבצים ומציג אותם לפי ההתאמה לבקשה. אם אין דגם מתאים, אפשר לבחור תמונות להמשך העיצוב.</p><p>לחיפוש נשלחות מילות נושא למאגרים חיצוניים. בדקו את הרישיון והמידות לפני הדפסה או מכירה.</p></section>'
+          $('#searchSTL').onclick = () => lookup()
+          for (const button of $$('[data-topic]'))
+            button.onclick = () => {
+              query.value = button.dataset.topic
+              lookup()
+            }
+        }
+        return
+      }
       if (group === 'models') {
         const list = models.filter(
           (m) => match([m.name, m.category, m.id].join(' ')) || (q && m.match.test(q))
@@ -159,6 +179,17 @@ export function initCatalog(tiles, navigate) {
       }
     } catch (e) {
       if (id === serial) results.textContent = e.message
+    }
+  }
+  function lookup() {
+    const q = query.value.trim()
+    if (!q) return query.focus()
+    window.dispatchEvent(new CustomEvent('studio-search', { detail: q }))
+  }
+  query.onkeydown = (e) => {
+    if (group === 'stl' && e.key === 'Enter') {
+      e.preventDefault()
+      lookup()
     }
   }
   function requestPart(text) {

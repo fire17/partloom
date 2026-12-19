@@ -6,18 +6,22 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { createAssets } from './assets.js'
+import { resolveDesign } from './workflow.js'
 import { design } from './design.js'
 import { programOf } from './program.js'
 
 const enabled = process.env.PARTLOOM_GENIE === '1'
 const direct = enabled && Boolean(process.env.PARTLOOM_THREAD_ID)
-export function workshop(db, dir, broadcast, worker = design) {
+export function workshop(db, dir, broadcast, worker = design, deps = {}) {
+  const assets = createAssets(db, broadcast)
   const active = new Map()
   const available = (mode) => (mode === 'thread' ? direct : enabled)
   const query = (s) => db.prepare(s)
   db.exec(
     `CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,mode TEXT,parent TEXT,progress TEXT,plan TEXT,revision INTEGER,active INTEGER,checked INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sheets(id TEXT, pass INTEGER, png BLOB, PRIMARY KEY(id,pass));
+    CREATE TABLE IF NOT EXISTS conversation(job TEXT PRIMARY KEY,prior TEXT);
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
   const link = new DatabaseSync(join(dir, 'genie.sqlite'))
@@ -50,12 +54,14 @@ export function workshop(db, dir, broadcast, worker = design) {
       )
     return { url: 'https://3d.akeyo.io/#link=' + peer + '.' + token }
   }
-  function task(id) {
+  function task(id, voter) {
     const t = query('SELECT mode,parent,revision,progress,checked FROM tasks WHERE id=?').get(id)
     const ctrl = active.get(id)
     return t
       ? {
           ...t,
+          discovery: voter ? assets.state(id, voter) : undefined,
+          prior: query('SELECT prior FROM conversation WHERE job=?').get(id)?.prior,
           progress: JSON.parse(t.progress),
           frame: ctrl && !ctrl.signal.aborted ? ctrl.frame : undefined,
           title: ctrl?.title,
@@ -80,12 +86,15 @@ export function workshop(db, dir, broadcast, worker = design) {
     )
     broadcast()
   }
-  for (const old of query('SELECT id FROM tasks WHERE active=1').all())
+  for (const old of query('SELECT id FROM tasks WHERE active=1').all()) {
+    if (assets.current(old.id))
+      assets.set(old.id, { stage: 'stopped', label: 'החיפוש נעצר עם הפעלת המארח מחדש' })
     update(
       old.id,
       { stage: 'interrupted', label: 'השרת הופעל מחדש. בדקו את הבקשה לפני ניסיון נוסף.' },
       true
     )
+  }
   function cancel(id) {
     if (query('DELETE FROM waiting WHERE id=?').run(id).changes) {
       update(id, { stage: 'stopped', label: 'הבקשה הוסרה מתור העבודה' }, true)
@@ -122,7 +131,7 @@ export function workshop(db, dir, broadcast, worker = design) {
   }
   // Write the work item in the same transaction as the message. Only requests
   // still waiting for a worker can be replayed on startup.
-  function enqueue({ id, mode, parent, body, images, recheck, program, context, reasoning }) {
+  function enqueue({ id, mode, parent, body, ...options }) {
     const prev = parent && query('SELECT * FROM tasks WHERE id=?').get(parent)
     const previous = prev?.plan ? JSON.parse(prev.plan) : null
     const queued = { stage: 'queued', label: body.slice(0, 120) || 'תמונת ייחוס', time: Date.now() }
@@ -133,10 +142,12 @@ export function workshop(db, dir, broadcast, worker = design) {
       (prev?.revision || 0) + 1,
       JSON.stringify({ ...queued, history: [queued] })
     )
+    if (options.turn && options.turn !== parent)
+      query('INSERT INTO conversation VALUES(?,?)').run(id, options.turn)
     query('INSERT INTO waiting VALUES(?,?,?)').run(
       id,
       mode,
-      serialize({ body, images, previous, recheck, program, context, reasoning })
+      serialize({ body, parent, previous, ...options })
     )
     queueMicrotask(dispatch)
   }
@@ -162,7 +173,7 @@ export function workshop(db, dir, broadcast, worker = design) {
     }
   }
   dispatch()
-  async function start({ id, mode, body, images, previous, recheck, program, context, reasoning }) {
+  async function start({ id, mode, body, previous, recheck, program, reasoning, ...options }) {
     const ctrl = new AbortController()
     ctrl.mode = mode
     active.set(id, ctrl)
@@ -190,26 +201,51 @@ export function workshop(db, dir, broadcast, worker = design) {
               'SELECT png FROM sheets WHERE id=(SELECT parent FROM tasks WHERE id=?) ORDER BY pass DESC LIMIT 1'
             ).get(id)?.png
           : undefined
-      const { plan, built, reports, sheets, accepted, engine } = await worker({
-        previousSheet,
-        program,
-        context,
-        reasoning,
-        body,
-        previous,
-        recheck,
-        images,
-        signal,
-        update: emit,
-        preview,
-      })
+      const reset = () => {
+        query('UPDATE tasks SET revision=1,parent=NULL WHERE id=?').run(id)
+        query('DELETE FROM conversation WHERE job=?').run(id)
+      }
+      const resolved = await resolveDesign(
+        {
+          ...options,
+          body,
+          id,
+          previous,
+          previousSheet,
+          program,
+          recheck,
+          reset,
+          assets,
+          emit,
+          ctrl,
+          preview,
+        },
+        deps
+      )
+      signal.throwIfAborted()
+      if (resolved.reply) {
+        query('UPDATE messages SET reply=? WHERE id=?').run(resolved.reply, id)
+        update(id, { stage: 'answered', label: resolved.label, done: 1, total: 1 }, true)
+        return
+      }
+      const { plan, built, reports, sheets, accepted, engine, sourced } =
+        resolved.result ||
+        (await worker({
+          ...resolved.args,
+          program,
+          reasoning,
+          recheck,
+          signal,
+          update: emit,
+          preview,
+        }))
       signal.throwIfAborted()
       if (!plan.operations.length) {
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
         update(id, { stage: 'answered', engine, label: plan.title, done: 1, total: 1 }, true)
         return
       }
-      if (!built?.sheet || !reports?.length) throw Error('Missing visual review')
+      if (!built?.sheet || (!sourced && !reports?.length)) throw Error('Missing visual review')
       delete ctrl.frame
       const count = plan.operations.length * 2 + 1
       db.exec('BEGIN IMMEDIATE')
@@ -218,14 +254,17 @@ export function workshop(db, dir, broadcast, worker = design) {
         for (const { pass, png } of sheets)
           query('INSERT OR REPLACE INTO sheets VALUES(?,?,?)').run(id, pass, png)
         query('UPDATE tasks SET plan=? WHERE id=?').run(
-          JSON.stringify({ ...plan, params: built.params }),
+          resolved.source?.kind === 'stl' && resolved.source.editable === false
+            ? null
+            : JSON.stringify({ ...plan, params: built.params }),
           id
         )
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
         update(
           id,
           {
-            stage: accepted ? 'ready' : 'draft',
+            stage: sourced ? 'sourced' : accepted ? 'ready' : 'draft',
+            source: resolved.source,
             reports,
             engine,
             instances: built.instances,
@@ -252,11 +291,13 @@ export function workshop(db, dir, broadcast, worker = design) {
           {
             stage: 'error',
             label:
-              e.message === 'Astra 6.3 unavailable'
-                ? 'Astra 6.3 אינו זמין. הבקשה נעצרה.'
-                : mode === 'thread'
-                  ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
-                  : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
+              e.geometry && /[א-ת]/.test(e.message)
+                ? e.message.slice(0, 180)
+                : e.message === 'Astra 6.3 unavailable'
+                  ? 'Astra 6.3 אינו זמין. הבקשה נעצרה.'
+                  : mode === 'thread'
+                    ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
+                    : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
           },
           true
         )
@@ -269,6 +310,8 @@ export function workshop(db, dir, broadcast, worker = design) {
   }
   return {
     room,
+    assets,
+    pick: (job, item) => Boolean(active.get(job)?.pick?.(item)),
     enqueue,
     task,
     info,
@@ -279,7 +322,13 @@ export function workshop(db, dir, broadcast, worker = design) {
       const t = query("SELECT plan FROM tasks WHERE id=? AND mode='design'").get(id)
       if (!t?.plan) return null
       const { title, operations, params = [], values } = programOf(JSON.parse(t.plan))
-      return { title, operations, params, values }
+      return {
+        title,
+        operations,
+        params,
+        values,
+        baseId: query("SELECT 1 FROM design_inputs WHERE job=? AND kind='stl'").get(id) ? id : undefined,
+      }
     },
     preview(id) {
       const ctrl = active.get(id)

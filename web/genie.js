@@ -9,6 +9,7 @@ export function setupLink(sync) {
   const button = $('#link'),
     mode = $('#mode')
   function hint() {
+    $('#conversation').hidden = $('#modeBox').hidden || !['design', 'medium', 'max'].includes(mode.value)
     const thread = mode.value === 'thread'
     $('#findRefs').hidden = $('#attach').hidden = thread
     if (!$('#modeBox').hidden)
@@ -65,6 +66,7 @@ export function setupLink(sync) {
       mode.value = ''
       initialized = false
       $('#modeBox').hidden = true
+      $('#conversation').hidden = true
       $('#spark').hidden = false
       $('#findRefs').hidden = $('#attach').hidden = false
     }
@@ -277,6 +279,13 @@ export function setupLink(sync) {
 export const labels = {
   queued: 'ממתין לעובד פנוי',
   opening: 'התקבל',
+  sketching: 'סקיצת צורה',
+  routing: 'הבנת הבקשה',
+  searching: 'חיפוש STL',
+  images: 'חיפוש תמונות',
+  ranking: 'דירוג התאמות',
+  sourcing: 'פתיחה בסטודיו',
+  sourced: 'דגם מהמאגר',
   designing: 'תכנון',
   building: 'יצירת גוף',
   checking: 'בדיקת הגאומטריה',
@@ -297,6 +306,12 @@ export const running = (t) =>
   [
     'queued',
     'opening',
+    'sketching',
+    'routing',
+    'searching',
+    'images',
+    'ranking',
+    'sourcing',
     'designing',
     'building',
     'checking',
