@@ -266,6 +266,10 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
               <button id="codeReset" disabled><i data-i="RotateCcw"></i>איפוס</button>
             </div>
             <div id="codeStatus" role="status" dir="auto"></div>
+            <div class="designTools">
+              <button class="outline" id="codeMotion"><i data-i="Orbit"></i>תנועה והרכבה</button
+              ><button class="outline" id="codeCAD">CAD</button>
+            </div>
             <button id="codeSave" class="primary" disabled>
               <i data-i="Sparkles"></i>שמירה ובדיקה ב־Genie
             </button>
@@ -295,6 +299,10 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
           <button class="outline" id="inspectModel">
             <i data-i="ScanLine"></i>חתכים ומדידת מרווחים
           </button>
+          <div class="designTools">
+            <button class="outline" id="assemblyButton"><i data-i="Orbit"></i>תנועה והרכבה</button
+            ><button id="cadDownload" class="outline"><i data-i="Download"></i>CAD</button>
+          </div>
           <div id="params"></div>
           <section id="watch" hidden>
             <h3><i data-i="Sparkles"></i><span id="watchPass"></span></h3>
@@ -379,6 +387,7 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
           <select id="versionSteps" aria-label="בחירת שלב"></select>
           <div class="versionActions">
             <button id="versionOpen" class="primary"></button
+            ><button id="versionCAD" class="square" title="CAD" aria-label="CAD">CAD</button
             ><button
               id="versionDownload"
               class="square"

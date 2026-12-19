@@ -150,6 +150,11 @@ const add = (...args) => __plEmit('add', ...args),
   cut = (...args) => __plEmit('cut', ...args),
   keep = (...args) => __plEmit('keep', ...args)
 // Inspection requests are evaluated on the final boolean solid, not on cutters.
+let __plJoint = null
+function mechanism(bodies, axis = 'Z', teeth) {
+  if (__plJoint) throw Error('Declare a mechanism once')
+  __plJoint = { bodies, axis, teeth }
+}
 const __plChecks = []
 function probe(label, from, to, expectedMm, tolerance = 0.1) {
   if (__plChecks.length >= 32) throw Error('Up to 32 measurement probes')

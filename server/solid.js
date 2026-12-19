@@ -15,6 +15,7 @@ let solid,
   vm,
   params = [],
   checks = [],
+  joint,
   cameras = []
 const built = []
 function meshOf(solid) {
@@ -31,6 +32,7 @@ function apply(op, n, streaming, snapshots = false) {
   params = batch.params
   checks = batch.checks || []
   cameras = batch.cameras || []
+  joint = batch.joint
   model = solid.apply(batch.steps)
   built.push(op)
   if (streaming || snapshots) {
@@ -105,7 +107,19 @@ async function handle({ op, count, plan, inspect, snapshots, importBytes, allowA
     const volume = model.volume()
     if (!Number.isFinite(volume) || volume <= 0) throw Error('Expected one connected solid')
     const parts = model.decompose()
-    if (parts.length !== 1) {
+    if (
+      joint &&
+      (parts.length !== joint.bodies || parts.some((p) => p.volume() <= 0 || p.status() !== 'NoError'))
+    ) {
+      throw Error(
+        'Expected ' +
+          joint.bodies +
+          ' independent closed moving bodies. Found ' +
+          parts.length +
+          '. Check for fused joints, isolated details or enclosed void shells.'
+      )
+    }
+    if (!joint && parts.length !== 1) {
       // Locate the disconnected details in original script coordinates so a
       // repair can adjust their profile or placement without redrawing the body.
       const vec = (xyz) => xyz.map((n) => +n.toFixed(2)).join(',')
@@ -129,6 +143,10 @@ async function handle({ op, count, plan, inspect, snapshots, importBytes, allowA
       )
     }
     const metrics = measure(model, checks, cameras)
+    if (joint) {
+      metrics.mechanism = joint
+      metrics.throughPaths = null
+    }
     const bytes = stl(result)
     process.send(
       {

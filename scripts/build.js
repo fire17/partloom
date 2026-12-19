@@ -21,19 +21,23 @@ writeFileSync(
     '\n' +
     readFileSync('web/library.css', 'utf8') +
     '\n' +
-    readFileSync('web/section.css', 'utf8')
+    readFileSync('web/section.css', 'utf8') +
+    '\n' +
+    readFileSync('web/motion.css', 'utf8')
 )
 for (const subset of ['latin', 'hebrew'])
   copyFileSync(
     'node_modules/@fontsource-variable/heebo/files/heebo-' + subset + '-wght-normal.woff2',
     'dist/' + subset + '.woff2'
   )
-for (const entry of ['main', 'importer']) {
+copyFileSync('node_modules/manifold-3d/manifold.wasm', 'dist/manifold.wasm')
+for (const entry of ['main', 'importer', 'physics', 'exporter']) {
   const {
     outputFiles: [file],
   } = await build({
     entryPoints: ['web/' + entry + '.js'],
     bundle: true,
+    external: ['node:*'],
     write: false,
     format: 'esm',
     target: ['es2022'],
@@ -52,6 +56,9 @@ for (const name of [
   'style.css',
   'main.js',
   'importer.js',
+  'physics.js',
+  'exporter.js',
+  'manifold.wasm',
   'app.webmanifest',
   'icon.svg',
 ]) {

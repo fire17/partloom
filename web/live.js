@@ -119,9 +119,11 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
     target = sessionStorage.getItem(key)
   } catch {}
   // A model link selects a shared design. Workshop membership is still required.
+  let motionTarget
   function openLink() {
-    const id = /^#design=([0-9a-f-]{36})$/.exec(location.hash)?.[1]
+    const id = /^#(?:design|motion)=([0-9a-f-]{36})$/.exec(location.hash)?.[1]
     if (!id) return
+    motionTarget = location.hash.startsWith('#motion=') ? id : null
     history.replaceState(null, '', location.pathname + location.search)
     follow(id)
     if ($('#studio').hidden) document.querySelector('nav [data-page="studio"]').click()
@@ -159,6 +161,10 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
       if (final) {
         const p = m.task.progress
         showMesh(data, p.label, (el) => reviewVersion(m.id, el))
+        if (motionTarget === m.id) {
+          motionTarget = null
+          queueMicrotask(() => $('#assemblyButton').click())
+        }
         if (p.stage !== 'sourced')
           toast(p.stage === 'draft' ? 'טיוטה לבדיקה · יש הערות מ־Genie' : 'המודל מוכן בסטודיו')
       } else if (running(current().task)) {

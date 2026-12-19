@@ -74,6 +74,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     const children = currentMessages.filter((x) => x.task?.parent === id && x.task.progress.size)
     const p = m.task.progress
     el.dataset.version = id
+    el.dataset.motion = JSON.stringify({ pair: m.task.motionPair, mechanism: p.metrics?.mechanism })
     el.innerHTML =
       '<h3><bdi>' +
       esc(p.label) +
@@ -850,5 +851,5 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync()
   })
-  return { sync, reviewVersion, restoreCode: code.restore }
+  return { sync, reviewVersion, restoreCode: code.restore, codeSource: code.source }
 }

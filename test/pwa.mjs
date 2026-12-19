@@ -11,6 +11,7 @@ const types = {
   '.css': 'text/css',
   '.woff2': 'font/woff2',
   '.js': 'text/javascript',
+  '.wasm': 'application/wasm',
   '.html': 'text/html',
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
@@ -132,6 +133,33 @@ try {
   await p.waitForSelector('#versionOpen:enabled')
   assert.match(await p.textContent('#versionCaption'), /25 × 25 × 3.75/)
   await p.click('#versionOpen')
+  // Motion tools and CAD generation work from the installed shell offline.
+  await p.click('#cadDownload')
+  const cadDownload = p.waitForEvent('download')
+  await p.click('#exportStep')
+  const cad = await cadDownload
+  assert.match(readFileSync(await cad.path(), 'utf8'), /=FACETED_BREP\(/)
+  await p.click('#close')
+  await p.click('#assemblyButton')
+  await p.waitForSelector('#clash[data-kind=clear]')
+  await p.click('#sampleGears')
+  await p.waitForSelector('#clash[data-kind=tight]')
+  await p.click('#lash')
+  await p.waitForSelector('#lashResult[data-kind=ok]')
+  await p.click('#motor')
+  await p.waitForFunction(() => Number(document.querySelector('#angle').value) > 2)
+  await p.click('#motor')
+  await p.click('#separate')
+  await p.waitForFunction(() => document.querySelector('#explode').value === '100')
+  await p.click('#reassemble')
+  await p.waitForFunction(() => document.querySelector('#explode').value === '0')
+  const offset = p.locator('[data-list=offset][data-i="0"]')
+  await offset.fill('1')
+  await offset.blur()
+  await p.waitForSelector('#clash[data-kind=bad]')
+  await p.click('#motor')
+  await p.waitForSelector('#sweepInfo[data-kind=error]')
+  await p.click('#exitLab')
   const share = async (name, bytes) => {
     const nav = p.waitForEvent('domcontentloaded')
     await p.evaluate(

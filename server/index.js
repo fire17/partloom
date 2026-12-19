@@ -104,6 +104,7 @@ async function form(req, max) {
   }
 }
 const types = {
+  '.wasm': 'application/wasm',
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css',
   '.js': 'text/javascript',
@@ -207,7 +208,7 @@ async function handle(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://en.wikipedia.org https://he.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org; img-src 'self' blob: data: https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self' blob:"
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://en.wikipedia.org https://he.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org; img-src 'self' blob: data: https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self' blob:"
   )
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')

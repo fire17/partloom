@@ -38,6 +38,7 @@ async function build(program) {
     mesh,
     params: meta.params || [],
     probes: meta.metrics?.probes,
+    mechanism: meta.metrics?.mechanism,
     triangles: meta.triangles,
     elapsed,
   }
@@ -52,6 +53,9 @@ function inspectionTools(body) {
       <p>בדגמים שנפתחו מחיפוש או קובץ מיובא, <bdi>baseSize</bdi> מכיל את מידות המקור במ״מ.
       שמרו את גוף המקור לפחות פעם אחת. נקודת האפס במרכז התחתית והקנה מידה בכל ציר ניתן לשינוי.</p>
       <pre dir="ltr">add(base(1, 1, 1))</pre>
+      <p>למנגנון עם גופים נפרדים, ציינו פעם אחת את מספר הגופים ואת ציר הסיבוב. לזוג גלגלי שיניים ציינו גם את מספרי השיניים, מהגלגל הקטן לגדול.</p>
+      <pre dir="ltr">mechanism(2,"Z")
+// or mechanism(2,"Z",[16,32])</pre>
       <p>בדיקת <bdi>probe</bdi> מודדת כמה מ״מ של חומר יש לאורך קו ישר במודל הסופי.
       בחרו שתי נקודות מחוץ לתיבה התוחמת של המודל והימנעו ממעבר על שפה.</p>
       <pre dir="ltr">probe(label, from, to, expectedMm, tolerance=0.1)</pre>
@@ -393,6 +397,7 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       const result = await build(structuredClone(s.program))
       if (s !== session || seq !== s.seq) return
       const { mesh, params, probes, triangles, elapsed } = result
+      mesh.mechanism = result.mechanism
       s.preview = mesh
       s.dirty = false
       if (!s.reopen || s.seq > 1) studio.shelf.code(s, mesh)
@@ -519,6 +524,7 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     }
   }
   return {
+    source: () => (session?.showOriginal ? JSON.parse(session.initial) : session?.program),
     restore(step) {
       detach()
       recovered = step

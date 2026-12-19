@@ -1,3 +1,5 @@
+import { assembly } from './assembly.js'
+import { cadMenu } from './cad-files.js'
 import { library } from './library.js'
 import { inspectSection } from './section.js'
 import { initInstall, installGuide } from './install.js'
@@ -565,6 +567,19 @@ const shelf = library({
     if (!x.local) {
       if (step.final) showMesh(data, x.label, (el) => reviewVersion(x.id, el), false)
       else showMesh(data, step.label, undefined, false)
+    } else if (step.kind === 'assembly') {
+      void assembly(
+        {
+          mesh: data,
+          title: step.pose.title || step.title,
+          scale: step.pose.scale || 1,
+          pair: step.pose.pair,
+          saved: step.pose,
+          originals: original.parts || original,
+          printMesh: original.printMesh,
+        },
+        shelf.assembly
+      )
     } else if (step.kind === 'code') {
       restoreCode(step)
     } else if (step.kind === 'import') {
@@ -574,7 +589,7 @@ const shelf = library({
     }
   },
 })
-const { sync, reviewVersion, restoreCode } = initRequests(
+const { sync, reviewVersion, restoreCode, codeSource } = initRequests(
   navigate,
   () => page,
   draft,
@@ -592,6 +607,29 @@ const { sync, reviewVersion, restoreCode } = initRequests(
         : null,
   }
 )
+function currentDesign() {
+  const id = !editingCode && !preview && !$('#review').hidden ? $('#review').dataset.version : undefined
+  const metadata = id ? JSON.parse($('#review').dataset.motion || '{}') : {}
+  return {
+    title: $('#modelName').textContent,
+    mesh:
+      preview ||
+      codeMesh ||
+      (editingCode ? null : source ? mesh : invalid ? null : generate(model.id, p, 'detail')),
+    id,
+    mechanism: editingCode ? codeMesh?.mechanism : undefined,
+    ...metadata,
+    scale: source ? p.scale / 100 : 1,
+    program: editingCode ? codeSource() : undefined,
+    restore: $('#openCode').hidden ? null : restoreCode,
+  }
+}
+$('#cadDownload').onclick = $('#codeCAD').onclick = () => cadMenu(currentDesign())
+$('#assemblyButton').onclick = $('#codeMotion').onclick = () => {
+  const scene = currentDesign()
+  if (scene.mesh) void assembly(scene, shelf.assembly)
+  else toast('יש להמתין לגאומטריה תקינה')
+}
 select(models[0])
 tiles($('#strip'), models.slice(0, 6))
 

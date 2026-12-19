@@ -39,6 +39,9 @@ import {
   Pause,
   ChevronRight,
   RefreshCw,
+  Orbit,
+  Eye,
+  EyeOff,
   Blend,
   ScanLine,
 } from 'lucide'
@@ -82,6 +85,9 @@ const icons = {
   Pause,
   ChevronRight,
   RefreshCw,
+  Orbit,
+  Eye,
+  EyeOff,
   Blend,
   ScanLine,
 }

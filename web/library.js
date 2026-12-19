@@ -1,3 +1,5 @@
+import { matrices, transformMesh, joinMeshes } from '../shared/motion.js'
+import { cadMenu } from './cad-files.js'
 import { $, api, esc, icon, mm, toast } from './ui.js'
 import { readMesh } from './live.js'
 import { render, home } from './render.js'
@@ -81,27 +83,49 @@ export function library({ navigate, restore, inspect }) {
     status('נשמר במכשיר', row.id)
   }
   function write(row, source, mesh) {
-    const ticket = ++stamp
-    status('שומר…', row.id)
+    const assembly = row.kind === 'assembly'
+    const ticket = assembly ? -1 : ++stamp
+    if (!assembly) status('שומר…', row.id)
     serial = serial
       .then(async () => {
         // An entire slider drag can be queued before the next paint. Generate
         // one cover for the last state but keep every parameter change.
         let cover
-        if (ticket === stamp && mesh)
+        if ((assembly || ticket === stamp) && mesh)
           try {
-            cover = thumbnail(source || mesh, row.color)
+            cover = thumbnail(assembly ? mesh : source || mesh, row.color)
           } catch {}
         const saveSource = row.kind === 'import' && edit?.id === row.id
         const alreadyStored = saveSource && sourceSaved
         await commit(row, alreadyStored ? null : source, cover)
         if (saveSource && edit?.id === row.id) sourceSaved = true
         if (ticket === stamp) status('נשמר במכשיר', row.id)
+        return true
       })
       .catch(() => {
         if (ticket === stamp) status('השמירה נכשלה', null)
         toast('לא נשמר במכשיר. בדקו מקום פנוי והרשאות אחסון. הורידו עותק STL.')
+        return false
       })
+    return serial
+  }
+  function makeAssembly({ state, angle }, meshes) {
+    return fit(joinMeshes(matrices(state, angle).map((m, i) => transformMesh(meshes[i], m))))
+  }
+  function saveAssembly({ meshes, printMesh, ...pose }) {
+    const mesh = printMesh || makeAssembly(pose, meshes)
+    const row = {
+      id: pose.projectId,
+      title: 'הרכבה · ' + pose.title,
+      kind: 'assembly',
+      created: Date.now(),
+      label: printMesh ? 'גשרי הדפסה' : 'הרכבה · ' + Number(pose.angle.toFixed(1)) + '°',
+      meshKey: printMesh ? crypto.randomUUID() : pose.assetsKey,
+      size: mesh.size,
+      color: 0,
+      pose,
+    }
+    return write(row, printMesh ? { parts: meshes, printMesh } : meshes, mesh)
   }
   function change({ model, p, title, color, mesh, source, label }) {
     if (!mesh) return
@@ -430,12 +454,14 @@ export function library({ navigate, restore, inspect }) {
       } else if (step.meshKey) {
         source = await geometry(step.meshKey)
         mesh =
-          step.kind === 'import'
-            ? fit(
-                source,
-                source.size.map((n) => (n * step.p.scale) / 100)
-              )
-            : source
+          step.kind === 'assembly'
+            ? source.printMesh || makeAssembly(step.pose, source)
+            : step.kind === 'import'
+              ? fit(
+                  source,
+                  source.size.map((n) => (n * step.p.scale) / 100)
+                )
+              : source
       } else if (step.kind !== 'code' && models.some((m) => m.id === step.kind))
         mesh = generate(step.kind, step.p)
       if (token !== revision) return
@@ -444,11 +470,13 @@ export function library({ navigate, restore, inspect }) {
         (mesh ? mm(mesh.size) : 'טיוטה ללא תצוגה') + ' · ' + when(step.created)
       $('#versionOpen').disabled = step.kind === 'code' ? !connected : !mesh
       $('#versionOpen').textContent =
-        step.kind === 'code'
-          ? 'פתיחה ב־Code Mode'
-          : !x.local && !step.final
-            ? 'עריכת עותק בסטודיו'
-            : 'פתיחה בסטודיו'
+        step.kind === 'assembly'
+          ? 'פתיחה בהרכבה'
+          : step.kind === 'code'
+            ? 'פתיחה ב־Code Mode'
+            : !x.local && !step.final
+              ? 'עריכת עותק בסטודיו'
+              : 'פתיחה בסטודיו'
       $('#versionDownload').disabled = $('#versionInspect').disabled = !mesh
       draw()
       if (playing) {
@@ -500,6 +528,17 @@ export function library({ navigate, restore, inspect }) {
     } catch {
       toast('ההעתקה נכשלה')
     }
+  }
+  $('#versionCAD').onclick = () => {
+    if (!frame) return
+    stop()
+    const { step, x, mesh } = frame
+    cadMenu({
+      mesh,
+      title: step.title || step.label,
+      id: step.final ? x.id : null,
+      program: step.program,
+    })
   }
   $('#versionDownload').onclick = () => {
     if (!frame?.mesh) return
@@ -576,6 +615,7 @@ export function library({ navigate, restore, inspect }) {
     }
   }
   return {
+    assembly: saveAssembly,
     begin,
     resume,
     change,

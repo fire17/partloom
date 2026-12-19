@@ -11,7 +11,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=7eb2f173b752" />
+    <link rel="stylesheet" href="/style.css?v=28be05c448a2" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   </head>
   <body>
@@ -266,6 +266,10 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
               <button id="codeReset" disabled><i data-i="RotateCcw"></i>איפוס</button>
             </div>
             <div id="codeStatus" role="status" dir="auto"></div>
+            <div class="designTools">
+              <button class="outline" id="codeMotion"><i data-i="Orbit"></i>תנועה והרכבה</button
+              ><button class="outline" id="codeCAD">CAD</button>
+            </div>
             <button id="codeSave" class="primary" disabled>
               <i data-i="Sparkles"></i>שמירה ובדיקה ב־Genie
             </button>
@@ -295,6 +299,10 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
           <button class="outline" id="inspectModel">
             <i data-i="ScanLine"></i>חתכים ומדידת מרווחים
           </button>
+          <div class="designTools">
+            <button class="outline" id="assemblyButton"><i data-i="Orbit"></i>תנועה והרכבה</button
+            ><button id="cadDownload" class="outline"><i data-i="Download"></i>CAD</button>
+          </div>
           <div id="params"></div>
           <section id="watch" hidden>
             <h3><i data-i="Sparkles"></i><span id="watchPass"></span></h3>
@@ -379,6 +387,7 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
           <select id="versionSteps" aria-label="בחירת שלב"></select>
           <div class="versionActions">
             <button id="versionOpen" class="primary"></button
+            ><button id="versionCAD" class="square" title="CAD" aria-label="CAD">CAD</button
             ><button
               id="versionDownload"
               class="square"
@@ -456,6 +465,6 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=6098e44c424e"></script>
+    <script type="module" src="/main.js?v=4bd3a2885a7f"></script>
   </body>
 </html>

@@ -95,14 +95,40 @@ export async function interpreter(values, baseSize) {
     run(code) {
       if (typeof code !== 'string' || code.length > 24000) throw Error('Invalid code block')
       evaluate(code)
-      const { steps, params, checks, cameras } = evaluate(
-        'JSON.stringify({steps:__plSteps.splice(0),params:__plParams,checks:__plChecks,cameras:__plViews})',
+      const { steps, params, checks, cameras, joint } = evaluate(
+        'JSON.stringify({steps:__plSteps.splice(0),params:__plParams,checks:__plChecks,cameras:__plViews,joint:__plJoint})',
         true
       )
       if (!Array.isArray(steps) || steps.length > 512) throw Error('Invalid instance count')
       if (!Array.isArray(checks) || checks.length > 32) throw Error('Invalid measurement count')
       if (!Array.isArray(cameras) || cameras.length > 2) throw Error('Invalid detail cameras')
-      return { steps, params: controls(params), checks, cameras }
+      if (
+        joint !== null &&
+        (!Number.isInteger(joint?.bodies) ||
+          joint.bodies < 2 ||
+          joint.bodies > 16 ||
+          !['X', 'Y', 'Z'].includes(joint.axis))
+      )
+        throw Error('Expected mechanism(2..16, "X" | "Y" | "Z")')
+      if (
+        joint?.teeth !== undefined &&
+        (joint.bodies !== 2 ||
+          !Array.isArray(joint.teeth) ||
+          joint.teeth.length !== 2 ||
+          joint.teeth.some((n) => !Number.isInteger(n) || n < 3 || n > 300))
+      )
+        throw Error('Expected a tooth count from 3 to 300 for each of two gears')
+      return {
+        steps,
+        params: controls(params),
+        checks,
+        cameras,
+        joint: joint && {
+          bodies: joint.bodies,
+          axis: joint.axis,
+          ...(joint.teeth ? { teeth: joint.teeth } : {}),
+        },
+      }
     },
     close,
   }

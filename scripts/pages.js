@@ -5,6 +5,9 @@ for (const file of [
   'style.css',
   'main.js',
   'importer.js',
+  'exporter.js',
+  'physics.js',
+  'manifold.wasm',
   'icon.svg',
   'app.webmanifest',
   'hebrew.woff2',
@@ -12,6 +15,7 @@ for (const file of [
   ...appIcons,
 ])
   copyFileSync('dist/' + file, 'docs/' + file)
+copyFileSync('node_modules/manifold-3d/LICENSE', 'docs/Manifold.txt')
 for (const name of ['Heebo', 'Lucide'])
   copyFileSync('licenses/' + name + '.txt', 'docs/' + name + '.txt')
 const read = (path) => JSON.parse(readFileSync('research/' + path + '.json'))

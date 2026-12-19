@@ -21,6 +21,10 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   const query = (s) => db.prepare(s)
   db.exec(
     `CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,mode TEXT,parent TEXT,progress TEXT,plan TEXT,revision INTEGER,active INTEGER,checked INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS motion_pairs(released TEXT PRIMARY KEY,bridged TEXT UNIQUE);
+    CREATE TRIGGER IF NOT EXISTS clear_motion AFTER DELETE ON tasks BEGIN
+     DELETE FROM motion_pairs WHERE released=old.id OR bridged=old.id;
+    END;
     CREATE TABLE IF NOT EXISTS sheets(id TEXT, pass INTEGER, png BLOB, PRIMARY KEY(id,pass));
     CREATE TABLE IF NOT EXISTS conversation(job TEXT PRIMARY KEY,prior TEXT);
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
@@ -62,6 +66,9 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     return t
       ? {
           ...t,
+          motionPair: query(
+            'SELECT released,bridged FROM motion_pairs WHERE released=? OR bridged=?'
+          ).get(id, id),
           discovery: voter ? assets.state(id, voter) : undefined,
           prior: query('SELECT prior FROM conversation WHERE job=?').get(id)?.prior,
           progress: JSON.parse(t.progress),
