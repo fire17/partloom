@@ -4,7 +4,7 @@ import { initCommons } from './commons.js'
 import { initReferences, showReferences } from './references.js'
 import { initCodeMode } from './code.js'
 import { outbox } from './outbox.js'
-import { hosted, member } from './link.js'
+import { hosted, member, resumeTransport } from './link.js'
 import { setupLink, activity, running } from './genie.js'
 import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
 import { measure } from './measure.js'
@@ -663,19 +663,29 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     if (loading) pendingRefresh = true
     else void sync()
   }
+  let lastSync = 0
   function resume() {
     retries = 0
+    resumeTransport()
     refresh()
+  }
+  if (hosted) {
+    document.addEventListener('resume', resume)
+    window.addEventListener('focus', () => {
+      if (Date.now() - lastSync > 8000) resume()
+    })
   }
   window.addEventListener('genie-update', refresh)
   window.addEventListener('online', resume)
-  if (hosted)
-    window.addEventListener('offline', () => {
-      // Stop showing a healthy connection while Android is switching networks.
+  if (hosted) {
+    const disconnected = () => {
       online = false
       showStatus()
       void outbound.refresh(false)
-    })
+    }
+    window.addEventListener('offline', disconnected)
+    document.addEventListener('freeze', disconnected)
+  }
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) resume()
   })
@@ -686,6 +696,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       const s = await api('state')
       if (id !== version) return
       if (s.genie?.enabled) retries = 0
+      lastSync = Date.now()
       ai = s.ai
       showStatus(s)
       studio.shelf.sync(s)
@@ -783,7 +794,10 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
               ? 1500
               : 6500
         poll = setTimeout(() => {
-          if (!document.hidden || busy) refresh()
+          if (!document.hidden || busy) {
+            if (lastSync && Date.now() - lastSync > 24000) resumeTransport()
+            refresh()
+          }
         }, delay)
       }
     }

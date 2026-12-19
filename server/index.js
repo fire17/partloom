@@ -804,3 +804,6 @@ const server = createServer((req, res) =>
   })
 )
 server.listen(port, '127.0.0.1', () => console.log('Partloom http://127.0.0.1:' + port))
+if (process.env.PARTLOOM_SUPERVISED === '1') {
+  setInterval(() => console.log('partloom-up'), 5000).unref()
+}

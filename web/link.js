@@ -122,16 +122,31 @@ export function forget() {
   localStorage.removeItem(storage)
   location.reload()
 }
+let lastTraffic = 0
+function traffic() {
+  lastTraffic = Date.now()
+}
+// Phones can freeze a network session without an offline event. Don't put
+// the first state check behind a stale socket or an old thumbnail download.
+export function resumeTransport() {
+  if (hosted && lastTraffic && Date.now() - lastTraffic > 24000 && !session?.sending) {
+    resetTransport()
+    lastTraffic = 0
+  }
+}
 async function receive(conn) {
   const raw = await conn.readExact(4)
+  traffic()
   const n = new DataView(raw.buffer, raw.byteOffset, 4).getUint32(0)
   if (n > 4096) throw Error('Invalid header')
   const result = JSON.parse(decode.decode(await conn.readExact(n)))
   if (!Number.isInteger(result.length) || result.length < 0 || result.length > 48 * 1024 ** 2)
     throw Error('Invalid response')
   const data = new Uint8Array(result.length)
-  for (let i = 0; i < data.length; i += 65536)
+  for (let i = 0; i < data.length; i += 65536) {
     data.set(await conn.readExact(Math.min(65536, data.length - i)), i)
+    traffic()
+  }
   return { ...result, data }
 }
 async function send(conn, meta, bytes) {
@@ -140,7 +155,11 @@ async function send(conn, meta, bytes) {
   new DataView(frame.buffer).setUint32(0, header.length)
   frame.set(header, 4)
   await conn.write(frame)
-  for (let i = 0; i < bytes?.length; i += 65536) await conn.write(bytes.subarray(i, i + 65536))
+  traffic()
+  for (let i = 0; i < bytes?.length; i += 65536) {
+    await conn.write(bytes.subarray(i, i + 65536))
+    traffic()
+  }
 }
 // A connection belongs to the current page lifetime. Never keep a dead
 // relay across a restored page, and keep the original device identity.
@@ -159,6 +178,7 @@ function resetTransport() {
 if (hosted) {
   window.addEventListener('pagehide', resetTransport)
   window.addEventListener('offline', resetTransport)
+  document.addEventListener('freeze', resetTransport)
 }
 function disconnect(s = session) {
   if (!s) return
@@ -182,8 +202,8 @@ async function listen(s) {
     }
   } catch {
     if (session === s) {
-      disconnect(s)
-      setTimeout(change, 800)
+      resetTransport()
+      setTimeout(change, 400)
     }
   }
 }
@@ -318,6 +338,7 @@ async function invoke(path, body, file) {
   try {
     const s = await connect()
     if (waiting && path !== 'state') return standalone(path, body)
+    s.sending = Boolean(body)
     response = await deadline(
       exchange(
         s,
@@ -333,6 +354,7 @@ async function invoke(path, body, file) {
       ),
       path === 'state' ? 7500 : bytes?.length > 1000000 || file ? 145000 : 35000
     )
+    s.sending = false
   } catch (e) {
     resetTransport()
     if (e?.status) throw e
@@ -382,7 +404,11 @@ export async function remote(path, body, file) {
   if (path === 'export' || path === 'sources') return standalone(path, body)
   await discover()
   if (!linked() || (waiting && path !== 'state')) return standalone(path, body)
+  const epoch = lifecycle
   const next = tail.then(() => {
+    // A stale queued download should not hold up reconnection. Let the
+    // outbox retain unsent submissions with their original submission IDs.
+    if (epoch !== lifecycle && path !== 'state') throw Error('החיבור מתחדש. נסו שוב.')
     if (blocked) return standalone(path, body)
     return invoke(path, body, file)
   })

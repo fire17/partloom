@@ -262,8 +262,16 @@ async def main():
     endpoint_id = str(ep.id())
 
     async def heartbeat():
+        # A bound endpoint can outlive its network. Only report a usable
+        # relay, and let the supervisor recover if discovery stops progressing.
         await ep.online()
-        while True:
+        while not ep.is_closed():
+            connected = bool(ep.addr().relay_url())
+            if os.environ.get("PARTLOOM_SUPERVISED") == "1":
+                print("partloom-up" if connected else "partloom-down", flush=True)
+            if not connected:
+                await asyncio.sleep(5)
+                continue
             tmp = ROOT / "endpoint.tmp"
             try:
                 tmp.write_text(json.dumps({"peer": endpoint_id, "time": int(time.time())}))

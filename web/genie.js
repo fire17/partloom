@@ -1,5 +1,5 @@
 import { $, esc, api, toast, modal, close, mm } from './ui.js'
-import { hosted, linked, forget } from './link.js'
+import { hosted, linked, forget, member } from './link.js'
 
 export function setupLink(sync) {
   let state,
@@ -35,9 +35,14 @@ export function setupLink(sync) {
     const count = $('#people')
     button.classList.toggle('online', !!g?.link)
     button.classList.toggle('waiting', !!(hosted && linked() && !g))
-    count.hidden = !pending.length && !online.length && !s?.waiting
+    count.hidden =
+      !pending.length && !online.length && !s?.waiting && !button.classList.contains('waiting')
     count.classList.toggle('attention', !!pending.length)
-    count.textContent = pending.length ? '+' + pending.length : s?.waiting ? '…' : String(online.length)
+    count.textContent = pending.length
+      ? '+' + pending.length
+      : button.classList.contains('waiting')
+        ? '…'
+        : String(online.length)
     button.title = pending.length
       ? 'מכשיר חדש ממתין לאישור'
       : g?.link
@@ -45,20 +50,24 @@ export function setupLink(sync) {
         : s?.waiting
           ? 'ממתין לאישור המארח'
           : button.classList.contains('waiting')
-            ? 'מתחבר לסדנה…'
+            ? member()
+              ? 'מתחבר מחדש לסדנה…'
+              : 'מתחבר לסדנה…'
             : 'חיבור לסדנה'
     const first = pending.find((x) => !priorPending.has(x.id))
     if (first) toast(first.name + ' ממתין לאישור · לחצו על Genie Link')
     if (joined) toast('התחברתם לסדנה. אפשר לשלוח בקשות ל־Genie.')
     if (s?.room) priorPending = new Set(pending.map((x) => x.id))
-    if (g?.enabled) {
-      mode.querySelector('[value="thread"]').disabled = !g.direct
-      mode.querySelector('[value="thread"]').hidden = !g.direct
+    // A returning member can queue a design while the workshop reconnects.
+    // Keep the private chat route unavailable until the host proves ownership.
+    if (g?.enabled || (!s && !initialized && hosted && member())) {
+      mode.querySelector('[value="thread"]').disabled = !g?.direct
+      mode.querySelector('[value="thread"]').hidden = !g?.direct
       if (!initialized) {
         mode.value = 'design'
         initialized = true
       }
-      if (!g.direct && mode.value === 'thread') mode.value = 'design'
+      if (g && !g.direct && mode.value === 'thread') mode.value = 'design'
       $('#modeBox').hidden = false
       $('#spark').hidden = true
       hint()
