@@ -13,6 +13,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Verify published APK and rebuild with an ephemeral key
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
@@ -20,7 +23,7 @@ jobs:
           android/build.sh
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose docs/Partloom-STL.apk
           diff <(unzip -p docs/Partloom-STL.apk AndroidManifest.xml) <(unzip -p dist/android/Partloom-STL.apk AndroidManifest.xml)
-      - name: Test file associations on Android 15
+      - name: Check native offline imports on Android 15
         run: |
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"

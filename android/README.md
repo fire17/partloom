@@ -1,11 +1,27 @@
-# Partloom STL for Android
+# Partloom STL 2.0 for Android
 
-Install [Partloom Studio](https://3d.akeyo.io/) from Chrome first. The installed web app handles sharing directly. For Android's **Open with** menu, the optional [Partloom STL APK](https://3d.akeyo.io/Partloom-STL.apk) adds a file association. It has no launcher icon. Select it when opening an STL and choose **Always** if offered. Only Android and the user can set this preference. Some file managers supply a generic content URI with no filename or STL MIME type. In those cases choose **Share → Partloom**.
+[Download the signed APK](https://3d.akeyo.io/Partloom-STL.apk) and open it on Android 8 or later. If you received the app in a ZIP, extract the APK first. It has its own launcher icon and uses Android views and OpenGL ES. It can upgrade the original Partloom STL file opener in place. No browser installation is required.
 
-The opener checks the filename and size, then hands off a read grant for that single file to the installed Chrome WebAPK. It checks the package, installer, manifest and share action. Other installations require choosing the target explicitly in the share sheet. The helper has no storage or network permissions. The web app parses the geometry locally. Reinstall the web app if Chrome created only a bookmark.
+## Open a model
 
-## Building
+- Tap an STL in your file manager. Choose **Partloom STL**, then **Always** if Android offers it. Some file managers hide the filename and report a generic content type. Use **Share → Partloom STL** or **Open → Browse files** in the app in that case.
+- Open binary or ASCII STL files, including gzip-compressed models and ZIP archives. Use **Share** or the app's file picker for ZIP. Select a model when the archive has more than one STL. Tap the model title to switch.
+- Drag to rotate, pinch to zoom, move two fingers to pan and double-tap to reset. Use **X-ray** for transparency or **Section** to move the horizontal clipping plane. Dimensions assume millimetres.
+- **Save** writes the original geometry as STL or ZIP. Display settings do not change the exported mesh. The viewer keeps the last successfully opened model in private app storage for offline use.
+- The app accepts up to 32 MiB per input and per expanded STL, 500,000 triangles and 512 entries per ZIP.
 
-Use JDK 17, Android SDK Platform 35, Build Tools 35.0.0, zip and OpenSSL. Set ANDROID_HOME to the SDK directory and run `android/build.sh`. The output is `dist/android/Partloom-STL.apk`. The first build generates a private key under `.data/android/` or PARTLOOM_SIGNING_DIR. Keep that folder private and backed up to sign updates. Running the build on another machine with a new key produces a separate signing identity.
+## Genie Link
 
-The Android workflow checks the deployed APK's signature, compares its manifest with a fresh build and runs file association checks on a disposable emulator.
+The app connects to the workshop in `docs/room.json` with its own device identity. **Work** lists active and finished designs. Select one to see progress and load available previews or the final STL. Tap **＋** for a separate request. Select **Continue this design** to edit a result from the workshop. A local STL stays on the device when you send a text request. Genie needs connectivity and a running workshop. Advanced CAD editing, motion checks and print preparation remain in [Studio](https://3d.akeyo.io/).
+
+## Build and test
+
+Install JDK 17, Node 24, Python 3, curl, zip, OpenSSL, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory. Run `android/build.sh` at the repository root. The build checks downloaded dependencies against `android/dependencies.sha256` and writes `dist/android/Partloom-STL.apk`.
+
+The first build generates a private key under `.data/android/` or `PARTLOOM_SIGNING_DIR`. Keep that folder private and backed up for updates. An APK signed with a new key cannot update an installed release.
+
+The Android workflow verifies the published signature, compares the manifest with a fresh build and runs `android/test.sh` on a disposable Android 15 emulator. The test disables emulator connectivity and exercises Android file grants, offline parsing, invalid input and archive selection.
+
+## Dependencies
+
+The app uses [iroh](https://github.com/n0-computer/iroh-ffi) 1.1.0, [JNA](https://github.com/java-native-access/jna) 5.15.0, [Kotlin](https://github.com/JetBrains/kotlin) 2.2.21, [coroutines](https://github.com/Kotlin/kotlinx.coroutines) 1.9.0 and [JetBrains annotations](https://github.com/JetBrains/java-annotations) 13.0. These components are available under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).

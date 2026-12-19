@@ -42,6 +42,29 @@ const context = await chromium.launchPersistentContext('', {
   isMobile: true,
 })
 try {
+  // Android gets the standalone APK first even if the browser offers a web install.
+  const android = await context.newPage()
+  await android.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 15)' })
+  })
+  await android.goto(root)
+  await android.waitForFunction(() => !document.querySelector('#install').hidden)
+  await android.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true })
+    event.prompt = async () => {
+      window.prompted = true
+    }
+    event.userChoice = Promise.resolve({ outcome: 'dismissed' })
+    dispatchEvent(event)
+  })
+  await android.click('#install')
+  const apk = android.locator('#installGuide a[download="Partloom-STL.apk"]')
+  await apk.waitFor({ state: 'visible', timeout: 10000 })
+  assert.equal(await apk.getAttribute('href'), 'https://3d.akeyo.io/Partloom-STL.apk')
+  assert.equal(await android.evaluate(() => !!window.prompted), false)
+  await android.click('#installWeb')
+  assert.equal(await android.evaluate(() => window.prompted), true)
+  await android.close()
   const p = await context.newPage()
   p.setDefaultTimeout(10000)
   const errors = []

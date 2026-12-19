@@ -51,21 +51,25 @@ export function installGuide() {
   modal(
     'Partloom Studio',
     '<section id="installGuide">' +
-      (!installed()
-        ? '<h3>התקנה במכשיר</h3><ol>' + steps.map((step) => '<li>' + step + '</li>').join('') + '</ol>'
+      (android
+        ? '<h3>אפליקציה לאנדרואיד</h3><p>פתחו קובצי STL, ZIP ו־GZ גם ללא אינטרנט. התחברו לסדנה דרך Genie Link כדי לבקש דגם ולעקוב אחר ההתקדמות.</p><a class="outline" href="https://3d.akeyo.io/Partloom-STL.apk" download="Partloom-STL.apk">הורדת Partloom STL ‏(APK)</a><p>התקינו את הקובץ ובחרו ״פתיחה באמצעות״ ← Partloom STL ← ״תמיד״ אם האפשרות מוצגת.</p>'
         : '') +
-      '<h3>פתיחת קובץ STL</h3><p>' +
+      (!installed()
+        ? '<h3>התקנת הסטודיו דרך הדפדפן</h3>' +
+          (android && promptEvent
+            ? '<button class="outline" id="installWeb">התקנה דרך הדפדפן</button>'
+            : '<ol>' + steps.map((step) => '<li>' + step + '</li>').join('') + '</ol>')
+        : '') +
+      '<h3>פתיחת קובץ STL בסטודיו</h3><p>' +
       open +
       '</p><p>הקובץ נפתח במכשיר. אפשר לצפות בו גם בלי חיבור לסדנה.</p>' +
       '<button class="outline" id="openLocal">' +
       icon('Upload') +
       'פתיחת קובץ STL</button>' +
-      (android
-        ? '<h3>פתיחה בלחיצה על קובץ</h3><p>כדי להוסיף את Partloom לתפריט ״פתיחה באמצעות״, התקינו תחילה את יישום האינטרנט דרך Chrome ואחריו את התוסף האופציונלי לאנדרואיד. בפתיחת STL בחרו Partloom STL ואז ״תמיד״, אם האפשרות מוצגת.</p><a class="outline" href="https://3d.akeyo.io/Partloom-STL.apk" download="Partloom-STL.apk">הורדת Partloom STL ‏(APK)</a>'
-        : '') +
       '</section>'
   )
   $('#openLocal').onclick = offerFile
+  if ($('#installWeb')) $('#installWeb').onclick = install
 }
 async function install() {
   if (!promptEvent) return installGuide()
@@ -90,7 +94,7 @@ function picker(message) {
   $('#openLocal').onclick = offerFile
 }
 export function initInstall(openFile) {
-  button.onclick = install
+  button.onclick = android ? installGuide : install
   paint()
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {})
