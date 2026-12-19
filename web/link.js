@@ -298,6 +298,10 @@ async function invoke(path, body, file) {
     throw Error('אין חיבור ל־Genie Link. בדקו שהמחשב המארח פעיל.')
   }
   if (response.waiting) {
+    if (!waiting) {
+      remember(false)
+      lastState = etag = undefined
+    }
     waiting = true
     return { ...(await standalone('state')), waiting: true, deviceName: response.name }
   }

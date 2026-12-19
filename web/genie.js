@@ -101,6 +101,7 @@ export function setupLink(sync) {
         (x.me ? ' · אני' : '') +
         '<small>' +
         (pending ? 'ממתין לאישור' : x.role === 'owner' ? 'בעלים' : x.online ? 'מחובר' : 'לא מחובר') +
+        (x.automatic ? ' · כניסה אוטומטית' : '') +
         '</small></div>' +
         (pending ? '<button class="primary" data-allow="' + id + '">אישור</button>' : '') +
         (state.hostOnly && x.role === 'studio' && x.online
@@ -126,6 +127,13 @@ export function setupLink(sync) {
           .map(row)
           .join('') || '<p>כאן יופיעו מכשירים כשיפתחו את האתר.</p>'
     if (owner) {
+      const admission = $('#autoAccept')
+      admission.hidden = typeof room.autoAccept !== 'boolean'
+      admission.setAttribute('aria-checked', String(!!room.autoAccept))
+      $('#admissionState').textContent = room.autoAccept ? 'פעילה' : 'כבויה'
+      $('#admissionInfo').textContent = room.autoAccept
+        ? 'כל מי שיפתח את האתר יוכל לראות קבצים ובקשות משותפות, לשלוח עבודות דרך החשבון המארח ולנהל את תור ההדפסה. כיבוי ינתק את מי שנכנס אוטומטית.'
+        : 'מכשירים חדשים ימתינו לאישור כאן, אלא אם קיבלו קישור לצוות. הפעלה תאפשר לכל מי שיפתח את האתר להצטרף לסדנה.'
       $('#closeShare').hidden = !room.share
       $('#shareInfo').textContent = room.share
         ? 'בקישור הפעיל נותרו ' + Number(room.share.remaining) + ' כניסות. יצירת קישור חדש תחליף אותו.'
@@ -155,7 +163,7 @@ export function setupLink(sync) {
       'Genie Link',
       '<section class="room"><h3>הסדנה המשותפת</h3>' +
         (g.owner
-          ? '<p>פתחו את 3d.akeyo.io מכל מכשיר ואשרו אותו כאן בלחיצה. אפשר גם לשלוח קישור לכניסה ישירה.</p><div class="buttons"><button id="shareRoom" class="primary">העתקת קישור לצוות</button><button class="outline" id="closeShare" hidden>ביטול הקישור</button></div><p id="shareInfo"></p><div id="sharedLink"></div>'
+          ? '<button type="button" id="autoAccept" class="outline" role="switch" aria-label="הצטרפות אוטומטית" aria-describedby="admissionInfo" aria-checked="false">הצטרפות אוטומטית <span id="admissionState"></span></button><p id="admissionInfo"></p><div class="buttons"><button id="shareRoom" class="primary">העתקת קישור לצוות</button><button class="outline" id="closeShare" hidden>ביטול הקישור</button></div><p id="shareInfo"></p><div id="sharedLink"></div>'
           : '<p>תארו מודל או שאלו שאלה. Genie מתחיל לעבוד ברגע שהבקשה מגיעה למחשב המארח. בקשות העיצוב והקבצים משותפים לצוות.</p>') +
         '<div id="roomList"></div>' +
         (mine
@@ -196,6 +204,20 @@ export function setupLink(sync) {
         await change(b.dataset.allow ? 'allow' : 'remove', b.dataset.allow || b.dataset.remove)
       } catch (err) {
         fail(err)
+      }
+    }
+    if ($('#autoAccept')) {
+      $('#autoAccept').onclick = async (e) => {
+        const b = e.currentTarget
+        b.disabled = true
+        try {
+          await api('room', { action: 'autoAccept', enabled: !state.room.autoAccept })
+          await sync()
+        } catch (err) {
+          fail(err)
+        } finally {
+          b.disabled = false
+        }
       }
     }
     if ($('#shareRoom')) {

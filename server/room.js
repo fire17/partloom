@@ -17,12 +17,46 @@ function check(value, message = 'גישה לא מורשית', status = 403) {
 // The relay supplies its authenticated Iroh peer, never an identity from the page.
 export function createRoom(link, endpoint, broadcast) {
   link.exec(`CREATE TABLE IF NOT EXISTS visitors(id TEXT PRIMARY KEY,name TEXT,seen INTEGER,blocked INTEGER DEFAULT 0);
- CREATE TABLE IF NOT EXISTS team(hash TEXT PRIMARY KEY,expires INTEGER,remaining INTEGER);`)
+ CREATE TABLE IF NOT EXISTS team(hash TEXT PRIMARY KEY,expires INTEGER,remaining INTEGER);
+ CREATE TABLE IF NOT EXISTS admission(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS automatic(id TEXT PRIMARY KEY);
+ CREATE TRIGGER IF NOT EXISTS forget_automatic AFTER DELETE ON devices
+ BEGIN DELETE FROM automatic WHERE id=old.id; END;`)
   const sql = (s) => link.prepare(s)
   const member = (id) => sql('SELECT role FROM devices WHERE id=?').get(id)?.role
   const name = (id) => sql('SELECT name FROM visitors WHERE id=?').get(id)?.name
   const front = (id) => sql('SELECT * FROM visitors WHERE id=?').get(id)
   const duration = 28000
+  const autoAccept = () => sql('SELECT enabled FROM admission WHERE id=1').get()?.enabled === 1
+  // Only remove access granted by this switch when the owner closes the room.
+  // Previously approved devices and explicit owners are unaffected.
+  function automaticAccess(enabled, peer) {
+    link.exec('BEGIN IMMEDIATE')
+    try {
+      if (!peer) sql('INSERT OR REPLACE INTO admission VALUES(1,?)').run(Number(enabled))
+      if (enabled) {
+        const now = Date.now()
+        const candidates = peer
+          ? [{ id: peer }]
+          : sql('SELECT id FROM visitors WHERE blocked=0 AND seen>?').all(now - duration)
+        for (const { id } of candidates) {
+          if (
+            sql("INSERT OR IGNORE INTO devices VALUES(?,'studio',?)").run(id, Math.floor(now / 1000))
+              .changes
+          )
+            sql('INSERT OR IGNORE INTO automatic VALUES(?)').run(id)
+        }
+      } else {
+        link.exec(
+          "DELETE FROM devices WHERE role='studio' AND id IN (SELECT id FROM automatic); DELETE FROM automatic;"
+        )
+      }
+      link.exec('COMMIT')
+    } catch (err) {
+      link.exec('ROLLBACK')
+      throw err
+    }
+  }
   function visit(id, label, pass) {
     check(valid(id))
     const now = Date.now()
@@ -48,6 +82,11 @@ export function createRoom(link, endpoint, broadcast) {
       }
       role = member(id)
     }
+    const entering = !role && autoAccept()
+    if (entering) {
+      automaticAccess(true, id)
+      role = member(id)
+    }
     if (!role && !previous) {
       sql('DELETE FROM visitors WHERE blocked=0 AND seen<? AND id NOT IN (SELECT id FROM devices)').run(
         now - 60000
@@ -63,20 +102,21 @@ export function createRoom(link, endpoint, broadcast) {
     const first = previous?.name || clean(label) || 'דפדפן'
     if (!previous || previous.seen < now - 3000 || previous.blocked)
       sql('INSERT OR REPLACE INTO visitors VALUES(?,?,?,0)').run(id, first, now)
-    if (!previous || previous.seen < now - duration || previous.blocked || (pass && role)) broadcast()
+    if (entering || !previous || previous.seen < now - duration || previous.blocked || (pass && role))
+      broadcast()
     return { role: role || 'waiting', name: first }
   }
   function status(id, owner) {
     const now = Date.now()
     const visitors =
-      sql(`SELECT visitors.id, name, seen, devices.role FROM visitors LEFT JOIN devices ON visitors.id=devices.id
+      sql(`SELECT visitors.id, name, seen, devices.role, EXISTS(SELECT 1 FROM automatic WHERE automatic.id=visitors.id) AS auto FROM visitors LEFT JOIN devices ON visitors.id=devices.id
      WHERE blocked=0 AND (seen>? OR devices.id IS NOT NULL) ORDER BY CASE WHEN role='owner' THEN 0 WHEN role='studio' THEN 1 ELSE 2 END, name,visitors.id`).all(
         now - duration
       )
     const list = visitors
       .filter((x) => owner || (x.role && x.seen >= now - duration))
       .map((x) => ({
-        ...(owner ? { id: x.id } : {}),
+        ...(owner ? { id: x.id, automatic: !!x.auto && x.role === 'studio' } : {}),
         name: x.name,
         me: x.id === id,
         online: x.seen >= now - duration,
@@ -85,9 +125,9 @@ export function createRoom(link, endpoint, broadcast) {
     const share = owner
       ? sql('SELECT expires,remaining FROM team WHERE expires>? AND remaining>0').get(now)
       : undefined
-    return { list, share }
+    return { list, share, ...(owner ? { autoAccept: autoAccept() } : {}) }
   }
-  function act(owner, id, { action, target, label }) {
+  function act(owner, id, { action, target, label, enabled }) {
     if (action === 'rename') {
       const value = clean(label)
       check(valid(id) && member(id) && value, 'בחרו שם למכשיר', 400)
@@ -103,7 +143,10 @@ export function createRoom(link, endpoint, broadcast) {
         broadcast()
         return { url: 'https://3d.akeyo.io/#room=' + peer + '.' + pass }
       }
-      if (action === 'close') sql('DELETE FROM team').run()
+      if (action === 'autoAccept') {
+        check(typeof enabled === 'boolean', 'בחרו מצב כניסה', 400)
+        automaticAccess(enabled)
+      } else if (action === 'close') sql('DELETE FROM team').run()
       else {
         check(valid(target) && target !== id)
         const targetRole = member(target)
@@ -112,6 +155,7 @@ export function createRoom(link, endpoint, broadcast) {
             id === undefined && targetRole === 'studio' && front(target)?.seen > Date.now() - duration
           )
           sql("UPDATE devices SET role='owner' WHERE id=?").run(target)
+          sql('DELETE FROM automatic WHERE id=?').run(target)
         } else if (action === 'allow') {
           const guest = front(target)
           check(
@@ -131,7 +175,9 @@ export function createRoom(link, endpoint, broadcast) {
     return { ok: true }
   }
   function clear() {
-    link.exec('DELETE FROM invites; DELETE FROM devices; DELETE FROM team; DELETE FROM visitors;')
+    link.exec(
+      'DELETE FROM invites; DELETE FROM devices; DELETE FROM team; DELETE FROM visitors; DELETE FROM admission; DELETE FROM automatic;'
+    )
     broadcast()
   }
   return { visit, status, act, clear, name }

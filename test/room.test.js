@@ -50,6 +50,62 @@ test('public discovery, code-free entry, scoped presence and revocation', (t) =>
   assert.equal(room.status(null, true).list.length, 0)
 })
 
+test('automatic admission persists, stays studio-only, and can be closed without losing trusted devices', (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec(
+    'CREATE TABLE devices(id TEXT PRIMARY KEY,role TEXT,created INTEGER);CREATE TABLE invites(hash TEXT PRIMARY KEY);'
+  )
+  const open = () =>
+    createRoom(
+      db,
+      () => 'a'.repeat(64),
+      () => {}
+    )
+  let room = open()
+  const [owner, trusted, waiting, fresh, blocked, invited, personal] = '1234567'
+    .split('')
+    .map((n) => n.repeat(64))
+  db.prepare("INSERT INTO devices VALUES(?,'owner',1)").run(owner)
+  const toggle = (enabled) => room.act(true, owner, { action: 'autoAccept', enabled })
+  assert.equal(room.status(owner, true).autoAccept, false)
+  room.visit(trusted, 'Laptop')
+  room.act(true, owner, { action: 'allow', target: trusted })
+  room.visit(blocked, 'Blocked')
+  room.act(true, owner, { action: 'remove', target: blocked })
+  assert.equal(room.visit(waiting, 'Phone').role, 'waiting')
+  assert.throws(() => room.act(false, trusted, { action: 'autoAccept', enabled: true }))
+  assert.throws(() => toggle('true'))
+  toggle(true)
+  assert.equal(room.status(owner, true).list.find((x) => x.id === waiting).automatic, true)
+  room = open()
+  assert.equal(room.status(owner, true).autoAccept, true)
+  assert.equal(room.visit(blocked, 'Blocked').blocked, true)
+  assert.equal(room.visit(fresh, 'Android').role, 'studio')
+  assert.equal(room.visit(waiting, 'Phone').role, 'studio')
+  assert.equal(room.status(fresh, false).autoAccept, undefined)
+  assert.ok(room.status(fresh, false).list.every((x) => !('automatic' in x)))
+  assert.throws(() => room.act(false, fresh, { action: 'autoAccept', enabled: false }))
+  room.act(true, owner, { action: 'remove', target: fresh })
+  assert.equal(room.visit(fresh, 'Android').blocked, true)
+  const pass = room.act(true, owner, { action: 'share' }).url.split('.')[3]
+  assert.equal(room.visit(invited, 'Teammate', pass).role, 'studio')
+  room.visit(personal, 'Personal')
+  room.act(true, undefined, { action: 'personal', target: personal })
+  toggle(false)
+  assert.equal(room.visit(waiting, 'Phone').role, 'waiting')
+  assert.equal(room.visit(owner, 'Host').role, 'owner')
+  assert.equal(room.visit(personal, 'Personal').role, 'owner')
+  assert.equal(room.visit(invited, 'Teammate').role, 'studio')
+  assert.equal(room.visit(trusted, 'Laptop').role, 'studio')
+  toggle(true)
+  assert.equal(room.visit(waiting, 'Phone').role, 'studio')
+  assert.equal(room.visit(fresh, 'Android').blocked, true)
+  room.clear()
+  assert.equal(room.status(owner, true).autoAccept, false)
+  assert.equal(room.visit(waiting, 'Phone').role, 'waiting')
+})
+
 test('concurrent jobs run three at a time and the next starts automatically', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'partloom-room-'))
   const db = new DatabaseSync(':memory:')

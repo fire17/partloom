@@ -1,4 +1,4 @@
-"""Genie Link room transport. Public discovery never grants workshop permissions."""
+"""Genie Link room transport. The host controls automatic studio access and owner invitations."""
 
 import asyncio
 import hashlib
@@ -209,11 +209,12 @@ async def serve(incoming):
             length = header.get("length", 0)
             if not isinstance(length, int) or not 0 <= length <= LIMIT:
                 raise ValueError()
-            if time.monotonic() - last > 4:
+            if (not scope and not pending) or time.monotonic() - last > 4:
                 guest = await asyncio.to_thread(arrive, peer, label, None)
                 last = time.monotonic()
+                scope = role(peer)
             if not scope:
-                if not pending or guest.get("blocked"):
+                if guest.get("blocked"):
                     await send({"status": 403}, b'{"error":"Device revoked"}')
                     await asyncio.sleep(0.4)
                     return
@@ -223,6 +224,8 @@ async def serve(incoming):
                     or length
                 ):
                     raise ValueError()
+                # Closing automatic admission returns guests to discovery.
+                pending = True
                 await send({"status": 202, "waiting": True, "name": guest.get("name")})
                 continue
             pending = False
@@ -262,8 +265,12 @@ async def main():
         await ep.online()
         while True:
             tmp = ROOT / "endpoint.tmp"
-            tmp.write_text(json.dumps({"peer": endpoint_id, "time": int(time.time())}))
-            tmp.replace(ROOT / "endpoint.json")
+            try:
+                tmp.write_text(json.dumps({"peer": endpoint_id, "time": int(time.time())}))
+                tmp.replace(ROOT / "endpoint.json")
+            except OSError:
+                # A short write failure should not permanently disable discovery.
+                pass
             await asyncio.sleep(5)
 
     live = asyncio.create_task(heartbeat())

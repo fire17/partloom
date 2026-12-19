@@ -1524,6 +1524,18 @@ dialog form label input {
   font-size: 0.94rem;
   margin: 6px 0 14px;
 }
+#autoAccept {
+  width: 100%;
+  justify-content: space-between;
+}
+#autoAccept[aria-checked='true'] {
+  background: #153a35;
+  border-color: #307364;
+  color: #a3f2dc;
+}
+#admissionState {
+  font-weight: 700;
+}
 #roomList {
   margin: 16px 0;
 }
