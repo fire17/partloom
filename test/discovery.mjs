@@ -230,6 +230,12 @@ try {
     const scene = page.locator('#discoveryScene')
     await scene.locator('img').waitFor()
     assert.equal(
+      await entry(photo)
+        .locator('img')
+        .evaluate((img) => getComputedStyle(img).objectFit),
+      'contain'
+    )
+    assert.equal(
       await scene.locator('img').getAttribute('src'),
       await entry(photo).locator('img').getAttribute('src')
     )

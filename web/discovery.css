@@ -232,9 +232,6 @@
 #discoveryViewer[data-kind='stl'] .ds-zoom {
   background: #232323;
 }
-[data-kind='image'] .ds-thumb img {
-  object-fit: cover;
-}
 .ds-image-state {
   font-size: 0.82rem;
   font-weight: 430;
