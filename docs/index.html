@@ -7,7 +7,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=c78e7315549d" />
+    <link rel="stylesheet" href="/style.css?v=ec97f633e6c0" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   </head>
   <body>
@@ -24,7 +24,7 @@
         <button data-page="queue"><i data-i="Layers"></i>תור הדפסה</button>
       </nav>
       <div class="tools">
-        <button id="link" dir="ltr"><span></span>Genie Link</button
+        <button id="link" dir="ltr"><span></span>Genie Link<b id="people" hidden></b></button
         ><button class="outline" id="upload" aria-label="ייבוא STL">
           <i data-i="Upload"></i>ייבוא STL
         </button>
@@ -179,6 +179,7 @@
         <button class="outline" data-page="studio"><i data-i="Plus"></i>בקשה חדשה</button>
       </div>
       <p>בקשות עיצוב וקבצים משותפים בסדנה. הודעות צ׳אט ישירות זמינות לבעלים בלבד.</p>
+      <div id="outbox" aria-live="polite"></div>
       <div id="messages"></div>
     </main>
     <main id="queue" class="page" hidden>
@@ -211,6 +212,6 @@
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=88a6ae67bf83"></script>
+    <script type="module" src="/main.js?v=4fa807288e18"></script>
   </body>
 </html>

@@ -28,7 +28,6 @@
     "prettier": "3.10.3"
   },
   "dependencies": {
-    "manifold-3d": "4.0.0",
-    "qrcode": "1.5.4"
+    "manifold-3d": "4.0.0"
   }
 }

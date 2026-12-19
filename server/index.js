@@ -34,6 +34,7 @@ db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, name TEXT, created INTEGER, status TEXT, size TEXT, material TEXT, color TEXT,
  hash TEXT, file BLOB, lease TEXT, until INTEGER);
 CREATE TABLE IF NOT EXISTS results(id TEXT PRIMARY KEY, file BLOB);
+CREATE TABLE IF NOT EXISTS receipts(key TEXT, device TEXT, id TEXT UNIQUE, author TEXT, PRIMARY KEY(key,device));
 CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, created INTEGER, body TEXT, reply TEXT, draft TEXT, mime TEXT, media BLOB);`)
 const sql = (q) => db.prepare(q)
 const worker = new Worker(new URL('./compute.js', import.meta.url))
@@ -111,7 +112,7 @@ function state(owner) {
     .all()
     .map((j) => ({ ...j, size: JSON.parse(j.size) }))
   const messages = sql(
-    'SELECT id,created,body,reply,draft,mime,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
+    'SELECT id,created,body,reply,draft,mime,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
   )
     .all()
     .map((m) => ({ ...m, draft: JSON.parse(m.draft), task: genie.task(m.id) }))
@@ -276,13 +277,25 @@ async function handle(req, res) {
   ensure(local || equal(cookie, keys.studio) || equal(bearer, keys.studio), 'נדרש מפתח לסדנה', 401)
   const hostOnly = local && !h['x-genie-role']
   const owner = hostOnly || (local && h['x-genie-role'] === 'owner')
+  const device = local && h['x-genie-role'] ? h['x-genie-device'] : undefined
+  if (post && path === '/api/arrival') {
+    ensure(hostOnly, 'Local service only', 403)
+    const { id, label, pass } = await json(req)
+    return send(genie.room.visit(id, label, pass))
+  }
+  if (post && path === '/api/room') {
+    const action = await json(req)
+    ensure(action.action !== 'personal' || hostOnly, 'Local only', 403)
+    return send(genie.room.act(owner, device, action))
+  }
   if (post && path === '/api/link') {
     ensure(hostOnly, 'Local pairing only', 403)
     const { role } = await json(req)
     ensure(['owner', 'studio', 'reset'].includes(role))
     return send(genie.local(role))
   }
-  if (!post && path === '/api/state') return send({ ...state(owner), hostOnly })
+  if (!post && path === '/api/state')
+    return send({ ...state(owner), hostOnly, room: genie.room.status(device, owner) })
   if (!post && path === '/api/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'X-Accel-Buffering': 'no' })
     res.write('retry: 3000\n\n')
@@ -437,7 +450,7 @@ async function handle(req, res) {
         'This mode requires owner access and a text message',
         403
       )
-      ensure(!genie.busy(), 'עד שלוש בקשות במקביל', 429)
+
       if (parent)
         ensure(
           typeof parent === 'string' && genie.task(parent)?.mode === 'design',
@@ -459,16 +472,32 @@ async function handle(req, res) {
         }
       ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
     }
-    sql('INSERT INTO messages VALUES(?,?,?,?,?,?,?)').run(
-      id,
-      Date.now(),
-      body,
-      useAI ? 'בניתוח חיצוני…' : '',
-      JSON.stringify(draft),
-      media?.type || null,
-      bytes
-    )
-    if (mode) void genie.start({ id, mode, parent, images, body })
+    const key = f.get('submission') || id
+    ensure(typeof key === 'string' && /^[a-f0-9-]{36}$/.test(key), 'Invalid submission')
+    const sender = device || (hostOnly ? 'host' : 'studio')
+    // A response can be lost after commit. Return the receipt without starting work twice.
+    const prior = sql('SELECT id FROM receipts WHERE key=? AND device=?').get(key, sender)
+    if (prior) return send({ id: prior.id, duplicate: true })
+    ensure(!mode || !genie.busy(), 'תור העבודה מלא. ממתין למקום', 429)
+    const author = device ? genie.room.name(device) || null : null
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      sql('INSERT INTO messages VALUES(?,?,?,?,?,?,?)').run(
+        id,
+        Date.now(),
+        body,
+        useAI ? 'בניתוח חיצוני…' : '',
+        JSON.stringify(draft),
+        media?.type || null,
+        bytes
+      )
+      sql('INSERT INTO receipts VALUES(?,?,?,?)').run(key, sender, id, author)
+      if (mode) genie.enqueue({ id, mode, parent, images, body })
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
     broadcast()
     send({ id, draft })
     if (useAI) {

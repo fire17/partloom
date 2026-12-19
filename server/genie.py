@@ -1,4 +1,4 @@
-"""Genie Link for Partloom. A paired Iroh connection carries only studio RPCs."""
+"""Genie Link room transport. Public discovery never grants workshop permissions."""
 
 import asyncio
 import hashlib
@@ -53,13 +53,13 @@ def role(peer):
     return row[0] if row else None
 
 
-def call(header, payload, scope):
+def call(header, payload, scope, peer):
     verb = header["method"]
     path = header["path"]
     if verb == "GET":
         allow = r"(?:state|sources|vehicles\?q=[%a-zA-Z0-9._~!()*'+-]{0,1500}|messages/[\da-f-]{36}/(?:media|result)|jobs/[\da-f-]{36}/file)"
     elif verb == "POST":
-        allow = r"(?:messages|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop))"
+        allow = r"(?:room|messages|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop))"
     else:
         raise ValueError()
     if not re.fullmatch(allow, path):
@@ -75,7 +75,12 @@ def call(header, payload, scope):
             verb,
             "/api/" + path,
             body=payload,
-            headers={"content-type": content, "x-partloom": "1", "x-genie-role": scope},
+            headers={
+                "content-type": content,
+                "x-partloom": "1",
+                "x-genie-role": scope,
+                "x-genie-device": peer,
+            },
         )
         response = client.getresponse()
         value = response.read(LIMIT + 1)
@@ -92,8 +97,51 @@ def call(header, payload, scope):
         client.close()
 
 
+listeners = set()
+
+
+async def watch():
+    """Fan out changes only. Each client obtains its own authorized state."""
+    while True:
+        writer = None
+        try:
+            reader, writer = await asyncio.open_connection("127.0.0.1", PORT)
+            writer.write(
+                f"GET /api/events HTTP/1.0\r\nHost: 127.0.0.1:{PORT}\r\n\r\n".encode()
+            )
+            await writer.drain()
+            while line := await asyncio.wait_for(reader.readline(), 40):
+                if line.startswith(b"data: updated"):
+                    for event in listeners:
+                        event.set()
+        except (OSError, asyncio.TimeoutError):
+            pass
+        finally:
+            if writer:
+                writer.close()
+        await asyncio.sleep(1)
+
+
+def arrive(peer, label, passcode):
+    client = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+    try:
+        payload = json.dumps({"id": peer, "label": label, "pass": passcode})
+        client.request(
+            "POST", "/api/arrival", body=payload, headers={"x-partloom": "1"}
+        )
+        response = client.getresponse()
+        if response.status != 200:
+            raise ValueError()
+        return json.loads(response.read())
+    finally:
+        client.close()
+
+
 async def serve(incoming):
     conn = None
+    event = asyncio.Event()
+    notifier = None
+    lock = asyncio.Lock()
     try:
         accepting = await asyncio.wait_for(incoming.accept(), 6)
         conn = await asyncio.wait_for(accepting.connect(), 8)
@@ -107,7 +155,7 @@ async def serve(incoming):
                 raise ValueError()
             return json.loads(await asyncio.wait_for(read(size), 6))
 
-        async def send(header, data=b""):
+        async def transmit(header, data=b""):
             raw = json.dumps(
                 {**header, "length": len(data)}, separators=(",", ":")
             ).encode()
@@ -115,30 +163,70 @@ async def serve(incoming):
             for i in range(0, len(data), 65536):
                 await asyncio.wait_for(write(data[i : i + 65536]), 20)
 
+        async def send(header, data=b""):
+            async with lock:
+                await transmit(header, data)
+
         auth = await recv(10)
         if auth.get("invite"):
-            if not pair(peer, auth["invite"]) and not role(peer):
-                await send({"status": 403})
-                await asyncio.sleep(0.4)
-                return
-        if not role(peer):
+            pair(peer, auth["invite"])
+        discover = auth.get("discover") is True
+        if not discover and not role(peer):
             await send({"status": 403})
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(0.3)
             return
-        await send({"status": 200, "scope": role(peer)})
+        label = auth.get("label", "")
+        guest = await asyncio.to_thread(arrive, peer, label, auth.get("pass"))
+        if guest.get("blocked"):
+            await send({"status": 403})
+            await asyncio.sleep(0.3)
+            return
+        pending = guest["role"] == "waiting"
+        push = auth.get("push") is True
+        await send({"status": 200, "scope": guest["role"], "push": push})
+
+        async def notify():
+            while True:
+                await event.wait()
+                event.clear()
+                if not pending or role(peer):
+                    await send({"change": True})
+                await asyncio.sleep(0.07)
+
+        if push:
+            listeners.add(event)
+            notifier = asyncio.create_task(notify())
+        last = time.monotonic()
         while True:
             header = await recv(90)
             scope = role(peer)
-            if not scope:
-                await send({"status": 403}, b'{"error":"Device revoked"}')
-                await asyncio.sleep(0.5)
-                return
             length = header.get("length", 0)
             if not isinstance(length, int) or not 0 <= length <= LIMIT:
                 raise ValueError()
+            if time.monotonic() - last > 4:
+                guest = await asyncio.to_thread(arrive, peer, label, None)
+                last = time.monotonic()
+            if not scope:
+                if not pending or guest.get("blocked"):
+                    await send({"status": 403}, b'{"error":"Device revoked"}')
+                    await asyncio.sleep(0.4)
+                    return
+                if (
+                    header.get("path") != "state"
+                    or header.get("method") != "GET"
+                    or length
+                ):
+                    raise ValueError()
+                await send({"status": 202, "waiting": True, "name": guest.get("name")})
+                continue
+            pending = False
             data = await asyncio.wait_for(read(length), 120) if length else b""
+            if role(peer) != scope:
+                return
             try:
-                meta, response = await asyncio.to_thread(call, header, data, scope)
+                meta, response = await asyncio.to_thread(
+                    call, header, data, scope, peer
+                )
             except Exception:
                 meta, response = {"status": 503}, b'{"error":"Studio unavailable"}'
             await send(meta, response)
@@ -146,6 +234,10 @@ async def serve(incoming):
         if os.environ.get("PARTLOOM_DEBUG"):
             print(type(exc).__name__, flush=True)
     finally:
+        listeners.discard(event)
+        if notifier:
+            notifier.cancel()
+            await asyncio.gather(notifier, return_exceptions=True)
         if conn:
             conn.close(0, b"")
 
@@ -169,19 +261,21 @@ async def main():
             await asyncio.sleep(5)
 
     live = asyncio.create_task(heartbeat())
+    events = asyncio.create_task(watch())
     tasks = set()
     try:
         while True:
             incoming = await ep.accept_next()
             if not incoming:
                 break
-            if len(tasks) >= 24:
+            if len(tasks) >= 48:
                 continue
             task = asyncio.create_task(serve(incoming))
             tasks.add(task)
             task.add_done_callback(tasks.discard)
     finally:
         live.cancel()
+        events.cancel()
         await ep.close()
 
 

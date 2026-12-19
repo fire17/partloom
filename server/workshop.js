@@ -1,3 +1,5 @@
+import { createRoom } from './room.js'
+import { serialize, deserialize } from 'node:v8'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
@@ -8,11 +10,13 @@ import { buildModel, design } from './design.js'
 
 const enabled = process.env.PARTLOOM_GENIE === '1'
 const direct = enabled && Boolean(process.env.PARTLOOM_THREAD_ID)
-const active = new Map()
-export function workshop(db, dir, broadcast) {
+export function workshop(db, dir, broadcast, worker = design) {
+  const active = new Map()
+  const available = (mode) => (mode === 'thread' ? direct : enabled)
   const query = (s) => db.prepare(s)
   db.exec(
-    `CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,mode TEXT,parent TEXT,progress TEXT,plan TEXT,revision INTEGER,active INTEGER,checked INTEGER DEFAULT 0)`
+    `CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,mode TEXT,parent TEXT,progress TEXT,plan TEXT,revision INTEGER,active INTEGER,checked INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
   const link = new DatabaseSync(join(dir, 'genie.sqlite'))
   link.exec(`PRAGMA busy_timeout=2000;
@@ -24,10 +28,11 @@ export function workshop(db, dir, broadcast) {
       if (Date.now() / 1000 - data.time < 18 && /^[a-f0-9]{64}$/.test(data.peer)) return data.peer
     } catch {}
   }
+  const room = createRoom(link, endpoint, broadcast)
   const info = (owner) => ({ enabled, direct: owner && direct, link: Boolean(endpoint()), owner })
   const local = (role) => {
     if (role === 'reset') {
-      link.exec('DELETE FROM invites; DELETE FROM devices;')
+      room.clear()
       return { ok: true }
     }
     const peer = endpoint()
@@ -71,6 +76,10 @@ export function workshop(db, dir, broadcast) {
       true
     )
   function cancel(id) {
+    if (query('DELETE FROM waiting WHERE id=?').run(id).changes) {
+      update(id, { stage: 'stopped', label: 'הבקשה הוסרה מתור העבודה' }, true)
+      return true
+    }
     const ctrl = active.get(id)
     if (ctrl) {
       ctrl.abort()
@@ -100,10 +109,47 @@ export function workshop(db, dir, broadcast) {
     }
     throw Error('Check desktop chat before retrying')
   }
-  async function start({ id, mode, parent, body, images }) {
+  // Write the work item in the same transaction as the message. Only requests
+  // still waiting for a worker can be replayed on startup.
+  function enqueue({ id, mode, parent, body, images }) {
     const prev = parent && query('SELECT * FROM tasks WHERE id=?').get(parent)
     const previous = prev?.plan ? JSON.parse(prev.plan) : null
+    const queued = { stage: 'queued', label: body.slice(0, 120) || 'תמונת ייחוס', time: Date.now() }
+    query('INSERT INTO tasks (id,mode,parent,revision,progress,active) VALUES(?,?,?,?,?,2)').run(
+      id,
+      mode,
+      prev?.id || null,
+      (prev?.revision || 0) + 1,
+      JSON.stringify({ ...queued, history: [queued] })
+    )
+    query('INSERT INTO waiting VALUES(?,?,?)').run(id, mode, serialize({ body, images, previous }))
+    queueMicrotask(dispatch)
+  }
+  function dispatch() {
+    for (const mode of ['design', 'thread']) {
+      if (!available(mode)) continue
+      const capacity = mode === 'design' ? 3 : 1
+      const free = capacity - [...active.values()].filter((c) => c.mode === mode).length
+      for (let i = 0; i < free; i++) {
+        const job = query('SELECT id,payload FROM waiting WHERE mode=? ORDER BY rowid LIMIT 1').get(mode)
+        if (!job) break
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          query('DELETE FROM waiting WHERE id=?').run(job.id)
+          query('UPDATE tasks SET active=1 WHERE id=?').run(job.id)
+          db.exec('COMMIT')
+        } catch (e) {
+          db.exec('ROLLBACK')
+          throw e
+        }
+        void start({ id: job.id, mode, ...deserialize(job.payload) })
+      }
+    }
+  }
+  dispatch()
+  async function start({ id, mode, body, images, previous }) {
     const ctrl = new AbortController()
+    ctrl.mode = mode
     active.set(id, ctrl)
     const signal = ctrl.signal
     const timeout = setTimeout(() => ctrl.abort('timeout'), mode === 'thread' ? 3600000 : 180000)
@@ -111,16 +157,9 @@ export function workshop(db, dir, broadcast) {
       if (!signal.aborted) update(id, event)
     }
     try {
-      query('INSERT INTO tasks (id,mode,parent,revision,progress,active) VALUES(?,?,?,?,?,1)').run(
-        id,
-        mode,
-        prev?.id || null,
-        (prev?.revision || 0) + 1,
-        '{}'
-      )
       emit({ stage: 'opening', label: body.slice(0, 120) || 'תמונת ייחוס' })
       if (mode === 'thread') return await route(id, body, signal)
-      const plan = await design({ body, previous, images, signal, update: emit })
+      const plan = await worker({ body, previous, images, signal, update: emit })
       signal.throwIfAborted()
       if (!plan.operations.length) {
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
@@ -171,7 +210,17 @@ export function workshop(db, dir, broadcast) {
     } finally {
       active.delete(id)
       clearTimeout(timeout)
+      queueMicrotask(dispatch)
     }
   }
-  return { start, task, info, local, cancel, isPrivate, busy: () => active.size >= 3 }
+  return {
+    room,
+    enqueue,
+    task,
+    info,
+    local,
+    cancel,
+    isPrivate,
+    busy: () => query('SELECT count(*) AS n FROM waiting').get().n >= 60,
+  }
 }

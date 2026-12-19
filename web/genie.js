@@ -1,9 +1,11 @@
 import { $, esc, api, toast, modal, close, mm } from './ui.js'
 import { hosted, linked, forget } from './link.js'
 
-export function setupLink() {
+export function setupLink(sync) {
   let state,
-    initialized = false
+    initialized = false,
+    priorPending = new Set(),
+    lastRoom
   const button = $('#link'),
     mode = $('#mode')
   function hint() {
@@ -11,22 +13,39 @@ export function setupLink() {
     $('#attach').hidden = thread
     if (!$('#modeBox').hidden)
       $('#idea').placeholder = thread
-        ? 'הודעה ישירה ל־Codex במחשב'
+        ? 'הודעה לשיחה הפרטית ב־Codex'
         : mode.value === 'design'
-          ? 'תארו מה ליצור, כולל מידות במ״מ'
+          ? 'שאלו את Genie או תארו מודל עם מידות'
           : 'בחרו תבנית ומידות'
   }
   mode.onchange = hint
   function status(s) {
+    if (s?.waiting && !state?.waiting) toast((s.deviceName || '') + ' · המכשיר זוהה וממתין לאישור בסדנה')
+    const joined = state?.waiting && s?.genie?.enabled
     state = s
-    const g = s?.genie
+    const g = s?.genie,
+      list = s?.room?.list || []
+    const online = list.filter((x) => x.online && x.role !== 'waiting')
+    const pending = list.filter((x) => x.role === 'waiting')
+    const count = $('#people')
     button.classList.toggle('online', !!g?.link)
     button.classList.toggle('waiting', !!(hosted && linked() && !g))
-    button.title = g?.link
-      ? 'Genie Link מחובר'
-      : button.classList.contains('waiting')
-        ? 'מתחבר לסדנה…'
-        : 'חיבור לסדנה'
+    count.hidden = !pending.length && !online.length && !s?.waiting
+    count.classList.toggle('attention', !!pending.length)
+    count.textContent = pending.length ? '+' + pending.length : s?.waiting ? '…' : String(online.length)
+    button.title = pending.length
+      ? 'מכשיר חדש ממתין לאישור'
+      : g?.link
+        ? 'Genie Link מחובר'
+        : s?.waiting
+          ? 'ממתין לאישור המארח'
+          : button.classList.contains('waiting')
+            ? 'מתחבר לסדנה…'
+            : 'חיבור לסדנה'
+    const first = pending.find((x) => !priorPending.has(x.id))
+    if (first) toast(first.name + ' ממתין לאישור · לחצו על Genie Link')
+    if (joined) toast('התחברתם לסדנה. אפשר לשלוח בקשות ל־Genie.')
+    if (s?.room) priorPending = new Set(pending.map((x) => x.id))
     if (g?.enabled) {
       mode.querySelector('[value="thread"]').disabled = !g.direct
       mode.querySelector('[value="thread"]').hidden = !g.direct
@@ -38,108 +57,221 @@ export function setupLink() {
       $('#modeBox').hidden = false
       $('#spark').hidden = true
       hint()
-    } else if (!hosted || !linked()) {
+    } else if (!hosted || !linked() || s?.waiting) {
       mode.value = ''
+      initialized = false
       $('#modeBox').hidden = true
       $('#spark').hidden = false
       $('#attach').hidden = false
     }
+    if ($('#dialog').open && $('#roomList')) {
+      if (g) renderMembers()
+      else if (s) close()
+    }
+    if (joined && $('#dialog').open && $('#waiting')) close()
   }
   status()
-  async function issue(role) {
-    const result = await api('link', { role })
-    if (result.error) throw Error(result.error)
-    return result.url
+  async function change(action, target, label) {
+    const result = await api('room', { action, target, label })
+    await sync()
+    return result
+  }
+  function renderMembers() {
+    const room = state?.room || { list: [] },
+      key = JSON.stringify(room)
+    if (lastRoom === key) return
+    lastRoom = key
+    const owner = state.genie.owner
+    const rows = room.list
+    const row = (x) => {
+      const pending = x.role === 'waiting'
+      const id = esc(x.id)
+      return (
+        '<div class="person"><i class="' +
+        (pending ? 'new' : x.online ? 'here' : '') +
+        '"></i><div><bdi>' +
+        esc(x.name) +
+        '</bdi>' +
+        (x.me ? ' · אני' : '') +
+        '<small>' +
+        (pending ? 'ממתין לאישור' : x.role === 'owner' ? 'בעלים' : x.online ? 'מחובר' : 'לא מחובר') +
+        '</small></div>' +
+        (pending ? '<button class="primary" data-allow="' + id + '">אישור</button>' : '') +
+        (state.hostOnly && x.role === 'studio' && x.online
+          ? '<button class="outline" data-personal="' + id + '">מכשיר שלי</button>'
+          : '') +
+        (owner && x.role !== 'owner'
+          ? '<button class="outline" data-remove="' +
+            id +
+            '">' +
+            (pending ? 'דחייה' : 'הסרה') +
+            '</button>'
+          : '') +
+        '</div>'
+      )
+    }
+    $('#roomList').innerHTML =
+      rows
+        .filter((x) => x.role === 'waiting')
+        .map(row)
+        .join('') +
+        rows
+          .filter((x) => x.role !== 'waiting')
+          .map(row)
+          .join('') || '<p>כאן יופיעו מכשירים כשיפתחו את האתר.</p>'
+    if (owner) {
+      $('#closeShare').hidden = !room.share
+      $('#shareInfo').textContent = room.share
+        ? 'בקישור הפעיל נותרו ' + Number(room.share.remaining) + ' כניסות. יצירת קישור חדש תחליף אותו.'
+        : 'קישור אחד לשני דפדפנים חדשים, בתוקף לשבוע. שתפו אותו רק עם הצוות.'
+    }
   }
   button.onclick = () => {
     const g = state?.genie
-    if (state?.hostOnly && g.link) {
+    if (!g || !g.link) {
       modal(
         'Genie Link',
-        '<h3>הסדנה מחוברת</h3><p>פתחו את 3d.akeyo.io בדפדפן אישי בלבד. חיבור בעלים נותן גישה לבקשות פרטיות ולשליחת משימות לשיחת Codex במחשב.</p><button id="pairOwner" class="primary">פתיחת האתר כבעלים</button><h3>טלפון או מחשב נוסף</h3><p>גישה משותפת למודלים, לקבצים ולתור. תכנון עם Genie משתמש בחשבון Codex של המארח. הצ׳אט הפרטי נשאר במכשירי הבעלים.</p><button id="pairStudio" class="outline">יצירת קוד לסדנה</button><button id="pairPersonal" class="plain">חיבור טלפון אישי כבעלים</button><div id="invite"></div><button class="plain" id="resetPairs">ביטול גישה לכל המכשירים</button>'
+        state?.waiting
+          ? '<div id="waiting"><h3>המכשיר זוהה · <bdi>' +
+              esc(state.deviceName) +
+              '</bdi></h3><p>המארח רואה את המכשיר בסדנה. ברגע שיאשר, החיבור ייפתח כאן אוטומטית. אם קיבלתם קישור לצוות, פתחו אותו לכניסה מיידית.</p><p>בינתיים אפשר לערוך תבניות ולהוריד STL.</p></div>'
+          : '<h3>חיבור לסדנה</h3><p>האתר מחפש את המחשב המארח באופן אוטומטי. השאירו אותו פעיל. אפשר להמשיך לעצב לפי תבניות ולהוריד STL.</p><button id="retryLink" class="outline">ניסיון נוסף</button>'
       )
-      $('#pairOwner').onclick = async (e) => {
-        e.target.disabled = true
-        try {
-          location.assign(await issue('owner'))
-        } catch (err) {
+      if ($('#retryLink'))
+        $('#retryLink').onclick = () => {
           close()
-          toast(err.message)
+          sync()
+        }
+      return
+    }
+    const mine = state.room?.list.find((x) => x.me)
+    modal(
+      'Genie Link',
+      '<section class="room"><h3>הסדנה המשותפת</h3>' +
+        (g.owner
+          ? '<p>פתחו את 3d.akeyo.io מכל מכשיר ואשרו אותו כאן בלחיצה. אפשר גם לשלוח קישור לכניסה ישירה.</p><div class="buttons"><button id="shareRoom" class="primary">העתקת קישור לצוות</button><button class="outline" id="closeShare" hidden>ביטול הקישור</button></div><p id="shareInfo"></p><div id="sharedLink"></div>'
+          : '<p>תארו מודל או שאלו שאלה. Genie מתחיל לעבוד ברגע שהבקשה מגיעה למחשב המארח. בקשות העיצוב והקבצים משותפים לצוות.</p>') +
+        '<div id="roomList"></div>' +
+        (mine
+          ? '<form id="renameDevice"><input class="editor" aria-label="שם המכשיר" maxlength="32" value="' +
+            esc(mine.name) +
+            '"><button class="outline">עדכון שם</button></form>'
+          : '') +
+        (state.hostOnly
+          ? '<button id="pairOwner" class="outline">פתיחת האתר כבעלים</button><p>השתמשו בדפדפן האישי שלכם בלבד. הבעלים יכול לשלוח משימות לשיחה הפרטית במחשב.</p><button id="resetPairs" class="plain">ביטול גישה לכל המכשירים</button>'
+          : (g.direct
+              ? '<p>מצב צ׳אט מיועד לבעלים בלבד. הודעות לשיחה סגורה יכולות להמתין בתור. בחרו Genie לעבודה מיידית.</p>'
+              : '') + '<button id="forget" class="plain">שכחת המכשיר בדפדפן</button>') +
+        '</section>'
+    )
+    lastRoom = undefined
+    renderMembers()
+    const fail = (err) => {
+      close()
+      toast(err.message)
+    }
+    $('#roomList').onclick = async (e) => {
+      const b = e.target.closest('button')
+      if (!b) return
+      if (b.dataset.personal) {
+        if (confirm('רק למכשיר האישי שלך. לאפשר לו גישה לצ׳אט הפרטי ושליחת משימות עם הרשאות המחשב?')) {
+          b.disabled = true
+          try {
+            await change('personal', b.dataset.personal)
+          } catch (err) {
+            fail(err)
+          }
+        }
+        return
+      }
+      if (b.dataset.remove && !confirm('להסיר את הגישה למכשיר הזה?')) return
+      b.disabled = true
+      try {
+        await change(b.dataset.allow ? 'allow' : 'remove', b.dataset.allow || b.dataset.remove)
+      } catch (err) {
+        fail(err)
+      }
+    }
+    if ($('#shareRoom')) {
+      $('#shareRoom').onclick = async (e) => {
+        const b = e.currentTarget
+        b.disabled = true
+        try {
+          const result = api('room', { action: 'share' })
+          let copied = false
+          try {
+            if (typeof ClipboardItem !== 'undefined') {
+              const text = result.then((x) => new Blob([x.url], { type: 'text/plain' }))
+              await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+            } else await navigator.clipboard.writeText((await result).url)
+            copied = true
+          } catch {}
+          const { url } = await result
+          if (!$('#sharedLink')) return
+          $('#sharedLink').replaceChildren()
+          if (copied) $('#sharedLink').textContent = 'הקישור הועתק. שלחו אותו לשני חברי הצוות.'
+          else {
+            const input = document.createElement('input')
+            input.className = 'editor'
+            input.readOnly = true
+            input.dir = 'ltr'
+            input.value = url
+            $('#sharedLink').append(input)
+            input.select()
+          }
+          await sync()
+        } catch (err) {
+          fail(err)
+        } finally {
+          b.disabled = false
         }
       }
-      $('#pairStudio').onclick = () => makeCode('studio')
-      $('#pairPersonal').onclick = () => {
-        if (
-          confirm(
-            'קוד בעלים נותן גישה לצ׳אט ולשליחת משימות למחשב שלכם. לסריקה בטלפון האישי בלבד. להציג קוד?'
-          )
-        )
-          makeCode('owner')
+      $('#closeShare').onclick = () => {
+        $('#sharedLink').replaceChildren()
+        change('close').catch(fail)
       }
-      async function makeCode(role) {
+    }
+    if (mine)
+      $('#renameDevice').onsubmit = async (e) => {
+        e.preventDefault()
         try {
-          const src = '/qr.js',
-            qr = await import(src),
-            url = await issue(role)
-          $('#invite').innerHTML =
-            role === 'owner'
-              ? '<canvas></canvas><p>קוד בעלים אישי ל־5 דקות. אין לשתף אותו.</p>'
-              : '<canvas></canvas><p>קוד חד־פעמי ל־5 דקות. שתפו רק עם אדם מהימן.</p><button class="outline">העתקת קישור</button>'
-          const canvas = $('#invite canvas')
-          await qr.show(canvas, url)
-          const invite = $('#invite')
-          if (!invite) return
-          invite.scrollIntoView({ block: 'nearest' })
-          setTimeout(() => {
-            if ($('#invite') === invite && invite.querySelector('canvas') === canvas)
-              invite.replaceChildren()
-          }, 300000)
-          if (role === 'owner') return
-          $('#invite button').onclick = async (e) => {
-            try {
-              await navigator.clipboard.writeText(url)
-              e.target.textContent = 'הועתק'
-            } catch {
-              toast('סרקו את הקוד במצלמה')
-            }
-          }
-        } catch (err) {
+          await change('rename', null, $('#renameDevice input').value)
           close()
-          toast(err.message)
+          toast('שם המכשיר עודכן')
+        } catch (err) {
+          fail(err)
+        }
+      }
+    if (state.hostOnly) {
+      $('#pairOwner').onclick = async (e) => {
+        e.currentTarget.disabled = true
+        try {
+          const { url, error } = await api('link', { role: 'owner' })
+          if (!url) throw Error(error)
+          location.assign(url)
+        } catch (err) {
+          fail(err)
         }
       }
       $('#resetPairs').onclick = async () => {
         if (!confirm('לבטל את הגישה מכל הדפדפנים המחוברים?')) return
         try {
-          await issue('reset')
+          await api('link', { role: 'reset' })
           close()
-          toast('כל המכשירים נותקו')
+          toast('המכשירים נותקו')
         } catch (err) {
-          toast(err.message)
+          fail(err)
         }
       }
-    } else if (hosted && linked()) {
-      modal(
-        'Genie Link',
-        '<h3>' +
-          (g ? (g.owner ? 'מחובר כבעלים' : 'מחובר לסדנה') : 'ממתין למחשב המארח') +
-          '</h3><p>בחרו Genie לתכנון מודל לפי הטקסט והתמונות באמצעות Codex. הקובץ ימתין לכם בבקשות לבדיקת מידות ולאישור.</p>' +
-          (g?.direct
-            ? '<p>בחרו צ׳אט לשליחת טקסט ישירות לשיחה במחשב, עם ההרשאות של אותו מחשב. כשהשיחה סגורה או עסוקה, ההודעה יכולה להמתין בתור. לקבלת תשובה מהירה לתכנון בחרו Genie.</p>'
-            : '') +
-          '<p>ניתוק ידרוש קוד חדש לחיבור מחדש.</p><button id="forget" class="outline">ניתוק הדפדפן</button>'
-      )
-      $('#forget').onclick = forget
-    } else {
-      modal(
-        'Genie Link',
-        '<h3>חיבור לסדנה פרטית</h3><p>במחשב המארח הפעילו <bdi>npm run linked</bdi> ופתחו בדפדפן את <a href="http://127.0.0.1:4317/" target="_blank" rel="noreferrer"><bdi>http://127.0.0.1:4317</bdi></a>. בתפריט Genie Link בחרו פתיחת האתר כבעלים, או סרקו קוד גישה לסדנה במכשיר נוסף.</p><p>אפשר לעצב לפי תבניות, לייבא קבצים ולהוריד STL גם בלי להתחבר.</p>'
-      )
-    }
+    } else
+      $('#forget').onclick = () => {
+        if (confirm('לשכוח את החיבור השמור?')) forget()
+      }
   }
   return status
 }
 const labels = {
+  queued: 'ממתין לעובד פנוי',
   opening: 'התקבל',
   designing: 'תכנון',
   building: 'יצירת גוף',
@@ -153,7 +285,10 @@ const labels = {
   interrupted: 'הופסק',
 }
 export const running = (t) =>
-  t && ['opening', 'designing', 'building', 'checking', 'working', 'inbox'].includes(t.progress.stage)
+  t &&
+  ['queued', 'opening', 'designing', 'building', 'checking', 'working', 'inbox'].includes(
+    t.progress.stage
+  )
 export function activity(m) {
   const t = m.task
   if (!t) return ''

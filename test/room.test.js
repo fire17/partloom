@@ -1,0 +1,92 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { createRoom } from '../server/room.js'
+
+test('public discovery, code-free entry, scoped presence and revocation', (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec(
+    'CREATE TABLE devices(id TEXT PRIMARY KEY,role TEXT,created INTEGER);CREATE TABLE invites(hash TEXT PRIMARY KEY);'
+  )
+  const room = createRoom(
+    db,
+    () => 'a'.repeat(64),
+    () => {}
+  )
+  const [owner, a, b, c] = ['1', '2', '3', '4'].map((n) => n.repeat(64))
+  db.prepare("INSERT INTO devices VALUES(?,'owner',1)").run(owner)
+  const manage = (action, target) => room.act(true, owner, { action, target })
+  room.visit(owner, 'Mac')
+  assert.equal(room.visit(a, 'Phone').role, 'waiting')
+  assert.equal(room.status(a, false).list.length, 1)
+  assert.equal(room.status(owner, true).list[1].role, 'waiting')
+  assert.throws(() => room.act(false, a, { action: 'allow', target: a }))
+  assert.throws(() => room.act(false, a, { action: 'share' }))
+  const pass = manage('share').url.split('.')[3]
+  assert.equal(pass.length, 48)
+  assert.equal(room.visit(owner, 'Mac', pass).role, 'owner')
+  assert.equal(room.visit(a, 'Phone', pass).role, 'studio')
+  assert.equal(room.visit(a, 'Phone', pass).role, 'studio')
+  assert.equal(room.visit(b, 'Tablet', pass).role, 'studio')
+  assert.equal(room.visit(c, 'Laptop', pass).role, 'waiting')
+  assert.equal(room.status(a, false).list.length, 3)
+  assert.ok(room.status(a, false).list.every((x) => !x.id))
+  room.act(false, b, { action: 'rename', label: 'My tablet' })
+  assert.equal(room.name(b), 'My tablet')
+  manage('allow', c)
+  assert.equal(room.visit(c, 'Laptop').role, 'studio')
+  manage('remove', a)
+  assert.equal(room.visit(a, 'Phone', pass).blocked, true)
+  const another = manage('share').url.split('.')[3]
+  assert.equal(room.visit(a, 'Phone', another).blocked, true)
+  manage('close')
+  assert.equal(room.visit('5'.repeat(64), 'Guest', another).role, 'waiting')
+  assert.throws(() => manage('remove', owner))
+  room.clear()
+  assert.equal(room.status(null, true).list.length, 0)
+})
+
+test('concurrent jobs run three at a time and the next starts automatically', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'partloom-room-'))
+  const db = new DatabaseSync(':memory:')
+  const old = process.env.PARTLOOM_GENIE
+  process.env.PARTLOOM_GENIE = '1'
+  t.after(() => {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+    if (old === undefined) delete process.env.PARTLOOM_GENIE
+    else process.env.PARTLOOM_GENIE = old
+  })
+  db.exec('CREATE TABLE messages(id TEXT PRIMARY KEY,reply TEXT)')
+  const { workshop } = await import('../server/workshop.js')
+  const runs = []
+  const worker = ({ body }) =>
+    new Promise((done) =>
+      runs.push({ body, finish: () => done({ title: 'ok', reply: 'done', operations: [] }) })
+    )
+  const w = workshop(db, dir, () => {}, worker)
+  for (const id of ['one', 'two', 'three', 'four', 'cancel']) {
+    db.prepare("INSERT INTO messages VALUES(?,'')").run(id)
+    w.enqueue({ id, mode: 'design', body: id, images: [] })
+  }
+  const tick = () => new Promise((resolve) => setImmediate(resolve))
+  await tick()
+  assert.deepEqual(
+    runs.map((r) => r.body),
+    ['one', 'two', 'three']
+  )
+  assert.equal(w.task('four').progress.stage, 'queued')
+  assert.equal(w.cancel('cancel'), true)
+  runs[1].finish()
+  await tick()
+  assert.equal(runs[3].body, 'four')
+  for (const r of runs) r.finish()
+  await tick()
+  assert.equal(w.task('cancel').progress.stage, 'stopped')
+  assert.equal(w.task('four').progress.stage, 'answered')
+  assert.equal(db.prepare('SELECT count(*) AS n FROM waiting').get().n, 0)
+})

@@ -27,61 +27,145 @@ export async function standalone(path, body) {
 }
 
 const storage = 'partloom.device.v1'
+const utf8 = new TextEncoder(),
+  decode = new TextDecoder()
+const valid = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
 let lastState,
   etag,
   saved,
   invite,
+  pass,
   peer,
   endpoint,
   session,
+  waiting = false,
+  blocked = false,
   tail = Promise.resolve()
+const change = () => window.dispatchEvent(new Event('genie-update'))
+const label = () =>
+  /iPhone/.test(navigator.userAgent)
+    ? 'iPhone'
+    : /iPad/.test(navigator.userAgent)
+      ? 'iPad'
+      : /Android/.test(navigator.userAgent)
+        ? 'Android'
+        : /Macintosh/.test(navigator.userAgent)
+          ? 'Mac'
+          : /Windows/.test(navigator.userAgent)
+            ? 'Windows'
+            : 'Browser'
 if (hosted) {
   try {
     saved = JSON.parse(localStorage.getItem(storage))
   } catch {}
-  if (!/^[\da-f]{64}$/.test(saved?.secret) || !/^[\da-f]{64}$/.test(saved?.peer)) saved = null
+  if (!valid(saved?.secret) || !valid(saved?.peer)) saved = null
   peer = saved?.peer
-  if (location.hash.startsWith('#link=')) {
-    const token = /^#link=([\da-f]{64})\.([\da-f]{48})$/.exec(location.hash)
+  if (/^#(link|room)=/.test(location.hash)) {
+    const match = /^#(link|room)=([\da-f]{64})\.([\da-f]{48})$/.exec(location.hash)
     history.replaceState(null, '', location.pathname + location.search)
-    if (token && (!peer || peer === token[1] || confirm('להחליף את החיבור לסדנה אחרת?'))) {
-      if (peer !== token[1]) saved = null
-      peer = token[1]
-      invite = token[2]
+    if (match && (!peer || peer === match[2] || confirm('לעבור לסדנה אחרת?'))) {
+      if (peer !== match[2]) saved = null
+      peer = match[2]
+      if (match[1] === 'link') invite = match[3]
+      else pass = match[3]
     }
   }
+  window.addEventListener('hashchange', () => {
+    if (/^#(link|room)=/.test(location.hash)) location.reload()
+  })
 }
-export const linked = () => Boolean(peer)
-function disconnect() {
+const discovery = (async function discover() {
+  if (!hosted || peer) return
   try {
-    session?.close()
+    const config = await (
+      await fetch('/room.json', { cache: 'no-cache', signal: AbortSignal.timeout(6000) })
+    ).json()
+    if (valid(config.peer)) {
+      peer = config.peer
+      return
+    }
   } catch {}
-  session = null
-}
+  setTimeout(async () => {
+    await discover()
+    if (peer) change()
+  }, 12000)
+})()
+export const linked = () => Boolean(peer && !blocked)
+export const identity = () => (saved?.client ? peer + '.' + saved.client : null)
+export const member = () => Boolean(saved?.joined && !blocked && !waiting)
 export function forget() {
-  disconnect()
   localStorage.removeItem(storage)
   location.reload()
 }
-const utf8 = new TextEncoder(),
-  decode = new TextDecoder()
-async function exchange(conn, meta, bytes) {
-  const header = utf8.encode(JSON.stringify({ ...meta, length: bytes?.length || 0 }))
-  const size = new Uint8Array(4)
-  new DataView(size.buffer).setUint32(0, header.length)
-  await conn.write(size)
-  await conn.write(header)
-  for (let i = 0; i < bytes?.length; i += 65536) await conn.write(bytes.subarray(i, i + 65536))
+async function receive(conn) {
   const raw = await conn.readExact(4)
   const n = new DataView(raw.buffer, raw.byteOffset, 4).getUint32(0)
-  if (n > 4096) throw Error()
+  if (n > 4096) throw Error('Invalid header')
   const result = JSON.parse(decode.decode(await conn.readExact(n)))
   if (!Number.isInteger(result.length) || result.length < 0 || result.length > 48 * 1024 ** 2)
-    throw Error()
+    throw Error('Invalid response')
   const data = new Uint8Array(result.length)
   for (let i = 0; i < data.length; i += 65536)
     data.set(await conn.readExact(Math.min(65536, data.length - i)), i)
   return { ...result, data }
+}
+async function send(conn, meta, bytes) {
+  const header = utf8.encode(JSON.stringify({ ...meta, length: bytes?.length || 0 }))
+  const frame = new Uint8Array(4 + header.length)
+  new DataView(frame.buffer).setUint32(0, header.length)
+  frame.set(header, 4)
+  await conn.write(frame)
+  for (let i = 0; i < bytes?.length; i += 65536) await conn.write(bytes.subarray(i, i + 65536))
+}
+function disconnect(s = session) {
+  if (!s) return
+  if (session === s) session = null
+  s.reply?.reject(Error('Offline'))
+  try {
+    s.conn.close()
+  } catch {}
+}
+async function listen(s) {
+  try {
+    while (session === s) {
+      const response = await receive(s.conn)
+      if (response.change) {
+        change()
+        continue
+      }
+      if (!s.reply) throw Error('Unexpected response')
+      s.reply.resolve(response)
+      s.reply = null
+    }
+  } catch {
+    if (session === s) {
+      disconnect(s)
+      setTimeout(change, 800)
+    }
+  }
+}
+async function exchange(s, meta, bytes) {
+  if (!s.push) {
+    await send(s.conn, meta, bytes)
+    return receive(s.conn)
+  }
+  const response = new Promise((resolve, reject) => {
+    s.reply = { resolve, reject }
+  })
+  return (await Promise.all([response, send(s.conn, meta, bytes)]))[0]
+}
+function remember(joined) {
+  saved.joined = joined
+  try {
+    localStorage.setItem(storage, JSON.stringify(saved))
+  } catch {}
+}
+function revoked() {
+  blocked = true
+  remember(false)
+  lastState = etag = undefined
+  disconnect()
+  throw Object.assign(Error('הגישה לסדנה בוטלה'), { status: 403 })
 }
 async function connect() {
   if (session) return session
@@ -96,26 +180,51 @@ async function connect() {
       ).join(''),
     }
     endpoint = await mod.IrohLink.bind(saved.secret, '{}')
+    saved.client = endpoint.nodeId()
   }
-  const conn = await endpoint.connect(peer, 'genie/partloom/1')
-  if (conn.remoteId() !== peer) {
-    conn.close()
-    throw Error()
-  }
-  const { status } = await exchange(conn, { invite })
-  if (status !== 200) {
-    conn.close()
-    try {
-      if (JSON.parse(localStorage.getItem(storage))?.peer === peer) localStorage.removeItem(storage)
-    } catch {}
-    peer = undefined
-    throw Object.assign(Error('הקישור פג או שהגישה בוטלה. צרו חיבור חדש במחשב המארח.'), { status })
-  }
-  invite = undefined
+  const conn = await deadline(endpoint.connect(peer, 'genie/partloom/1'), 18000)
   try {
-    localStorage.setItem(storage, JSON.stringify(saved))
-  } catch {}
-  return (session = conn)
+    if (conn.remoteId() !== peer) throw Error('Unexpected host')
+    await send(conn, {
+      invite,
+      pass,
+      discover: true,
+      push: true,
+      label:
+        label() +
+        ' ' +
+        [
+          'Mint',
+          'Olive',
+          'Sky',
+          'Coral',
+          'Peach',
+          'Lime',
+          'Amber',
+          'Lilac',
+          'Ocean',
+          'Berry',
+          'Iris',
+          'Rose',
+          'Indigo',
+          'Gold',
+          'Teal',
+          'Pearl',
+        ][parseInt(saved.client.slice(0, 1), 16)],
+    })
+    const hello = await deadline(receive(conn), 9000)
+    if (hello.status === 403) revoked()
+    if (hello.status !== 200) throw Error('Unavailable')
+    invite = pass = undefined
+    waiting = hello.scope === 'waiting'
+    remember(!waiting)
+    session = { conn, push: hello.push }
+    if (hello.push) void listen(session)
+    return session
+  } catch (e) {
+    conn.close()
+    throw e
+  }
 }
 async function deadline(p, ms) {
   let timer
@@ -123,7 +232,7 @@ async function deadline(p, ms) {
     return await Promise.race([
       p,
       new Promise((_, fail) => {
-        timer = setTimeout(() => fail(Error()), ms)
+        timer = setTimeout(() => fail(Error('Timeout')), ms)
       }),
     ])
   } finally {
@@ -140,22 +249,32 @@ async function invoke(path, body, file) {
     bytes = new Uint8Array(await payload.arrayBuffer())
   } else if (body) bytes = utf8.encode(JSON.stringify(body))
   try {
-    const conn = await deadline(connect(), 24000)
+    const s = await connect()
+    if (waiting && path !== 'state') return standalone(path, body)
     response = await deadline(
       exchange(
-        conn,
+        s,
         { method: body ? 'POST' : 'GET', path, mime, since: path === 'state' ? etag : undefined },
         bytes
       ),
-      bytes?.length > 1000000 ? 145000 : 45000
+      bytes?.length > 1000000 ? 145000 : 35000
     )
   } catch (e) {
     disconnect()
     if (e?.status) throw e
     throw Error('אין חיבור ל־Genie Link. בדקו שהמחשב המארח פעיל.')
   }
+  if (response.waiting) {
+    waiting = true
+    return { ...(await standalone('state')), waiting: true, deviceName: response.name }
+  }
+  if (waiting) {
+    waiting = false
+    remember(true)
+  }
   if (response.status === 304 && path === 'state' && lastState) return lastState
   if (response.status >= 400) {
+    if (response.status === 403 && path === 'state') revoked()
     const message = JSON.parse(decode.decode(response.data)).error
     throw Object.assign(Error(message || 'הפעולה נכשלה'), { status: response.status })
   }
@@ -170,8 +289,10 @@ async function invoke(path, body, file) {
   }
   return data
 }
-export function remote(path, body, file) {
-  if (!peer || path === 'export' || path === 'sources') return standalone(path, body)
+export async function remote(path, body, file) {
+  if (path === 'export' || path === 'sources') return standalone(path, body)
+  await discovery
+  if (!linked() || (waiting && path !== 'state')) return standalone(path, body)
   const next = tail.then(() => invoke(path, body, file))
   tail = next.catch(() => {})
   return next

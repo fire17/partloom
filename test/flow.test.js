@@ -93,6 +93,26 @@ test('private workspace integration', async (t) => {
     f.set('body', 'do not route')
     assert.equal((await call('messages', f, role)).status, 403)
   })
+  await t.test('a lost acknowledgment can be retried without duplicating a submission', async () => {
+    const key = 'e'.repeat(64)
+    const headers = { 'X-Genie-Role': 'studio', 'X-Genie-Device': key }
+    await call('arrival', { id: key, label: 'Family Mac' })
+    assert.equal((await call('room', { action: 'allow', target: key }, headers)).status, 403)
+    assert.equal((await call('room', { action: 'allow', target: key })).status, 200)
+    const f = new FormData()
+    f.set('body', 'workshop test')
+    f.set('submission', crypto.randomUUID())
+    const [a, b] = await Promise.all([call('messages', f, headers), call('messages', f, headers)])
+    const ids = await Promise.all([a.json(), b.json()])
+    assert.equal(ids[0].id, ids[1].id)
+    assert.equal(ids.filter((x) => x.duplicate).length, 1)
+    const messages = (await get('state')).messages
+    assert.equal(messages.length, 1)
+    assert.equal(messages[0].author, 'Family Mac')
+    await call('messages/' + ids[0].id + '/remove', {})
+    assert.equal((await (await call('messages', f, headers)).json()).duplicate, true)
+    assert.equal((await get('state')).messages.length, 0)
+  })
   await t.test('catalog evidence and searches', async () => {
     const { total, results } = await get('vehicles?q=corolla%202020')
     assert(total >= 169)

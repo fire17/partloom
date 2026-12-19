@@ -1,4 +1,5 @@
-import { hosted, linked } from './link.js'
+import { outbox } from './outbox.js'
+import { hosted, linked, member } from './link.js'
 import { setupLink, activity, running } from './genie.js'
 import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
 import { measure } from './measure.js'
@@ -61,7 +62,8 @@ export function initRequests(navigate, page, current, open, openFile) {
     events,
     media,
     version = 0
-  const showStatus = setupLink()
+  const showStatus = setupLink(sync)
+  const outbound = outbox(sync)
   let busy = false,
     poll,
     online = false,
@@ -218,6 +220,7 @@ export function initRequests(navigate, page, current, open, openFile) {
             model = m.draft && modelById(m.draft.id)
           return (
             '<article class="message">' +
+            (m.author ? '<bdi class="author">' + esc(m.author) + '</bdi>' : '') +
             time(m.created) +
             '<p class="question" dir="auto">' +
             esc(m.body || 'קובץ לבדיקה') +
@@ -360,9 +363,9 @@ export function initRequests(navigate, page, current, open, openFile) {
           f.set('genie', 'design')
           $('#revision button').disabled = true
           try {
-            await api('messages', f)
+            const result = await outbound.send(f)
             close()
-            await sync()
+            if (!result.stored) await sync()
             navigate('requests')
           } catch (err) {
             close()
@@ -432,6 +435,12 @@ export function initRequests(navigate, page, current, open, openFile) {
         })
     )
   }
+  let pendingRefresh = false
+  window.addEventListener('genie-update', () => {
+    if (loading) pendingRefresh = true
+    else sync()
+  })
+  window.addEventListener('online', () => sync())
   async function sync() {
     const id = ++version
     loading = true
@@ -441,6 +450,7 @@ export function initRequests(navigate, page, current, open, openFile) {
       ai = s.ai
       showStatus(s)
       online = !!s.genie?.enabled
+      void outbound.refresh(online)
       busy = s.messages.some((m) => running(m.task))
       if (
         last?.active.some((id) =>
@@ -480,6 +490,7 @@ export function initRequests(navigate, page, current, open, openFile) {
     } catch (e) {
       if (id !== version) return
       online = false
+      void outbound.refresh(false)
       showStatus()
       if (hosted) {
         if (!last || e.status === 403) toast(e.message)
@@ -515,13 +526,17 @@ export function initRequests(navigate, page, current, open, openFile) {
     } finally {
       if (id === version) {
         loading = false
+        if (pendingRefresh) {
+          pendingRefresh = false
+          queueMicrotask(sync)
+        }
         clearTimeout(poll)
         if (!hosted || linked())
           poll = setTimeout(
             () => {
               if (!document.hidden || busy) sync()
             },
-            hosted ? (busy ? 520 : 6500) : 15000
+            hosted ? (busy ? 1500 : 6500) : 15000
           )
       }
     }
@@ -545,7 +560,7 @@ export function initRequests(navigate, page, current, open, openFile) {
       file = media
     const mode = $('#mode').value
     if (mode === 'thread' && file) return toast('הצ׳אט מקבל טקסט בלבד. הסירו את הקובץ או בחרו Genie.')
-    if (mode && !online) return toast('ממתין לחיבור ל־Genie Link')
+    if (mode && !online && !member()) return toast('ממתין לחיבור ל־Genie Link')
     if (mode) form.set('genie', mode)
     form.set('body', body)
     if (file) form.set('media', file)
@@ -555,9 +570,13 @@ export function initRequests(navigate, page, current, open, openFile) {
         if (useAI) form.set('ai', 'yes')
         if (file?.type.startsWith('video/')) await frames(file, form)
       }
-      const { draft } = await api('messages', form)
+      const { draft, stored } = mode ? await outbound.send(form) : await api('messages', form)
       $('#idea').value = ''
       attach(null)
+      if (stored) {
+        navigate('requests')
+        return
+      }
       await sync()
       if (draft && !useAI && !file) {
         open(draft)
@@ -572,13 +591,20 @@ export function initRequests(navigate, page, current, open, openFile) {
       $('.send').disabled = false
     }
   }
-  $('#composer').onsubmit = (e) => {
+  $('#composer').onsubmit = async (e) => {
     e.preventDefault()
     if (!$('#idea').value.trim() && !media) {
       toast('כתבו מה ליצור או צרפו קובץ')
       return
     }
-    if (hosted && linked() && loading && !online) return toast('ממתין לחיבור ל־Genie Link')
+    if (hosted && loading && !online && !member()) {
+      $('.send').disabled = true
+      try {
+        await firstSync
+      } finally {
+        $('.send').disabled = false
+      }
+    }
     if (!ai || $('#mode').value) return submit(false)
     modal(
       'אופן הטיפול בבקשה',
@@ -604,7 +630,7 @@ export function initRequests(navigate, page, current, open, openFile) {
     }
     $('#requests>p').after(button)
   }
-  sync()
+  const firstSync = sync()
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync()
   })
