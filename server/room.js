@@ -25,7 +25,11 @@ export function createRoom(link, endpoint, broadcast) {
   const sql = (s) => link.prepare(s)
   const member = (id) => sql('SELECT role FROM devices WHERE id=?').get(id)?.role
   const name = (id) => sql('SELECT name FROM visitors WHERE id=?').get(id)?.name
-  const front = (id) => sql('SELECT * FROM visitors WHERE id=?').get(id)
+  // Presence expires within seconds. Only membership, names and revocations
+  // are durable. A returning client must not require a writable disk.
+  const presence = new Map()
+  link.function('room_seen', (id) => presence.get(id) || 0)
+  const front = (id) => sql('SELECT name,blocked,room_seen(id) AS seen FROM visitors WHERE id=?').get(id)
   const duration = 28000
   const autoAccept = () => sql('SELECT enabled FROM admission WHERE id=1').get()?.enabled === 1
   // Only remove access granted by this switch when the owner closes the room.
@@ -38,7 +42,7 @@ export function createRoom(link, endpoint, broadcast) {
         const now = Date.now()
         const candidates = peer
           ? [{ id: peer }]
-          : sql('SELECT id FROM visitors WHERE blocked=0 AND seen>?').all(now - duration)
+          : sql('SELECT id FROM visitors WHERE blocked=0 AND room_seen(id)>?').all(now - duration)
         for (const { id } of candidates) {
           if (
             sql("INSERT OR IGNORE INTO devices VALUES(?,'studio',?)").run(id, Math.floor(now / 1000))
@@ -88,9 +92,10 @@ export function createRoom(link, endpoint, broadcast) {
       role = member(id)
     }
     if (!role && !previous) {
-      sql('DELETE FROM visitors WHERE blocked=0 AND seen<? AND id NOT IN (SELECT id FROM devices)').run(
-        now - 60000
-      )
+      for (const [key, t] of presence) if (t < now - 60000) presence.delete(key)
+      sql(
+        'DELETE FROM visitors WHERE blocked=0 AND room_seen(id)<? AND id NOT IN (SELECT id FROM devices)'
+      ).run(now - 60000)
       check(
         sql(
           'SELECT COUNT(*) AS n FROM visitors WHERE blocked=0 AND id NOT IN (SELECT id FROM devices)'
@@ -100,8 +105,9 @@ export function createRoom(link, endpoint, broadcast) {
       )
     }
     const first = previous?.name || clean(label) || 'דפדפן'
-    if (!previous || previous.seen < now - 3000 || previous.blocked)
+    if (!previous || previous.blocked)
       sql('INSERT OR REPLACE INTO visitors VALUES(?,?,?,0)').run(id, first, now)
+    presence.set(id, now)
     if (entering || !previous || previous.seen < now - duration || previous.blocked || (pass && role))
       broadcast()
     return { role: role || 'waiting', name: first }
@@ -109,8 +115,8 @@ export function createRoom(link, endpoint, broadcast) {
   function status(id, owner) {
     const now = Date.now()
     const visitors =
-      sql(`SELECT visitors.id, name, seen, devices.role, EXISTS(SELECT 1 FROM automatic WHERE automatic.id=visitors.id) AS auto FROM visitors LEFT JOIN devices ON visitors.id=devices.id
-     WHERE blocked=0 AND (seen>? OR devices.id IS NOT NULL) ORDER BY CASE WHEN role='owner' THEN 0 WHEN role='studio' THEN 1 ELSE 2 END, name,visitors.id`).all(
+      sql(`SELECT visitors.id, name, room_seen(visitors.id) AS seen, devices.role, EXISTS(SELECT 1 FROM automatic WHERE automatic.id=visitors.id) AS auto FROM visitors LEFT JOIN devices ON visitors.id=devices.id
+     WHERE blocked=0 AND (room_seen(visitors.id)>? OR devices.id IS NOT NULL) ORDER BY CASE WHEN role='owner' THEN 0 WHEN role='studio' THEN 1 ELSE 2 END, name,visitors.id`).all(
         now - duration
       )
     const list = visitors
@@ -168,6 +174,7 @@ export function createRoom(link, endpoint, broadcast) {
           check(targetRole !== 'owner' && front(target))
           sql('UPDATE visitors SET blocked=1 WHERE id=?').run(target)
           sql('DELETE FROM devices WHERE id=?').run(target)
+          presence.delete(target)
         } else check(false)
       }
     }
@@ -175,6 +182,7 @@ export function createRoom(link, endpoint, broadcast) {
     return { ok: true }
   }
   function clear() {
+    presence.clear()
     link.exec(
       'DELETE FROM invites; DELETE FROM devices; DELETE FROM team; DELETE FROM visitors; DELETE FROM admission; DELETE FROM automatic;'
     )

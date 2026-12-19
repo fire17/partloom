@@ -106,6 +106,39 @@ test('automatic admission persists, stays studio-only, and can be closed without
   assert.equal(room.visit(waiting, 'Phone').role, 'waiting')
 })
 
+test('returning devices keep their roles and refresh presence on a read-only disk', (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec(
+    'CREATE TABLE devices(id TEXT PRIMARY KEY,role TEXT,created INTEGER);CREATE TABLE invites(hash TEXT PRIMARY KEY);'
+  )
+  const open = () =>
+    createRoom(
+      db,
+      () => 'a'.repeat(64),
+      () => {}
+    )
+  const owner = '1'.repeat(64),
+    phone = '2'.repeat(64),
+    denied = '3'.repeat(64)
+  db.prepare("INSERT INTO devices VALUES(?,'owner',1)").run(owner)
+  let room = open()
+  room.act(true, owner, { action: 'autoAccept', enabled: true })
+  room.visit(owner, 'Mac')
+  room.visit(phone, 'Android')
+  room.visit(denied, 'Blocked')
+  room.act(true, owner, { action: 'remove', target: denied })
+  room = open()
+  assert(room.status(owner, true).list.every((item) => !item.online))
+  db.exec('PRAGMA query_only=ON')
+  assert.equal(room.visit(phone, 'Changed').role, 'studio')
+  assert.equal(room.visit(owner, 'Mac').role, 'owner')
+  assert.equal(room.visit(denied, 'Blocked').blocked, true)
+  assert.equal(room.name(phone), 'Android')
+  assert.equal(room.visit(phone, 'Android').role, 'studio')
+  assert.equal(room.status(owner, true).list.filter((item) => item.online).length, 2)
+})
+
 test('concurrent jobs run three at a time and the next starts automatically', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'partloom-room-'))
   const db = new DatabaseSync(':memory:')

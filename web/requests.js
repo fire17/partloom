@@ -4,7 +4,7 @@ import { initCommons } from './commons.js'
 import { initReferences, showReferences } from './references.js'
 import { initCodeMode } from './code.js'
 import { outbox } from './outbox.js'
-import { hosted, linked, member } from './link.js'
+import { hosted, member } from './link.js'
 import { setupLink, activity, running } from './genie.js'
 import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
 import { measure } from './measure.js'
@@ -657,18 +657,35 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         })
     )
   }
-  let pendingRefresh = false
-  window.addEventListener('genie-update', () => {
+  let pendingRefresh = false,
+    retries = 0
+  function refresh() {
     if (loading) pendingRefresh = true
-    else sync()
+    else void sync()
+  }
+  function resume() {
+    retries = 0
+    refresh()
+  }
+  window.addEventListener('genie-update', refresh)
+  window.addEventListener('online', resume)
+  if (hosted)
+    window.addEventListener('offline', () => {
+      // Stop showing a healthy connection while Android is switching networks.
+      online = false
+      showStatus()
+      void outbound.refresh(false)
+    })
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) resume()
   })
-  window.addEventListener('online', () => sync())
   async function sync() {
     const id = ++version
     loading = true
     try {
       const s = await api('state')
       if (id !== version) return
+      if (s.genie?.enabled) retries = 0
       ai = s.ai
       showStatus(s)
       studio.shelf.sync(s)
@@ -717,7 +734,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       void outbound.refresh(false)
       showStatus()
       if (hosted) {
-        if (!last || e.status === 403) toast(e.message)
+        if ((!last && retries === 1) || e.status === 403) toast(e.message)
         if (e.status === 403) {
           last = null
           code.available(false)
@@ -756,13 +773,18 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
           queueMicrotask(sync)
         }
         clearTimeout(poll)
-        if (!hosted || linked())
-          poll = setTimeout(
-            () => {
-              if (!document.hidden || busy) sync()
-            },
-            hosted ? (busy ? 1500 : 6500) : 15000
-          )
+        // Retry both room discovery and connection establishment. A failed
+        // first fetch from an offline PWA must never end automatic discovery.
+        const delay = !hosted
+          ? 15000
+          : !online
+            ? Math.min(6000, 650 * 2 ** Math.min(retries++, 4))
+            : busy
+              ? 1500
+              : 6500
+        poll = setTimeout(() => {
+          if (!document.hidden || busy) refresh()
+        }, delay)
       }
     }
   }
@@ -849,7 +871,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   }
   const firstSync = sync()
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) sync()
+    if (!document.hidden) resume()
   })
   return { sync, reviewVersion, restoreCode: code.restore, codeSource: code.source }
 }

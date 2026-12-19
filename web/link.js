@@ -98,22 +98,22 @@ if (hosted) {
     if (/^#(link|room)=/.test(location.hash)) location.reload()
   })
 }
-const discovery = (async function discover() {
-  if (!hosted || peer) return
-  try {
-    const config = await (
-      await fetch('/room.json', { cache: 'no-cache', signal: AbortSignal.timeout(6000) })
-    ).json()
-    if (valid(config.peer)) {
-      peer = config.peer
-      return
-    }
-  } catch {}
-  setTimeout(async () => {
-    await discover()
-    if (peer) change()
-  }, 12000)
-})()
+let discovering
+async function discover() {
+  if (!hosted || peer || !location.protocol.startsWith('http')) return
+  if (!discovering) {
+    discovering = fetch('/room.json', { cache: 'no-cache', signal: AbortSignal.timeout(5000) })
+      .then((r) => r.json())
+      .then((config) => {
+        if (valid(config.peer)) peer = config.peer
+      })
+      .catch(() => {})
+      .finally(() => {
+        discovering = undefined
+      })
+  }
+  return discovering
+}
 export const linked = () => Boolean(peer && !blocked)
 export const identity = () => (saved?.client ? peer + '.' + saved.client : null)
 export const member = () => Boolean(saved?.joined && !blocked && !waiting)
@@ -141,6 +141,24 @@ async function send(conn, meta, bytes) {
   frame.set(header, 4)
   await conn.write(frame)
   for (let i = 0; i < bytes?.length; i += 65536) await conn.write(bytes.subarray(i, i + 65536))
+}
+// A connection belongs to the current page lifetime. Never keep a dead
+// relay across a restored page, and keep the original device identity.
+let lifecycle = new AbortController()
+let boot,
+  importAttempt = 0
+function resetTransport() {
+  lifecycle.abort()
+  lifecycle = new AbortController()
+  disconnect()
+  try {
+    endpoint?.close()
+  } catch {}
+  endpoint = null
+}
+if (hosted) {
+  window.addEventListener('pagehide', resetTransport)
+  window.addEventListener('offline', resetTransport)
 }
 function disconnect(s = session) {
   if (!s) return
@@ -196,49 +214,65 @@ function revoked() {
 async function connect() {
   if (session) return session
   if (!endpoint) {
-    const url = '/link/irohman_web.js'
-    const mod = await import(url)
-    await mod.default()
+    if (!boot) {
+      const url = '/link/irohman_web.js' + (importAttempt ? '?retry=' + importAttempt : '')
+      boot = import(url).then(async (mod) => {
+        await mod.default()
+        return mod
+      })
+    }
+    let mod
+    try {
+      mod = await deadline(boot, 10000)
+    } catch (e) {
+      // A browser can remember a failed dynamic import for this entire page.
+      boot = null
+      importAttempt++
+      throw e
+    }
     saved ??= {
       peer,
       secret: Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
         v.toString(16).padStart(2, '0')
       ).join(''),
     }
-    endpoint = await mod.IrohLink.bind(saved.secret, '{}')
+    endpoint = await deadline(mod.IrohLink.bind(saved.secret, '{}'), 8000, true)
     saved.client = endpoint.nodeId()
   }
-  const conn = await deadline(endpoint.connect(peer, 'genie/partloom/1'), 18000)
+  const conn = await deadline(endpoint.connect(peer, 'genie/partloom/1'), 10000, true)
   try {
     if (conn.remoteId() !== peer) throw Error('Unexpected host')
-    await send(conn, {
-      invite,
-      pass,
-      discover: true,
-      push: true,
-      label:
-        label() +
-        ' ' +
-        [
-          'Mint',
-          'Olive',
-          'Sky',
-          'Coral',
-          'Peach',
-          'Lime',
-          'Amber',
-          'Lilac',
-          'Ocean',
-          'Berry',
-          'Iris',
-          'Rose',
-          'Indigo',
-          'Gold',
-          'Teal',
-          'Pearl',
-        ][parseInt(saved.client.slice(0, 1), 16)],
-    })
-    const hello = await deadline(receive(conn), 9000)
+    await deadline(
+      send(conn, {
+        invite,
+        pass,
+        discover: true,
+        push: true,
+        label:
+          label() +
+          ' ' +
+          [
+            'Mint',
+            'Olive',
+            'Sky',
+            'Coral',
+            'Peach',
+            'Lime',
+            'Amber',
+            'Lilac',
+            'Ocean',
+            'Berry',
+            'Iris',
+            'Rose',
+            'Indigo',
+            'Gold',
+            'Teal',
+            'Pearl',
+          ][parseInt(saved.client.slice(0, 1), 16)],
+      }),
+      5000
+    )
+    const hello = await deadline(receive(conn), 6000)
     if (hello.status === 403) revoked()
     if (hello.status !== 200) throw Error('Unavailable')
     invite = pass = undefined
@@ -252,17 +286,24 @@ async function connect() {
     throw e
   }
 }
-async function deadline(p, ms) {
-  let timer
+async function deadline(p, ms, closeLate = false) {
+  const { signal } = lifecycle
+  let timer, cancel
   try {
     return await Promise.race([
       p,
       new Promise((_, fail) => {
+        cancel = () => fail(Error('Disconnected'))
+        signal.addEventListener('abort', cancel, { once: true })
         timer = setTimeout(() => fail(Error('Timeout')), ms)
       }),
     ])
+  } catch (e) {
+    if (closeLate) void p.then((resource) => resource.close()).catch(() => {})
+    throw e
   } finally {
     clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
   }
 }
 async function invoke(path, body, file) {
@@ -290,10 +331,10 @@ async function invoke(path, body, file) {
         },
         bytes
       ),
-      bytes?.length > 1000000 || file ? 145000 : 35000
+      path === 'state' ? 7500 : bytes?.length > 1000000 || file ? 145000 : 35000
     )
   } catch (e) {
-    disconnect()
+    resetTransport()
     if (e?.status) throw e
     throw Error('אין חיבור ל־Genie Link. בדקו שהמחשב המארח פעיל.')
   }
@@ -339,9 +380,12 @@ async function invoke(path, body, file) {
 }
 export async function remote(path, body, file) {
   if (path === 'export' || path === 'sources') return standalone(path, body)
-  await discovery
+  await discover()
   if (!linked() || (waiting && path !== 'state')) return standalone(path, body)
-  const next = tail.then(() => invoke(path, body, file))
+  const next = tail.then(() => {
+    if (blocked) return standalone(path, body)
+    return invoke(path, body, file)
+  })
   tail = next.catch(() => {})
   return next
 }

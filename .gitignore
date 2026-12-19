@@ -16,6 +16,7 @@ test-results/
 *.stl
 !samples/*.stl
 research/vehicles/full*.json
+research/vehicles/full*.json.gz
 
 __pycache__/
 *.pyc

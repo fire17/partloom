@@ -11,7 +11,11 @@ function cars(query) {
   if (!catalog) {
     const read = (file) => JSON.parse(readFileSync('research/vehicles/' + file + '.json')).vehicles
     const sample = read('sample')
-    const all = existsSync('research/vehicles/full.json') ? read('full').concat(sample) : sample
+    const all = existsSync('research/vehicles/full.json')
+      ? read('full').concat(sample)
+      : existsSync('research/vehicles/full.json.gz')
+        ? JSON.parse(gunzipSync(readFileSync('research/vehicles/full.json.gz'))).vehicles.concat(sample)
+        : sample
     const seen = new Set()
     catalog = all
       .filter((v) => !seen.has(v.id) && seen.add(v.id))

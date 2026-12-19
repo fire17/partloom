@@ -74,7 +74,11 @@ export function setupLink(sync) {
       if (g) renderMembers()
       else if (s) close()
     }
-    if (joined && $('#dialog').open && $('#waiting')) close()
+    // The user may have opened this dialog while the first dial was pending.
+    if ($('#dialog').open && g?.link && ($('#retryLink') || $('#waiting'))) {
+      close()
+      if (!joined) toast('Genie Link מחובר')
+    }
   }
   status()
   async function change(action, target, label) {

@@ -20,7 +20,9 @@ export async function buildWorker(dir) {
     '/hebrew.woff2',
     '/latin.woff2',
     ...appIcons.map((name) => '/' + name),
-    ...(dir === 'docs' ? ['/sources.json', '/vehicles.json'] : []),
+    ...(dir === 'docs'
+      ? ['/sources.json', '/vehicles.json', '/link/irohman_web.js', '/link/irohman_web_bg.wasm']
+      : []),
   ]
   const hash = createHash('sha256')
   for (const path of paths)

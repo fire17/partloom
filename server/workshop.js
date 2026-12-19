@@ -34,13 +34,23 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   link.exec(`PRAGMA busy_timeout=2000;
   CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER,role TEXT);
   CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,role TEXT,created INTEGER);`)
+  let lastArrival = 0
   const endpoint = () => {
     try {
       const data = JSON.parse(readFileSync(join(dir, 'endpoint.json'), 'utf8'))
-      if (Date.now() / 1000 - data.time < 18 && /^[a-f0-9]{64}$/.test(data.peer)) return data.peer
+      if (Date.now() / 1000 - Math.max(data.time, lastArrival) < 18 && /^[a-f0-9]{64}$/.test(data.peer))
+        return data.peer
     } catch {}
   }
   const room = createRoom(link, endpoint, broadcast)
+  // A live arrival from the local relay is direct evidence of connectivity,
+  // including when the relay could not update its discovery file on disk.
+  const visit = room.visit
+  room.visit = (...args) => {
+    const guest = visit(...args)
+    lastArrival = Date.now() / 1000
+    return guest
+  }
   const info = (owner) => ({ enabled, direct: owner && direct, link: Boolean(endpoint()), owner })
   const local = (role) => {
     if (role === 'reset') {
