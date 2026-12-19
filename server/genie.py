@@ -57,9 +57,9 @@ def call(header, payload, scope, peer):
     verb = header["method"]
     path = header["path"]
     if verb == "GET":
-        allow = r"(?:state|sources|vehicles\?q=[%a-zA-Z0-9._~!()*'+-]{0,1500}|messages/[\da-f-]{36}/(?:media|result|preview|views/[1-3])|jobs/[\da-f-]{36}/file)"
+        allow = r"(?:state|sources|vehicles\?q=[%a-zA-Z0-9._~!()*'+-]{0,1500}|messages/[\da-f-]{36}/(?:media|result|preview|program|frames/[0-7]|views/[1-3])|jobs/[\da-f-]{36}/file)"
     elif verb == "POST":
-        allow = r"(?:room|messages|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop))"
+        allow = r"(?:room|messages|cad|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop))"
     else:
         raise ValueError()
     if not re.fullmatch(allow, path):

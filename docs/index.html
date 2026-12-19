@@ -7,7 +7,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=d096fed28ac1" />
+    <link rel="stylesheet" href="/style.css?v=56bbd4956d04" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   </head>
   <body>
@@ -77,13 +77,20 @@
               <i data-i="Pentagon"></i>
             </button>
           </div>
+          <span id="codeLabel" hidden></span>
           <svg id="axes" viewBox="0 0 82 82" aria-hidden="true"></svg>
           <form id="composer">
             <button id="live" type="button" hidden aria-live="polite"></button>
             <div id="attachment" hidden></div>
             <label id="modeBox" hidden
-              ><select id="mode" aria-label="מצב בקשה">
+              ><select
+                id="mode"
+                aria-label="מצב בקשה"
+                title="Astra 6.3 · Fast לתכנון מהיר, Genie לתכנון מעמיק, Max למשימות מורכבות"
+              >
                 <option value="design">Genie</option>
+                <option value="medium">Fast</option>
+                <option value="max">Max</option>
                 <option value="thread">צ׳אט</option>
                 <option value="">תבנית</option></select
               ><i data-i="ChevronDown"></i></label
@@ -102,6 +109,14 @@
             >
               <i data-i="Paperclip"></i>
             </button>
+            <button
+              type="button"
+              id="findRefs"
+              aria-label="חיפוש תמונות וסרטוני ייחוס ברשת"
+              title="חיפוש תמונות וסרטוני ייחוס ברשת"
+            >
+              <i data-i="Images"></i>
+            </button>
             <button type="submit" class="send" aria-label="שליחת בקשה" title="שליחת בקשה">
               <i data-i="ArrowUp"></i>
             </button>
@@ -116,6 +131,103 @@
         </section>
       </div>
       <aside>
+        <section id="codeMode" aria-labelledby="codeTitle" hidden>
+          <div class="codeHead">
+            <div class="sectionTitle">
+              <h2 id="codeTitle" dir="ltr">Code Mode</h2>
+              <button id="codeBack">חזרה למודל<i data-i="X"></i></button>
+            </div>
+            <label class="codeSelect"
+              ><i data-i="Box"></i
+              ><select id="codeModel" aria-label="בחירת מודל לעריכה"></select
+              ><i data-i="ChevronDown"></i
+            ></label>
+            <div class="codeTabs" role="group" aria-label="כלי עריכה">
+              <button id="codeTune" aria-controls="codeParams">
+                <i data-i="SlidersHorizontal"></i>פרמטרים
+              </button>
+              <button id="codeEdit" aria-controls="codeBlocks">
+                <span class="codeGlyph" dir="ltr" aria-hidden="true">&lt;/&gt;</span>קוד
+              </button>
+            </div>
+          </div>
+          <div class="codeBody">
+            <div id="codeParams"></div>
+            <div id="codeBlocks" hidden>
+              <div class="codeRow">
+                <label class="codeSelect"
+                  ><select id="codeBlock" aria-label="בחירת קטע קוד"></select
+                  ><i data-i="ChevronDown"></i
+                ></label>
+                <button id="codeAdd" class="square" title="הוספת קטע" aria-label="הוספת קטע">
+                  <i data-i="Plus"></i>
+                </button>
+                <button id="codeRemove" class="square" title="הסרת קטע" aria-label="הסרת קטע">
+                  <i data-i="Trash2"></i>
+                </button>
+              </div>
+              <textarea
+                id="codeSource"
+                aria-label="נוסחאות המודל"
+                dir="ltr"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                maxlength="24000"
+                placeholder="add(box(30, 20, 4, 3), [0, 0, 2])"
+              ></textarea>
+              <div class="codeRow">
+                <button id="codeRun" class="outline" title="Ctrl / ⌘ + Enter">
+                  <i data-i="RotateCcw"></i>הרצת הקוד
+                </button>
+                <button
+                  id="codeDefaults"
+                  title="ביטול ערכי המחוונים ושימוש בערכי ברירת המחדל מהקוד"
+                  hidden
+                >
+                  ערכים מהקוד
+                </button>
+                <span dir="ltr" id="codeUnits">JavaScript · mm</span>
+              </div>
+              <details class="codeHelp">
+                <summary>נוסחאות וכלי בנייה</summary>
+                <p>
+                  קטעי הקוד רצים לפי הסדר. משתנים זמינים גם בקטעים הבאים. <bdi>param</bdi> מוסיף מחוון עם
+                  ערך התחלתי, מינימום, מקסימום וגודל צעד. שינוי ידני במחוון גובר על הערך ההתחלתי.
+                </p>
+                <pre dir="ltr">
+const h = param('height', 40, 10, 80, 1)
+add(box(36, 28, h, 4), [0, 0, h/2])
+cut(cylinder(5, h+2), [0, 0, h/2])</pre>
+                <p>לדוגמה, שמונה חורים סביב מרכז המודל</p>
+                <pre dir="ltr">
+ring(8, a =&gt; cut(cylinder(1.5, h+2),
+  [10*cos(a), 10*sin(a), h/2]))</pre>
+                <p>לעקומות ומשטחים</p>
+                <pre dir="ltr">
+bezier(p0,p1,p2,p3,n)
+spline(points,n)
+sweep(path,radius,sides)
+loft(stations,n,sides)
+extrude(points,height,twist,scale)
+revolve(points,sides,angle)
+vessel(h,(t,a)=&gt;radius,wall,base)</pre>
+              </details>
+            </div>
+          </div>
+          <div class="codeFoot">
+            <div class="codeRow">
+              <button id="codeCompare" aria-pressed="false" disabled>
+                <i data-i="Box"></i><span>הצגת המקור</span>
+              </button>
+              <button id="codeReset" disabled><i data-i="RotateCcw"></i>איפוס</button>
+            </div>
+            <div id="codeStatus" role="status" dir="auto"></div>
+            <button id="codeSave" class="primary" disabled>
+              <i data-i="Sparkles"></i>שמירה ובדיקה ב־Genie
+            </button>
+          </div>
+        </section>
         <div class="controls">
           <div class="sectionTitle">
             <h2><i data-i="SlidersHorizontal"></i>הגדרות המודל</h2>
@@ -123,6 +235,20 @@
               <i data-i="RotateCcw"></i>איפוס
             </button>
           </div>
+          <button id="openCode" class="outline" hidden aria-controls="codeMode">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.9"
+              aria-hidden="true"
+            >
+              <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14.5 4l-5 16" />
+            </svg>
+            <span dir="ltr">Code Mode</span><small>מידות ונוסחאות</small>
+          </button>
           <div id="params"></div>
           <section id="watch" hidden>
             <h3><i data-i="Sparkles"></i><span id="watchPass"></span></h3>
@@ -220,6 +346,6 @@
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=bec9585f735a"></script>
+    <script type="module" src="/main.js?v=d3229c36be7a"></script>
   </body>
 </html>

@@ -30,6 +30,111 @@ function normals(mesh) {
   cache.set(mesh, result)
   return result
 }
+// STL duplicates all three corners of every triangle. Build a compact shading
+// index once per mesh using exact positions. A crease gets separate normals on
+// its two sides. This changes neither the STL nor the original wireframe.
+const shadingMeshes = new WeakMap()
+function smoothSTL(mesh) {
+  if (shadingMeshes.has(mesh)) return shadingMeshes.get(mesh)
+  const { pos: v, faces: f } = mesh
+  const bits = new Uint32Array(v.buffer, v.byteOffset, v.length)
+  const slots = new Uint32Array(2 ** Math.ceil(Math.log2(2 * f.length)))
+  const mask = slots.length - 1
+  const positions = new Float32Array(v.length)
+  const normals = new Float32Array(v.length)
+  const first = new Float32Array(v.length)
+  const indices = new Uint32Array(f.length)
+  let count = 0
+  function corner(i, x, y, z, nx, ny, nz, weight) {
+    const k = 3 * f[i]
+    const hash =
+      Math.imul(x === 0 ? 0 : bits[k], 0x8da6b343) ^
+      Math.imul(y === 0 ? 0 : bits[k + 1], 0xd8163841) ^
+      Math.imul(z === 0 ? 0 : bits[k + 2], 0xcb1ab31f)
+    let slot = (hash ^ (hash >>> 16)) & mask
+    // Limit collisions even for adversarial or highly coincident input.
+    let j
+    for (let probe = 0; ; probe++) {
+      const ref = slots[slot]
+      if (!ref || probe === 32) {
+        indices[i] = count
+        j = 3 * count++
+        slots[slot] = count
+        positions[j] = x
+        positions[j + 1] = y
+        positions[j + 2] = z
+        first[j] = nx
+        first[j + 1] = ny
+        first[j + 2] = nz
+        break
+      }
+      j = 3 * (ref - 1)
+      if (
+        positions[j] === x &&
+        positions[j + 1] === y &&
+        positions[j + 2] === z &&
+        first[j] * nx + first[j + 1] * ny + first[j + 2] * nz > 0.8660254
+      ) {
+        indices[i] = ref - 1
+        break
+      }
+      slot = (slot + 1) & mask
+    }
+    normals[j] += nx * weight
+    normals[j + 1] += ny * weight
+    normals[j + 2] += nz * weight
+  }
+  for (let i = 0; i < f.length; i += 3) {
+    const a = f[i] * 3,
+      b = f[i + 1] * 3,
+      c = f[i + 2] * 3
+    const ax = v[a],
+      ay = v[a + 1],
+      az = v[a + 2],
+      bx = v[b],
+      by = v[b + 1],
+      bz = v[b + 2],
+      cx = v[c],
+      cy = v[c + 1],
+      cz = v[c + 2]
+    const dx = bx - ax,
+      dy = by - ay,
+      dz = bz - az,
+      ex = cx - ax,
+      ey = cy - ay,
+      ez = cz - az
+    const x = dy * ez - dz * ey,
+      y = dz * ex - dx * ez,
+      z = dx * ey - dy * ex
+    const area = Math.sqrt(x * x + y * y + z * z)
+    const inv = area > 0 ? 1 / area : 0,
+      nx = x * inv,
+      ny = y * inv,
+      nz = z * inv
+    // Weight by corner angle. Sliver triangles next to a boolean cut must not
+    // bias a curved wall just because there are many of them.
+    const dot = dx * ex + dy * ey + dz * ez
+    const u = Math.atan2(area, dot),
+      w = Math.atan2(area, dx * dx + dy * dy + dz * dz - dot)
+    corner(i, ax, ay, az, nx, ny, nz, u)
+    corner(i + 1, bx, by, bz, nx, ny, nz, w)
+    corner(i + 2, cx, cy, cz, nx, ny, nz, Math.PI - u - w)
+  }
+  for (let i = 0; i < count * 3; i += 3) {
+    const x = normals[i],
+      y = normals[i + 1],
+      z = normals[i + 2]
+    const l = Math.sqrt(x * x + y * y + z * z) || 1
+    normals[i] = x / l
+    normals[i + 1] = y / l
+    normals[i + 2] = z / l
+  }
+  const out = { pos: positions.slice(0, count * 3), faces: indices, size: mesh.size }
+  cache.set(out, { ns: normals.slice(0, count * 3) })
+  shadingMeshes.set(mesh, out)
+  return out
+}
+
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 export const home = () => ({ yaw: 0.54, tilt: 0.34, zoom: 1, x: 0, y: 0, grid: true, wire: false })
 export function render(canvas, mesh, hex, view = home(), thumb = false, fast = false) {
@@ -38,6 +143,8 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
     H = canvas.height
   if (!W || !H) return
   ctx?.clearRect(0, 0, W, H)
+  const imported = mesh.pos.length === mesh.faces.length * 3
+  if (imported) mesh = smoothSTL(mesh)
   const { pos, faces, size } = mesh,
     { yaw, tilt, zoom } = view
   const c = Math.cos(yaw),
@@ -135,8 +242,11 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
     const rim = clamp(0.87 * nx + 0.38 * ny - 0.22 * nz, 0, 1)
     const spec = clamp(-0.365 * nx + 0.36 * ny + 0.862 * nz, 0, 1)
     const ao = 0.75 + 0.25 * clamp(nz * 1.4 + 0.25, 0, 1)
-    light[j] = (0.37 + 0.12 * ny + 0.68 * key + 0.41 * rim * rim) * ao
-    light[j + 1] = Math.pow(spec, 16) * 40 + Math.pow(rim, 5) * 65 + Math.pow(1 - Math.abs(nz), 4) * 16
+    const spec4 = spec * spec * spec * spec,
+      rim2 = rim * rim,
+      edge2 = (1 - Math.abs(nz)) ** 2
+    light[j] = (0.37 + 0.12 * ny + 0.68 * key + 0.41 * rim2) * ao
+    light[j + 1] = spec4 * spec4 * spec4 * spec4 * 40 + rim2 * rim2 * rim * 65 + edge2 * edge2 * 16
   }
   for (let i = 0; i < pts.length; i += 3) {
     pts[i] = pts[i] * scale + ox - L
@@ -145,7 +255,6 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
   }
   const tmp = light.length - 2
   // Rasterize only front faces on closed solids. Imported triangle soups may be two-sided.
-  const imported = pos.length === faces.length * 3
   for (let i = 0; i < faces.length; i += 3) {
     const a = faces[i] * 3,
       b = faces[i + 1] * 3,
@@ -209,13 +318,41 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
         light[tmp + 1] = next
       }
     }
+    const border = view.wire ? Math.abs(inv) * clamp(W / 1750, 0.47, 1) : 0
+    const wa = border * Math.sqrt(ex * ex + ey * ey),
+      wb = border * Math.sqrt(dx * dx + dy * dy),
+      wc = border * Math.sqrt((ex - dx) ** 2 + (ey - dy) ** 2)
     const za = pos[a + 2],
       zb = pos[b + 2] - za,
       zc = pos[d + 2] - za
+    // Boolean cuts generate long slivers. Clip each scan line to its three
+    // barycentric half-planes instead of scanning a mostly empty rectangle.
+    const clip = r - l > 18 && (r - l) * (bot - t) > 3 * Math.abs(det)
+    const df = -du - dv
     for (let y = t; y <= bot; y++) {
       let p = (l + 0.5 - ax) * du - (y + 0.5 - ay) * ex * inv,
         q = (l + 0.5 - ax) * dv + (y + 0.5 - ay) * dx * inv
-      for (let x = l, j = y * width + l; x <= r; x++, j++, p += du, q += dv) {
+      let start = l,
+        end = r
+      if (clip) {
+        let left = 0,
+          right = r - l
+        const px = (-0.000011 - p) / du,
+          qx = (-0.000011 - q) / dv,
+          fx = (p + q - 1.000011) / df
+        if (du > 0) left = Math.max(left, px)
+        else if (du < 0) right = Math.min(right, px)
+        if (dv > 0) left = Math.max(left, qx)
+        else if (dv < 0) right = Math.min(right, qx)
+        if (df > 0) left = Math.max(left, fx)
+        else if (df < 0) right = Math.min(right, fx)
+        if (left > right) continue
+        start += Math.ceil(left)
+        end = l + Math.floor(right)
+        p += du * (start - l)
+        q += dv * (start - l)
+      }
+      for (let x = start, j = y * width + start; x <= end; x++, j++, p += du, q += dv) {
         if (p < -0.00001 || q < -0.00001 || p + q > 1.00001) continue
         const z = az + dz * p + ez * q
         if (z < depth[j]) continue
@@ -223,12 +360,14 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
         const f = 1 - p - q,
           h = za + p * zb + q * zc
         let k = (la * f + lb * p + lc * q) * (0.87 + 0.13 * Math.min(1, (h / size[2]) * 3))
-        if (!thumb && z < 0 && h > size[2] * 0.6)
-          k *= 0.46 + 0.53 * clamp(1 + z / (size[0] * 0.42), 0, 1)
+        if (z < 0)
+          k *=
+            1 -
+            0.28 * clamp((-z / Math.max(size[0], size[1])) * 2, 0, 1) * clamp((h / size[2]) * 2, 0, 1)
         let shine = sa * f + sb * p + sc * q
         if (!thumb && !fast)
           shine += (((x * 19 + y * 7 + x * y * 13) % 17) - 8) * 0.38 + Math.sin(h * 17) * 2.2
-        if (view.wire && Math.min(p, q, f) < 0.055) {
+        if (view.wire && (p < wa || q < wb || f < wc)) {
           k *= 0.22
           shine = 5
         }
@@ -240,22 +379,28 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       }
     }
   }
-  if (!ctx || (imported && !fast && !thumb && (Math.abs(u) < 0.01 || Math.abs(v) < 0.01))) {
-    // Contact shadows make recesses and steps legible in orthogonal inspection views.
+  if (!fast && imported && !view.wire) {
+    // Opposing samples cancel the slope of planar faces. Only a step or a
+    // recess casts a contact shadow. This pass is skipped during camera moves.
+    // Depth is in mm. Translate the pixel radius to the same scale so a tiny
+    // component has the same definition as a large model at the same zoom.
+    const thresholdPerPixel = 2.5 / scale
     for (let i = 0; i < depth.length; i++) {
-      if (depth[i] === -Infinity) continue
+      const z = depth[i]
+      if (z === -Infinity) continue
       const x = i % width
-      let shade = 1
-      for (let step = 1; step <= 4; step *= 2) {
-        if (
-          (x >= step && depth[i - step] - depth[i] > step) ||
-          (x + step < width && depth[i + step] - depth[i] > step) ||
-          depth[i - width * step] - depth[i] > step ||
-          depth[i + width * step] - depth[i] > step
-        )
-          shade *= 0.82
+      let amount = 0
+      for (let step = 1; step <= 9; step *= 3) {
+        const dy = width * step
+        const threshold = 2 * z + step * thresholdPerPixel
+        if (x >= step && x + step < width && depth[i - step] + depth[i + step] > threshold) amount++
+        if (i >= dy && i + dy < depth.length && depth[i - dy] + depth[i + dy] > threshold) amount++
       }
-      for (let c = 0; c < 3; c++) data[i * 4 + c] *= shade
+      if (!amount) continue
+      const shade = 1 - 0.085 * amount
+      data[i * 4] *= shade
+      data[i * 4 + 1] *= shade
+      data[i * 4 + 2] *= shade
     }
   }
   if (ctx) ctx.putImageData(image, L, T)

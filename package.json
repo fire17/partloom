@@ -15,7 +15,7 @@
     "desk": "node scripts/desk.js",
     "check": "npm run build && npm test",
     "share": "node scripts/share.js",
-    "browser": "node test/browser.mjs",
+    "browser": "node test/browser.mjs && node test/references.mjs && node test/commons.mjs && node test/code.mjs",
     "format": "prettier --write 'web/*.{html,css,js}' 'shared/*.js' 'test/*.{js,mjs}' 'scripts/*.js' 'server/*.js' 'bridge/*.{mjs,js}'",
     "pages": "npm run build && node scripts/pages.js",
     "linked": "node scripts/linked.js"
@@ -28,6 +28,7 @@
     "prettier": "3.10.3"
   },
   "dependencies": {
-    "manifold-3d": "4.0.0"
+    "manifold-3d": "4.0.0",
+    "quickjs-emscripten": "0.32.0"
   }
 }

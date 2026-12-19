@@ -7,7 +7,12 @@ import { initRequests } from './requests.js'
 
 $$('[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)))
 $('#close').onclick = close
-let detail, preview
+let detail,
+  preview,
+  codeMesh,
+  renameCode,
+  editingCode = false,
+  downloading = false
 let page = 'studio',
   model,
   p,
@@ -101,8 +106,16 @@ function draw(fast = false) {
       canvas.width = width
       canvas.height = height
     }
-    if (!preview && !fast && mesh.fluted && !invalid) detail ??= generate(model.id, p, 'detail')
-    render(canvas, preview || (fast ? mesh : detail || mesh), colors[color], view, false, fast)
+    if (!preview && !editingCode && !fast && mesh.fluted && !invalid)
+      detail ??= generate(model.id, p, 'detail')
+    render(
+      canvas,
+      preview || codeMesh || (fast ? mesh : detail || mesh),
+      colors[color],
+      view,
+      false,
+      fast
+    )
     axes()
   })
   if (fast) settle = setTimeout(() => draw(), 135)
@@ -255,8 +268,7 @@ function update(fast = false) {
   }
   $('#warning').textContent = invalid
   $('#warning').hidden = !invalid
-  $('#enqueue').disabled = Boolean(invalid)
-  $('#download').disabled = Boolean(invalid) && !source
+  lockActions()
 }
 function fields() {
   $('#params').innerHTML = Object.entries(model.params)
@@ -313,13 +325,28 @@ function fields() {
     }
   }
 }
+function lockActions() {
+  const blocked = editingCode || !!preview
+  $('#download').disabled = blocked || downloading || (!!invalid && !source)
+  $('#enqueue').disabled = blocked || !!invalid
+}
+function codeView(data, title, rename) {
+  editingCode = !!title
+  renameCode = rename
+  codeMesh = data
+  $('#studio').classList.toggle('editingCode', editingCode)
+  canvas.hidden = editingCode && !data
+  $('#modelName').textContent = title || name
+  $('#dims').textContent = canvas.hidden ? '' : mm((codeMesh || mesh).size)
+  lockActions()
+  draw()
+}
 function showPreview(data, title) {
   preview = data
   $('#studio').classList.toggle('previewing', !!preview)
   $('#modelName').textContent = preview ? title : name
   $('#dims').textContent = mm((preview || mesh).size)
-  $('#download').disabled = !!preview || (!!invalid && !source)
-  $('#enqueue').disabled = !!preview || !!invalid
+  lockActions()
   draw(!!preview)
 }
 function select(m, draft = null, file = null, preserveView = false) {
@@ -343,16 +370,22 @@ function select(m, draft = null, file = null, preserveView = false) {
 }
 $('#reset').onclick = () => select(model, null, source)
 $('#rename').onclick = () => {
+  const editTitle = renameCode
+  const currentTitle = $('#modelName').textContent
   modal(
     'שינוי שם המודל',
     '<form id="renameForm"><input class="editor" required maxlength="75" aria-label="שם" value="' +
-      esc(name) +
+      esc(currentTitle) +
       '"><button class="primary">שמירה</button></form>'
   )
   $('#renameForm').onsubmit = (e) => {
     e.preventDefault()
-    name = e.target.elements[0].value.trim() || model.name
-    $('#modelName').textContent = name
+    const next = e.target.elements[0].value.trim()
+    if (editTitle) editTitle(next || currentTitle)
+    else {
+      name = next || model.name
+      $('#modelName').textContent = name
+    }
     close()
   }
 }
@@ -396,7 +429,7 @@ document.ondragover = (e) => e.preventDefault()
 document.ondrop = (e) => {
   e.preventDefault()
   const f = e.dataTransfer.files[0]
-  if (f) openFile(f)
+  if (f && /\.stl$/i.test(f.name)) openFile(f)
 }
 function draft() {
   if (source || invalid) return null
@@ -415,8 +448,9 @@ async function prepare(action) {
   return api(action, body, action === 'export')
 }
 $('#download').onclick = async (e) => {
-  const button = e.currentTarget
-  button.disabled = true
+  if (editingCode || preview) return
+  downloading = true
+  lockActions()
   const label = source ? 'import' : model.id
   try {
     const url = URL.createObjectURL(await prepare('export'))
@@ -428,10 +462,12 @@ $('#download').onclick = async (e) => {
   } catch (e) {
     toast(e.message)
   } finally {
-    button.disabled = false
+    downloading = false
+    lockActions()
   }
 }
 $('#enqueue').onclick = () => {
+  if (editingCode || preview) return
   modal(
     'הוספה לתור ההדפסה',
     '<h3>' +
@@ -444,7 +480,7 @@ $('#enqueue').onclick = () => {
   )
   const selected = mesh
   $('#confirmQueue').onclick = async (e) => {
-    if (preview || mesh !== selected) {
+    if (editingCode || preview || mesh !== selected) {
       close()
       return toast('המודל השתנה. בדקו את המידות ואשרו שוב.')
     }
@@ -465,7 +501,10 @@ $('#test').onclick = () => select(modelById('test'))
 $('#help').onclick = () => {
   modal(
     'עבודה בסטודיו',
-    '<h3>עיצוב לפי מידות</h3><p>גררו לסיבוב וצבטו לקירוב. במחשב אפשר להזיז עם Shift וגרירה. לחיצה כפולה מאפסת את המצלמה.</p><p>נסו לכתוב ״אגרטל בגובה 120 בקוטר 85 בצבע כחול״. מנגנון מקומי מציע אחת מתשע תבניות. בדקו את הערכים שהתקבלו.</p><h3>שחזור חלק</h3><p>צלמו מלפנים, מהצד ומאחור עם סרגל במישור החלק. כתבו את המרחקים בין מרכזי החורים ואת עובי הדופן. סרטון נשמר לבדיקת הסדנה. אין שחזור אוטומטי של מידות מדויקות.</p><h3>חיבור למדפסת</h3><p>הוראות החיבור למחשב השני נמצאות בקובץ README של הפרויקט. כשמפעילים שם את הגשר, מצב החיבור מתעדכן בתור. הבדיקה הפיזית נעשית ב־Bambu Studio.</p><button id="helpTest" class="primary">פתיחת דיסק בדיקה</button>'
+    '<h3>עיצוב לפי מידות</h3><p>גררו לסיבוב וצבטו לקירוב. במחשב אפשר להזיז עם Shift וגרירה. לחיצה כפולה מאפסת את המצלמה.</p><p>נסו לכתוב ״אגרטל בגובה 120 מ״מ ובקוטר 85 מ״מ עם פסים מתפתלים״. כשהחיבור ל־Genie פעיל, הבנייה והבדיקה מוצגות בסטודיו.</p>' +
+      '<h3 dir="ltr">Code Mode</h3><p>בחרו דוגמה או פתחו עיצוב של Genie. שנו מידות במחוונים או ערכו את הנוסחאות בלשונית הקוד. התצוגה מתעדכנת אוטומטית. השוו למקור לפני שמירה ושליחה לבדיקה כגרסה חדשה.</p>' +
+      '<h3>שחזור חלק</h3><p>צרפו תמונות או סרטון מלפנים, מהצד ומאחור עם סרגל במישור החלק. ציינו את המרחקים בין מרכזי החורים ואת עובי הדופן. תמונה עוזרת להבין את הצורה. למידות מדויקות דרושה מדידה.</p>' +
+      '<h3>חיבור למדפסת</h3><p>הוראות החיבור למחשב השני נמצאות בקובץ README של הפרויקט. כשמפעילים שם את הגשר, מצב החיבור מתעדכן בתור. הבדיקה הפיזית נעשית ב־Bambu Studio.</p><button id="helpTest" class="primary">פתיחת דיסק בדיקה</button>'
   )
   $('#helpTest').onclick = () => {
     close()
@@ -479,7 +518,7 @@ const { sync } = initRequests(
   draft,
   (d) => select(modelById(d.id), structuredClone(d)),
   openFile,
-  { showPreview, showMesh }
+  { showPreview, showMesh, codeView, originalMesh: () => source }
 )
 select(models[0])
 tiles($('#strip'), models.slice(0, 6))

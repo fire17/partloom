@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { design } from './design.js'
+import { programOf } from './program.js'
 
 const enabled = process.env.PARTLOOM_GENIE === '1'
 const direct = enabled && Boolean(process.env.PARTLOOM_THREAD_ID)
@@ -58,6 +59,7 @@ export function workshop(db, dir, broadcast, worker = design) {
           progress: JSON.parse(t.progress),
           frame: ctrl && !ctrl.signal.aborted ? ctrl.frame : undefined,
           title: ctrl?.title,
+          engine: ctrl?.engine,
         }
       : null
   }
@@ -120,7 +122,7 @@ export function workshop(db, dir, broadcast, worker = design) {
   }
   // Write the work item in the same transaction as the message. Only requests
   // still waiting for a worker can be replayed on startup.
-  function enqueue({ id, mode, parent, body, images, recheck }) {
+  function enqueue({ id, mode, parent, body, images, recheck, program, context, reasoning }) {
     const prev = parent && query('SELECT * FROM tasks WHERE id=?').get(parent)
     const previous = prev?.plan ? JSON.parse(prev.plan) : null
     const queued = { stage: 'queued', label: body.slice(0, 120) || 'תמונת ייחוס', time: Date.now() }
@@ -134,7 +136,7 @@ export function workshop(db, dir, broadcast, worker = design) {
     query('INSERT INTO waiting VALUES(?,?,?)').run(
       id,
       mode,
-      serialize({ body, images, previous, recheck })
+      serialize({ body, images, previous, recheck, program, context, reasoning })
     )
     queueMicrotask(dispatch)
   }
@@ -160,15 +162,16 @@ export function workshop(db, dir, broadcast, worker = design) {
     }
   }
   dispatch()
-  async function start({ id, mode, body, images, previous, recheck }) {
+  async function start({ id, mode, body, images, previous, recheck, program, context, reasoning }) {
     const ctrl = new AbortController()
     ctrl.mode = mode
     active.set(id, ctrl)
     const signal = ctrl.signal
-    const timeout = setTimeout(() => ctrl.abort('timeout'), mode === 'thread' ? 3600000 : 180000)
+    const timeout = setTimeout(() => ctrl.abort('timeout'), mode === 'thread' ? 3600000 : 480000)
     const emit = (event) => {
       if (!signal.aborted) {
-        const { title, ...progress } = event
+        const { title, engine, ...progress } = event
+        if (engine) ctrl.engine = engine
         if (title) ctrl.title = title
         update(id, progress)
       }
@@ -181,7 +184,17 @@ export function workshop(db, dir, broadcast, worker = design) {
         ctrl.bytes = bytes
         ctrl.frame = (ctrl.frame || 0) + 1
       }
-      const { plan, built, reports, sheets, accepted } = await worker({
+      const previousSheet =
+        previous && !recheck && !program
+          ? query(
+              'SELECT png FROM sheets WHERE id=(SELECT parent FROM tasks WHERE id=?) ORDER BY pass DESC LIMIT 1'
+            ).get(id)?.png
+          : undefined
+      const { plan, built, reports, sheets, accepted, engine } = await worker({
+        previousSheet,
+        program,
+        context,
+        reasoning,
         body,
         previous,
         recheck,
@@ -193,7 +206,7 @@ export function workshop(db, dir, broadcast, worker = design) {
       signal.throwIfAborted()
       if (!plan.operations.length) {
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
-        update(id, { stage: 'answered', label: plan.title, done: 1, total: 1 }, true)
+        update(id, { stage: 'answered', engine, label: plan.title, done: 1, total: 1 }, true)
         return
       }
       if (!built?.sheet || !reports?.length) throw Error('Missing visual review')
@@ -204,13 +217,19 @@ export function workshop(db, dir, broadcast, worker = design) {
         query('INSERT OR REPLACE INTO results VALUES(?,?)').run(id, built.bytes)
         for (const { pass, png } of sheets)
           query('INSERT OR REPLACE INTO sheets VALUES(?,?,?)').run(id, pass, png)
-        query('UPDATE tasks SET plan=? WHERE id=?').run(JSON.stringify(plan), id)
+        query('UPDATE tasks SET plan=? WHERE id=?').run(
+          JSON.stringify({ ...plan, params: built.params }),
+          id
+        )
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
         update(
           id,
           {
             stage: accepted ? 'ready' : 'draft',
             reports,
+            engine,
+            instances: built.instances,
+            metrics: built.metrics,
             label: plan.title.slice(0, 110),
             done: count,
             total: count,
@@ -233,9 +252,11 @@ export function workshop(db, dir, broadcast, worker = design) {
           {
             stage: 'error',
             label:
-              mode === 'thread'
-                ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
-                : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
+              e.message === 'Astra 6.3 unavailable'
+                ? 'Astra 6.3 אינו זמין. הבקשה נעצרה.'
+                : mode === 'thread'
+                  ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
+                  : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
           },
           true
         )
@@ -254,6 +275,12 @@ export function workshop(db, dir, broadcast, worker = design) {
     local,
     cancel,
     isPrivate,
+    program(id) {
+      const t = query("SELECT plan FROM tasks WHERE id=? AND mode='design'").get(id)
+      if (!t?.plan) return null
+      const { title, operations, params = [], values } = programOf(JSON.parse(t.plan))
+      return { title, operations, params, values }
+    },
     preview(id) {
       const ctrl = active.get(id)
       return ctrl && !ctrl.signal.aborted && ctrl.frame ? ctrl.bytes : null

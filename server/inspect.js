@@ -1,7 +1,7 @@
 // One design session. Each change must pass the solid checks and be seen again.
 // Edits address the original array, so unchanged features need no new tokens.
 const limit = 3
-function revise(plan, edits) {
+export function revise(plan, edits) {
   const operations = plan.operations.slice()
   let boundary = operations.length + 1
   for (const { index, remove, insert } of [...edits].sort((a, b) => b.index - a.index)) {
@@ -51,15 +51,38 @@ export async function inspect(initial, { build, review, update, signal }) {
     }
     signal.throwIfAborted()
     const stage = built ? 'reviewing' : 'repairing'
-    const measured = built && { mm: built.size, volume: built.volume, triangles: built.triangles }
-    update({ stage, pass, label: built ? plan.title.slice(0, 100) + ' · 4 זוויות' : failure.error })
+    const measured = built && {
+      mm: built.size,
+      volume: built.volume,
+      triangles: built.triangles,
+      instances: built.instances,
+      ...built.metrics,
+    }
+    update({
+      stage,
+      pass,
+      label: built
+        ? plan.title.slice(0, 100) + (measured.cameras?.length ? ' · 6 זוויות' : ' · 4 זוויות')
+        : failure.error,
+    })
     const answer = await review({ pass, canEdit: pass < limit, measured, failure, plan }, built)
     signal.throwIfAborted()
     const note = answer.note.trim().slice(0, 500)
     if (!note) throw Error('Missing review')
     if (built) {
-      const accepted = answer.decision === 'accept' && !answer.edits.length
-      reports.push({ pass, note, accepted })
+      const missed = built.metrics?.probes?.filter((p) => p.pass === false) || []
+      const accepted = answer.decision === 'accept' && !answer.edits.length && !missed.length
+      reports.push({
+        pass,
+        cameras: measured.cameras,
+        note: missed.length
+          ? (
+              'חריגה במדידה · ' +
+              missed.map((p) => p.label + ' ' + p.materialMm + ' / ' + p.target + ' mm').join(', ')
+            ).slice(0, 480)
+          : note,
+        accepted,
+      })
       sheets.push({ pass, png: built.sheet })
       fallback = {
         plan: { ...plan, reply: answer.reply.trim() || note },

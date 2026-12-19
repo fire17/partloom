@@ -5,11 +5,23 @@ export function seeViews(m) {
   const reports = m.task.progress.reports
   modal(
     'בדיקה חזותית · גרסה ' + m.task.revision,
-    '<img id="sheet" alt="שני מבטים אלכסוניים, מבט על ומבט קדמי של המודל"><div class="buttons" id="passes"></div><p id="viewNote" class="finding" dir="auto"></p>'
+    '<div id="sheetView"><img id="sheet" role="button" tabindex="0" aria-pressed="false" title="הגדלת התצוגה" alt="שני מבטים אלכסוניים, מבט על ומבט קדמי של המודל"></div><div class="buttons" id="passes"></div><p id="viewNote" class="finding" dir="auto"></p>'
   )
   const sheet = $('#sheet'),
     buttons = $('#passes'),
     note = $('#viewNote')
+  function zoom(active) {
+    sheet.setAttribute('aria-pressed', String(active))
+    sheet.title = active ? 'הקטנת התצוגה' : 'הגדלת התצוגה'
+    sheet.parentNode.classList.toggle('full', active)
+  }
+  sheet.onclick = () => zoom(sheet.getAttribute('aria-pressed') !== 'true')
+  sheet.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      sheet.click()
+    }
+  }
   const urls = new Map()
   $('#dialog').addEventListener(
     'close',
@@ -25,7 +37,8 @@ export function seeViews(m) {
     btn.textContent = 'סבב ' + pass + ' · ' + (r.accepted ? 'הבדיקה עברה' : 'נדרש שיפור')
     btn.onclick = async () => {
       for (const b of buttons.children) b.setAttribute('aria-pressed', String(b === btn))
-      note.textContent = r.note
+      note.textContent =
+        r.note + (r.cameras?.length ? ' · ' + r.cameras.map((c) => c.label).join(' · ') : '')
       sheet.removeAttribute('src')
       try {
         if (!urls.has(pass)) {
@@ -33,7 +46,12 @@ export function seeViews(m) {
           if (!sheet.isConnected || !$('#dialog').open) return
           if (!urls.has(pass)) urls.set(pass, URL.createObjectURL(file))
         }
-        if (btn.getAttribute('aria-pressed') === 'true') sheet.src = urls.get(pass)
+        if (btn.getAttribute('aria-pressed') === 'true') {
+          sheet.src = urls.get(pass)
+          sheet.alt = r.cameras?.length
+            ? 'שישה מבטים כולל ' + r.cameras.map((c) => c.label).join(' ו־')
+            : 'ארבע זוויות של המודל'
+        }
       } catch (e) {
         toast(e.message)
       }
@@ -45,7 +63,11 @@ export function seeViews(m) {
 
 async function readFrame(id, final) {
   const file = await api('messages/' + id + (final ? '/result' : '/preview'), null, true)
-  const buf = final
+  return readMesh(file, !final)
+}
+
+export async function readMesh(file, compressed) {
+  const buf = !compressed
     ? await file.arrayBuffer()
     : await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const worker = new Worker('/importer.js', { type: 'module' })
@@ -68,6 +90,7 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
     fetching = false,
     shown
   function follow(token) {
+    if (token) window.dispatchEvent(new Event('studio-follow'))
     if (shown) showPreview(null)
     shown = undefined
     $('#watch').hidden = true
@@ -140,7 +163,9 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
       if (next && (next !== m || (next.hasFile && !final))) void frame(next)
     }
   }
+  let timer
   function refresh(list) {
+    clearInterval(timer)
     const previous = current()
     messages = list
     if (previous && !current()) end()
@@ -169,12 +194,27 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
       icon('Sparkles') +
       '<strong>' +
       esc(stage) +
-      '</strong><bdi>' +
+      (active.task.engine && p.stage === 'designing'
+        ? ' · Astra 6.3 ' + esc(active.task.engine.effort)
+        : '') +
+      '<time aria-hidden="true" dir="ltr"></time></strong><bdi>' +
       esc(p.label) +
+      (p.instances ? ' · ' + Number(p.instances) + ' פעולות' : '') +
       '</bdi><progress aria-label="התקדמות" max="100" ' +
       (value === null ? '' : 'value="' + value + '"') +
       '></progress>' +
       icon('ChevronLeft')
+    // Unknown model time stays indeterminate. Display actual elapsed run time
+    // even before the first complete code block arrives.
+    const clock = live.querySelector('time')
+    const tick = () => {
+      const seconds = Math.max(0, Math.floor((Date.now() - active.created) / 1000))
+      clock.textContent = Number.isFinite(seconds)
+        ? ' ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+        : ''
+    }
+    tick()
+    timer = setInterval(tick, 1000)
     live.onclick = () => {
       if (!mine && active.task.mode === 'design') return follow(active.id)
       modal('Genie', '<div id="liveDetails">' + activity(active) + '</div>')
@@ -193,5 +233,5 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
   }
   window.addEventListener('hashchange', openLink)
   openLink()
-  return { follow, refresh }
+  return { follow, refresh, detach: end }
 }

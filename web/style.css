@@ -1709,3 +1709,545 @@ dialog form label input {
 .previewing .tile.active:after {
   display: none;
 }
+/* Formula editing keeps the studio viewport and its camera in place. */
+#openCode {
+  margin-top: 18px;
+  justify-content: start;
+  padding-inline: 12px;
+  gap: 8px;
+  font-weight: 630;
+}
+#openCode svg,
+.codeGlyph {
+  color: var(--orange);
+}
+#openCode small {
+  margin-inline-start: auto;
+  font-size: 0.86rem;
+  font-weight: 450;
+  color: #c1c4ce;
+}
+.designEngine {
+  text-align: right;
+  color: #c6c9d2;
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+  margin-block: 5px;
+}
+.previewing #openCode,
+.editingCode :is(.controls, .actions, .shelf, #composer) {
+  display: none;
+}
+.editingCode .scene {
+  inset: 8% 0 4%;
+}
+#codeLabel {
+  position: absolute;
+  bottom: 23px;
+  left: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #1b1c20e6;
+  color: #dde0e7;
+  font-size: 0.86rem;
+  pointer-events: none;
+}
+#codeLabel:before,
+#codeStatus:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #61d6a1;
+  flex: none;
+}
+:is(#codeLabel, #codeStatus)[data-state='busy']:before,
+#codeLabel[data-state='warn']:before {
+  background: var(--orange);
+}
+:is(#codeLabel, #codeStatus)[data-state='error']:before {
+  background: #ff8a79;
+}
+#codeMode {
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  --codePad: clamp(16px, 1.75vw, 26px);
+}
+.codeHead,
+.codeFoot,
+.codeBody {
+  padding-inline: var(--codePad);
+  min-width: 0;
+}
+.codeHead {
+  padding-top: 20px;
+}
+#codeBack {
+  padding: 6px 0;
+}
+.codeHead .sectionTitle {
+  margin-bottom: 14px;
+}
+.codeSelect,
+.codeRow,
+.codeTabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.codeSelect {
+  height: 42px;
+  position: relative;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid #3d3f46;
+  min-width: 0;
+  padding-inline: 11px;
+  flex: 1;
+}
+.codeSelect select {
+  position: absolute;
+  inset: 0;
+  padding-inline: 40px 30px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.codeSelect svg:last-child {
+  width: 15px;
+  color: var(--soft);
+  margin-inline-start: auto;
+}
+.codeSelect:hover {
+  border-color: #60626a;
+}
+.codeTabs {
+  border-bottom: 1px solid var(--line);
+  height: 56px;
+  margin-top: 7px;
+  gap: 22px;
+}
+.codeTabs button {
+  position: relative;
+  height: 100%;
+  color: #b7bac3;
+  font-weight: 600;
+  gap: 7px;
+}
+.codeGlyph {
+  font:
+    600 14px ui-monospace,
+    monospace;
+  letter-spacing: -0.08em;
+  color: inherit;
+}
+#codeMode svg {
+  width: 17px;
+}
+.codeTabs button[aria-pressed='true'] {
+  color: var(--orange);
+}
+.codeTabs button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: var(--orange);
+  width: 100%;
+  border-radius: 2px;
+}
+.codeBody {
+  padding-block: 20px 25px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+#codeParams {
+  display: grid;
+  gap: 17px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#codeParams .value {
+  width: 92px;
+}
+#codeParams .value input {
+  width: 100%;
+  font-weight: 560;
+  text-align: center;
+}
+#codeParams label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.97rem;
+  color: #e2e5ec;
+}
+#codeParams input[type='range'] {
+  margin-top: 6px;
+  height: 22px;
+  margin-bottom: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 4px;
+}
+#codeParams input:invalid {
+  color: #ffa295;
+}
+.codeRow {
+  justify-content: space-between;
+  color: #bcc1cb;
+  font-size: 0.9rem;
+}
+.codeRow button {
+  gap: 6px;
+}
+.codeRow button:disabled {
+  cursor: default;
+}
+.codeRow .square {
+  height: 38px;
+  flex: none;
+}
+#codeBlock {
+  padding-inline-start: 12px;
+}
+#codeSource {
+  display: block;
+  border: 1px solid #40434d;
+  background: #121318;
+  color: #e8eaf1;
+  caret-color: var(--orange);
+  line-height: 1.6;
+  font:
+    13px/1.62 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  margin-block: 14px;
+  resize: vertical;
+  padding: 14px;
+  width: 100%;
+  height: clamp(180px, 33vh, 440px);
+  border-radius: 9px;
+}
+#codeRun {
+  min-height: 35px;
+  padding-inline: 11px;
+}
+#codeDefaults {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.codeHelp {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  font-size: 0.93rem;
+  color: #c0c3cc;
+  line-height: 1.6;
+}
+.codeHelp summary {
+  color: var(--text);
+  font-weight: 550;
+}
+.codeHelp pre {
+  background: #15161b;
+  border-radius: 7px;
+  padding: 11px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font:
+    12px/1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.codeHelp p {
+  margin-block: 12px 7px;
+}
+#codeProbes {
+  margin: 0 0 15px;
+  font-size: 0.91rem;
+  line-height: 1.45;
+  color: #c1c6cf;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border-radius: 9px;
+}
+#codeProbes summary {
+  padding: 10px 12px;
+  color: var(--text);
+  font-weight: 550;
+}
+#codeProbes summary span {
+  float: left;
+  color: #bfc7d4;
+  font-weight: 480;
+}
+#codeProbes summary bdi {
+  display: inline-block;
+  max-width: calc(100% - 148px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+#codeProbes table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+#codeProbes :is(td, th) {
+  padding: 8px 5px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+}
+#codeProbes th {
+  font-weight: 530;
+}
+#codeProbes th:first-child {
+  padding-right: 12px;
+  text-align: right;
+  overflow-wrap: anywhere;
+  width: 35%;
+}
+#codeProbes small {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--soft);
+}
+#codeProbes[data-result='pending'] :is(td, small) {
+  visibility: hidden;
+}
+#codeProbes[data-result='miss'] summary span,
+#codeProbes tr[data-result='miss'] td:last-child {
+  color: #ffac99;
+}
+#codeProbes[data-result='pass'] summary span,
+#codeProbes tr[data-result='pass'] td:last-child {
+  color: #89deb8;
+}
+.codeFoot {
+  padding-block: 11px max(17px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.codeFoot .codeRow button {
+  padding-block: 6px;
+}
+#codeCompare[aria-pressed='true'] {
+  color: var(--orange);
+}
+#codeStatus {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-align: start;
+  padding-block: 8px 12px;
+  font-size: 0.89rem;
+  line-height: 1.45;
+  color: #c1c6cf;
+  max-height: 6.5em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#codeStatus[data-state='error'] {
+  color: #ffad9f;
+}
+#codeSave {
+  width: 100%;
+  height: 44px;
+}
+#codeMode button:disabled {
+  cursor: default;
+}
+@media (min-width: 861px) {
+  #studio.editingCode:not(.big) {
+    grid-template-columns: minmax(0, 1fr) clamp(362px, 34vw, 550px);
+  }
+}
+@media (max-width: 860px) {
+  #studio.editingCode:not(.big) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: min(37svh, 395px) minmax(330px, 1fr);
+    height: calc(100dvh - 99px);
+  }
+  .editingCode:not(.big) .stage {
+    height: auto;
+  }
+  .editingCode .rail {
+    top: 54%;
+  }
+  .editingCode #axes {
+    bottom: 10px;
+  }
+  #studio.editingCode:not(.big) .scene {
+    inset: 15% 0 5%;
+  }
+  .editingCode .rail button {
+    height: 29px;
+  }
+  .editingCode #codeLabel {
+    bottom: 8px;
+    left: 8px;
+    font-size: 0.76rem;
+  }
+  .editingCode aside {
+    overflow: hidden;
+  }
+  .codeHead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 14px;
+    padding-top: 9px;
+  }
+  .codeHead .sectionTitle {
+    margin-bottom: 0;
+    grid-area: 1 / 2;
+  }
+  #codeTitle {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #codeBack {
+    font-size: 0.87rem;
+    gap: 5px;
+  }
+  .codeTabs {
+    grid-column: 1 / -1;
+    height: 41px;
+    margin-top: 3px;
+  }
+  .codeSelect {
+    height: 38px;
+  }
+  .codeBody {
+    padding-block: 10px 14px;
+  }
+  #codeProbes {
+    margin-bottom: 9px;
+  }
+  #codeProbes summary {
+    padding: 8px 10px;
+  }
+  #codeParams {
+    gap: 13px;
+  }
+  #codeParams .field {
+    flex-direction: row;
+    align-items: center;
+  }
+  #codeParams .value {
+    height: 34px;
+  }
+  #codeParams input[type='range']::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+  }
+  #codeSource {
+    font-size: 16px;
+    padding: 10px;
+    height: 210px;
+    margin-block: 9px;
+  }
+  .codeFoot {
+    padding-top: 5px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .codeFoot .codeRow button {
+    padding-block: 4px;
+  }
+  #codeStatus {
+    padding-block: 4px 8px;
+  }
+}
+@media (min-width: 600px) and (max-width: 860px) {
+  #codeParams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 26px;
+  }
+}
+@media (max-width: 860px) and (max-height: 720px) {
+  #studio.editingCode:not(.big) {
+    grid-template-rows: clamp(205px, 33svh, 230px) minmax(330px, 1fr);
+  }
+  .editingCode:not(.big) :is(#closer, #farther) {
+    display: none;
+  }
+  .editingCode:not(.big) .rail {
+    top: 56%;
+  }
+}
+#sheetView {
+  overflow: auto;
+  max-height: 59dvh;
+  direction: ltr;
+  border-radius: 10px;
+  background: #232323;
+}
+#sheet {
+  cursor: zoom-in;
+}
+#sheetView.full #sheet {
+  cursor: zoom-out;
+  max-height: none;
+  max-width: none;
+  width: max(100%, 768px);
+}
+#findRefs {
+  color: #c2c4ce;
+}
+#findRefs:hover {
+  color: white;
+}
+#idea {
+  min-width: 0;
+}
+.measurements {
+  font-size: 0.82rem;
+  margin-block: 8px;
+  color: var(--soft);
+}
+.measurements summary {
+  cursor: pointer;
+  color: var(--text);
+}
+.measurements p {
+  margin: 4px 0;
+}
+#live time {
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  font-size: 0.84em;
+  font-weight: 500;
+}
+#live strong {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  #composer #live {
+    gap: 6px;
+    padding-inline: 7px;
+    font-size: 0.78rem;
+  }
+  #composer #live svg:first-child {
+    display: none;
+  }
+  #live progress {
+    width: 16%;
+  }
+}

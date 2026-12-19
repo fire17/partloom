@@ -10,12 +10,16 @@ export function setupLink(sync) {
     mode = $('#mode')
   function hint() {
     const thread = mode.value === 'thread'
-    $('#attach').hidden = thread
+    $('#findRefs').hidden = $('#attach').hidden = thread
     if (!$('#modeBox').hidden)
       $('#idea').placeholder = thread
         ? 'הודעה לשיחה הפרטית ב־Codex'
-        : mode.value === 'design'
-          ? 'שאלו את Genie או תארו מודל עם מידות'
+        : ['design', 'medium', 'max'].includes(mode.value)
+          ? mode.value === 'max'
+            ? 'Astra 6.3 · תכנון מרבי, עשוי לקחת כמה דקות'
+            : mode.value === 'medium'
+              ? 'Astra 6.3 · תכנון מהיר'
+              : 'שאלו את Genie או תארו מודל עם מידות'
           : 'בחרו תבנית ומידות'
   }
   mode.onchange = hint
@@ -62,7 +66,7 @@ export function setupLink(sync) {
       initialized = false
       $('#modeBox').hidden = true
       $('#spark').hidden = false
-      $('#attach').hidden = false
+      $('#findRefs').hidden = $('#attach').hidden = false
     }
     if ($('#dialog').open && $('#roomList')) {
       if (g) renderMembers()
@@ -307,6 +311,7 @@ export function activity(m) {
   if (!t) return ''
   const p = t.progress,
     busy = running(t)
+  const engine = t.engine || p.engine
   const report = (x) =>
     '<strong>' +
     esc(labels[x.stage] + (x.pass ? ' · סבב ' + x.pass : '')) +
@@ -316,7 +321,13 @@ export function activity(m) {
   const percent = p.total ? Math.min(100, Math.floor((p.done / p.total) * 100)) : null
   return (
     '<section class="task"><div class="taskTitle"><span>' +
-    (t.mode === 'thread' ? 'Codex · צ׳אט פרטי' : 'Genie · גרסה ' + Number(t.revision)) +
+    (t.mode === 'thread'
+      ? 'Codex · צ׳אט פרטי'
+      : 'Genie · גרסה ' +
+        Number(t.revision) +
+        (engine
+          ? ' · <bdi dir="ltr">' + esc(engine.model) + ' · ' + esc(engine.effort) + '</bdi>'
+          : '')) +
     '</span><span>' +
     (percent === null ? '' : percent + '%') +
     '</span></div>' +

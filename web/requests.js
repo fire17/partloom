@@ -1,4 +1,7 @@
 import { liveStudio, seeViews } from './live.js'
+import { initCommons } from './commons.js'
+import { initReferences, showReferences } from './references.js'
+import { initCodeMode } from './code.js'
 import { outbox } from './outbox.js'
 import { hosted, linked, member } from './link.js'
 import { setupLink, activity, running } from './genie.js'
@@ -15,56 +18,15 @@ const status = {
 }
 const blank = (glyph, title, text) =>
   '<div class="empty">' + icon(glyph) + '<h2>' + title + '</h2><p>' + text + '</p></div>'
-const waitFor = (el, event) =>
-  new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error('לא ניתן לקרוא את הסרטון')), 8000)
-    el['on' + event] = () => {
-      clearTimeout(timer)
-      resolve()
-    }
-    el.onerror = () => {
-      clearTimeout(timer)
-      reject(Error('פורמט וידאו לא נתמך'))
-    }
-  })
-async function frames(file, form) {
-  const el = document.createElement('video'),
-    c = document.createElement('canvas')
-  el.muted = true
-  el.playsInline = true
-  el.preload = 'auto'
-  try {
-    const ready = waitFor(el, 'loadeddata')
-    el.src = URL.createObjectURL(file)
-    await ready
-    const scale = Math.min(1, 1100 / Math.max(el.videoWidth, el.videoHeight))
-    c.width = el.videoWidth * scale
-    c.height = el.videoHeight * scale
-    for (const f of [0.1, 0.4, 0.65, 0.9]) {
-      const seek = waitFor(el, 'seeked')
-      el.currentTime = el.duration * f
-      await seek
-      c.getContext('2d').drawImage(el, 0, 0, c.width, c.height)
-      form.append(
-        'frame',
-        await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.85)),
-        'frame.jpg'
-      )
-    }
-  } finally {
-    URL.revokeObjectURL(el.src)
-    el.removeAttribute('src')
-    el.load()
-  }
-}
 export function initRequests(navigate, page, current, open, openFile, studio) {
   let ai = false,
     last,
     events,
-    media,
     version = 0
   const showStatus = setupLink(sync)
   const outbound = outbox(sync)
+  const refs = initReferences()
+  initCommons(refs)
   let busy = false,
     poll,
     online = false,
@@ -72,9 +34,14 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   const loaded = new Map()
   let currentMessages = []
   const live = liveStudio(studio, reviewVersion, sync)
+  const code = initCodeMode(studio, sendDesign, live.detach, () =>
+    $('#review').hidden ? null : currentMessages.find((m) => m.id === $('#review').dataset.version)
+  )
   async function sendDesign(form) {
     const id = crypto.randomUUID()
     form.set('submission', id)
+    const selected = $('#mode').value
+    form.set('reasoning', ['medium', 'max'].includes(selected) ? selected : 'high')
     const result = await outbound.send(form)
     live.follow(id)
     if (page() !== 'studio') navigate('studio')
@@ -110,6 +77,41 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       button.onclick = fn
       el.querySelector('.buttons').append(button)
     }
+    if (p.engine?.model) {
+      const engine = document.createElement('div')
+      engine.className = 'designEngine'
+      engine.dir = 'ltr'
+      engine.textContent = [p.engine.model, p.engine.effort].filter(Boolean).join(' · ')
+      el.querySelector('.buttons').before(engine)
+    }
+    if (p.metrics) {
+      const checks = document.createElement('details')
+      checks.className = 'measurements'
+      const summary = document.createElement('summary')
+      summary.textContent =
+        p.triangles.toLocaleString('en-US') +
+        ' משולשים · ' +
+        p.instances +
+        ' פעולות' +
+        (p.metrics.probes?.length ? ' · ' + p.metrics.probes.length + ' מדידות' : '')
+      checks.append(summary)
+      const surface = document.createElement('p')
+      surface.textContent = 'שטח פנים ' + (p.metrics.surfaceMm2 / 100).toFixed(2) + ' סמ״ר'
+      checks.append(surface)
+      for (const probe of p.metrics.probes || []) {
+        const line = document.createElement('p')
+        line.dir = 'auto'
+        line.textContent =
+          (probe.pass == null ? '' : probe.pass ? '✓ ' : '✗ ') +
+          probe.label +
+          ' · ' +
+          probe.materialMm +
+          ' mm' +
+          (probe.target != null ? ' / ' + probe.target + ' mm' : '')
+        checks.append(line)
+      }
+      el.querySelector('.buttons').before(checks)
+    }
     if (p.reports?.length) {
       const verdict = document.createElement('p')
       const limited = p.stage === 'draft'
@@ -123,13 +125,13 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       detail.dir = 'auto'
       detail.textContent = p.reports.at(-1).note
       el.querySelector('.buttons').before(verdict, detail)
-      add('ארבע זוויות', () => seeViews(m))
+      add(p.metrics?.cameras?.length ? 'שש זוויות' : 'ארבע זוויות', () => seeViews(m))
     }
-    if (!m.mime && m.body)
+    if (m.body || m.mime)
       add(p.reports ? 'בדיקה נוספת' : 'בדיקה חזותית', async (e) => {
         const f = new FormData()
         f.set('parent', id)
-        f.set('body', m.body)
+        f.set('body', m.body || 'בדיקה נוספת מול תמונות הייחוס')
         f.set('genie', 'design')
         f.set('recheck', 'yes')
         const button = e.currentTarget
@@ -294,6 +296,13 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
                 m.id +
                 '">עצירת התכנון</button>'
               : '') +
+            (m.frameCount
+              ? '<button class="outline" data-gallery="' +
+                i +
+                '">תמונות ייחוס · ' +
+                (m.frameCount + (type === 'img' ? 1 : 0)) +
+                '</button>'
+              : '') +
             (m.mime ? '<button class="outline" data-measure="' + i + '">מדידה לפי סרגל</button>' : '') +
             (m.hasFile
               ? '<button class="primary" data-result="' +
@@ -423,6 +432,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
           }
         }
       }
+    for (const button of $$('[data-gallery]'))
+      button.onclick = () => showReferences(messages[button.dataset.gallery])
     $$('[data-measure]').forEach(
       (b) => (b.onclick = () => measure(b.closest('.message').querySelector('img,video')))
     )
@@ -500,6 +511,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       ai = s.ai
       showStatus(s)
       online = !!s.genie?.enabled
+      code.available(online)
       void outbound.refresh(online)
       busy = s.messages.some((m) => running(m.task))
       if (
@@ -546,6 +558,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         if (!last || e.status === 403) toast(e.message)
         if (e.status === 403) {
           last = null
+          code.available(false)
           showMessages([])
           showJobs([])
         }
@@ -591,44 +604,29 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       }
     }
   }
-  function attach(file) {
-    if (file?.size > 40 * 1024 ** 2) return toast('גודל הקובץ המרבי הוא 40MB')
-    media = file
-    $('#media').value = ''
-    $('#attachment').hidden = !file
-    if (file) {
-      $('#attachment').innerHTML =
-        esc(file.name) + ' <button type="button" aria-label="הסרת הקובץ">' + icon('X') + '</button>'
-      $('#attachment button').onclick = () => attach(null)
-    }
-  }
-  $('#attach').onclick = () => $('#media').click()
-  $('#media').onchange = (e) => attach(e.target.files[0])
   async function submit(useAI) {
     const form = new FormData(),
       body = $('#idea').value.trim(),
-      file = media
-    const mode = $('#mode').value
+      file = refs.file
+    const selected = $('#mode').value,
+      mode = ['medium', 'max'].includes(selected) ? 'design' : selected
     if (mode === 'thread' && file) return toast('הצ׳אט מקבל טקסט בלבד. הסירו את הקובץ או בחרו Genie.')
     if (mode && !online && !member()) return toast('ממתין לחיבור ל־Genie Link')
     if (mode) form.set('genie', mode)
     form.set('body', body)
-    if (file) form.set('media', file)
     $('.send').disabled = true
     try {
-      if (useAI || mode === 'design') {
-        if (useAI) form.set('ai', 'yes')
-        if (file?.type.startsWith('video/')) await frames(file, form)
-      }
+      if (useAI) form.set('ai', 'yes')
+      if (file) await refs.append(form)
       if (mode === 'design') {
         await sendDesign(form)
         $('#idea').value = ''
-        attach(null)
+        refs.clear()
         return
       }
       const { draft, stored } = mode ? await outbound.send(form) : await api('messages', form)
       $('#idea').value = ''
-      attach(null)
+      refs.clear()
       if (stored) {
         navigate('requests')
         return
@@ -649,7 +647,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   }
   $('#composer').onsubmit = async (e) => {
     e.preventDefault()
-    if (!$('#idea').value.trim() && !media) {
+    if (!$('#idea').value.trim() && !refs.file) {
       toast('כתבו מה ליצור או צרפו קובץ')
       return
     }
@@ -664,7 +662,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     if (!ai || $('#mode').value) return submit(false)
     modal(
       'אופן הטיפול בבקשה',
-      '<p>אפשר לשמור בסדנה בלבד או לשלוח לניתוח ב־OpenAI. ניתוח חיצוני כרוך בעלות וכולל את הטקסט ואת התמונה או ארבעה פריימים מהסרטון.</p><button id="local" class="primary">שמירה בסדנה בלבד</button><button id="ai" class="plain">שליחה לניתוח חיצוני</button>'
+      '<p>אפשר לשמור בסדנה בלבד או לשלוח לניתוח ב־OpenAI. ניתוח חיצוני כרוך בעלות וכולל את הטקסט ועד שמונה תמונות או פריימים נבחרים מהסרטון.</p><button id="local" class="primary">שמירה בסדנה בלבד</button><button id="ai" class="plain">שליחה לניתוח חיצוני</button>'
     )
     $('#local').onclick = () => {
       close()

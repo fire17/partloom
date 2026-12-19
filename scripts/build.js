@@ -6,6 +6,14 @@ import { defaults, modelById } from '../shared/models.js'
 mkdirSync('dist', { recursive: true })
 for (const file of ['index.html', 'style.css', 'icon.svg', 'app.webmanifest'])
   copyFileSync('web/' + file, 'dist/' + file)
+writeFileSync(
+  'dist/style.css',
+  readFileSync('web/style.css', 'utf8') +
+    '\n' +
+    readFileSync('web/references.css', 'utf8') +
+    '\n' +
+    readFileSync('web/commons.css', 'utf8')
+)
 for (const subset of ['latin', 'hebrew'])
   copyFileSync(
     'node_modules/@fontsource-variable/heebo/files/heebo-' + subset + '-wght-normal.woff2',

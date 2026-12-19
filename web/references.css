@@ -1,0 +1,156 @@
+#composer #attachment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  bottom: calc(100% + 9px);
+  right: 0;
+  background: #222328f7;
+  border: 1px solid #45464d;
+  box-shadow: 0 4px 12px #08090b5c;
+  border-radius: 14px;
+  padding: 4px 8px 4px 5px;
+  width: max-content;
+  max-width: 100%;
+  font-size: 0.89rem;
+}
+#attachment progress {
+  width: 70px;
+  height: 7px;
+  accent-color: var(--orange);
+}
+#attachment .ref-strip {
+  display: flex;
+  gap: 5px;
+  padding: 4px 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#attachment .ref-strip > div {
+  position: relative;
+  flex: none;
+}
+#composer #attachment .ref-pick {
+  display: block;
+  height: 48px;
+  width: 48px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #17181c;
+}
+.ref-pick img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ref-pick[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--orange);
+}
+.ref-pick svg {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  color: #21150e;
+  background: var(--orange);
+  padding: 2px;
+  height: 16px;
+  width: 16px;
+  stroke-width: 3;
+  border-radius: 6px 0;
+}
+#composer #attachment .ref-remove {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 100%;
+  background: #141518ed;
+  border: 1px solid #686970;
+}
+.ref-remove svg {
+  width: 14px;
+  height: 14px;
+}
+#composer #attachment .ref-open {
+  width: auto;
+  min-width: max-content;
+  gap: 3px;
+}
+.ref-open svg {
+  width: 14px;
+  color: var(--orange);
+}
+#composer #attachment .ref-clear {
+  width: 30px;
+  flex: none;
+  color: var(--soft);
+}
+#composer #attachment .ref-clear:hover {
+  color: var(--orange);
+}
+#attachment .ref-clear svg {
+  width: 17px;
+}
+.stage:has(#attachment:not([hidden])) .scene {
+  bottom: 22%;
+}
+#dialog:has(#refGallery) {
+  width: min(94vw, 700px);
+}
+#refGallery img {
+  display: block;
+  width: 100%;
+  height: min(50dvh, 510px);
+  border-radius: 9px;
+  background: #151619;
+  object-fit: contain;
+}
+#refGallery .ref-nav {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0;
+}
+#refGallery .ref-nav button {
+  border: 1px solid var(--line);
+  color: var(--soft);
+  background: var(--surface);
+  border-radius: 8px;
+  min-width: 0;
+  width: 40px;
+  height: 38px;
+}
+#refGallery button[aria-pressed='true'] {
+  border-color: var(--orange);
+  background: #44332c;
+  color: var(--orange);
+}
+#refGallery .buttons {
+  margin-top: 12px;
+}
+#refGallery .outline {
+  font-size: 0.92rem;
+  padding-inline: 12px;
+}
+@media (max-width: 860px) {
+  .stage:has(#attachment:not([hidden])) .scene {
+    bottom: 28%;
+  }
+  .stage:has(#attachment:not([hidden])) #axes {
+    bottom: 134px;
+  }
+  #composer #attachment {
+    gap: 4px;
+  }
+  #composer #attachment .ref-remove {
+    width: 24px;
+    height: 24px;
+  }
+  #composer #attachment .ref-pick {
+    width: 50px;
+    height: 50px;
+  }
+  #dialog:has(#refGallery) {
+    padding: 16px;
+  }
+}

@@ -1,0 +1,158 @@
+#dialog:has(#commons) {
+  width: min(94vw, 820px);
+  padding: clamp(14px, 3vw, 24px);
+}
+#commonsQuery,
+#commonsFooter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#commonsQuery .editor {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block: 8px;
+  font-size: 16px;
+}
+#commons .primary {
+  margin: 0;
+  width: auto;
+  flex: none;
+  padding-inline: 18px;
+}
+#commons p,
+#commonsStatus,
+#commonsFooter small {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--soft);
+}
+#commonsStatus:not(:empty) {
+  color: var(--text);
+  margin-block: 12px;
+}
+#commonsResults {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 16px 11px;
+  max-height: min(46dvh, 470px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  margin: -5px;
+}
+#commonsResults article {
+  min-width: 0;
+}
+#commonsResults button {
+  width: 100%;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--bg);
+  text-align: start;
+}
+#commonsResults img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.46;
+  object-fit: contain;
+}
+#commonsResults bdi {
+  display: block;
+  padding: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.9rem;
+}
+#commonsResults button svg {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  color: transparent;
+  background: #151519b3;
+  border: 1px solid #ffffff88;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  padding: 3px;
+}
+#commonsResults button[aria-pressed='true'] {
+  outline: 2px solid var(--orange);
+  background: #44332c;
+}
+#commonsResults button[aria-pressed='true'] svg {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: var(--bg);
+  stroke-width: 3;
+}
+#commonsResults button[aria-pressed='true']:focus-visible {
+  outline: 2px solid white;
+}
+#commonsResults a {
+  max-width: 100%;
+  display: inline-flex;
+  gap: 6px;
+  padding: 6px;
+  font-size: 0.8rem;
+  color: var(--soft);
+}
+#commonsResults a:hover {
+  color: var(--orange);
+}
+#commonsResults a svg {
+  width: 14px;
+  height: 14px;
+}
+#commonsFooter {
+  padding-top: 14px;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+#commonsAdd:disabled {
+  cursor: default;
+}
+@media (max-width: 550px) {
+  #commonsResults {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    max-height: 39dvh;
+  }
+  #commons .primary {
+    padding-inline: 11px;
+  }
+  #commonsFooter small {
+    font-size: 0.8rem;
+  }
+}
+#commonsResults button:disabled {
+  cursor: progress;
+}
+#commonsResults button:disabled img {
+  background: linear-gradient(125deg, var(--bg), #2d2e34, var(--bg));
+}
+#commonsKind {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+#commonsKind button {
+  padding: 5px 14px;
+  color: var(--soft);
+  border-radius: 8px;
+}
+#commonsKind button[aria-pressed='true'] {
+  color: var(--orange);
+  background: #44332c;
+}
+#commonsResults small {
+  display: block;
+  color: var(--soft);
+  text-align: center;
+  padding: 0 5px 7px;
+}

@@ -1,3 +1,7 @@
+import { validatedProgram } from './program.js'
+import { buildModel } from './design.js'
+import { gzip } from 'node:zlib'
+import { promisify } from 'node:util'
 import { workshop } from './workshop.js'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
@@ -8,6 +12,8 @@ import { Worker } from 'node:worker_threads'
 import { interpret } from '../shared/models.js'
 import { suggest, aiEnabled } from './ai.js'
 
+let previews = 0
+const compress = promisify(gzip)
 const dir = process.env.PARTLOOM_DATA || '.data',
   port = Number(process.env.PORT || 4317)
 mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -33,6 +39,7 @@ const db = new DatabaseSync(join(dir, 'workspace.sqlite'))
 db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, name TEXT, created INTEGER, status TEXT, size TEXT, material TEXT, color TEXT,
  hash TEXT, file BLOB, lease TEXT, until INTEGER);
+CREATE TABLE IF NOT EXISTS frames(id TEXT,idx INTEGER,mime TEXT,data BLOB,PRIMARY KEY(id,idx));
 CREATE TABLE IF NOT EXISTS results(id TEXT PRIMARY KEY, file BLOB);
 CREATE TABLE IF NOT EXISTS receipts(key TEXT, device TEXT, id TEXT UNIQUE, author TEXT, PRIMARY KEY(key,device));
 CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, created INTEGER, body TEXT, reply TEXT, draft TEXT, mime TEXT, media BLOB);`)
@@ -75,9 +82,9 @@ async function read(req, max = 16384) {
   }
   return Buffer.concat(chunks)
 }
-async function json(req) {
+async function json(req, max) {
   try {
-    return JSON.parse(await read(req))
+    return JSON.parse(await read(req, max))
   } catch {
     throw problem(400, 'בקשת JSON לא תקינה')
   }
@@ -112,7 +119,7 @@ function state(owner, sender) {
     .all()
     .map((j) => ({ ...j, size: JSON.parse(j.size) }))
   const messages = sql(
-    'SELECT id,created,body,reply,draft,mime,(SELECT key FROM receipts WHERE receipts.id=messages.id AND device=?) AS submission,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
+    'SELECT id,created,body,reply,draft,mime,(SELECT COUNT(*) FROM frames WHERE frames.id=messages.id) AS frameCount,(SELECT key FROM receipts WHERE receipts.id=messages.id AND device=?) AS submission,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
   )
     .all(sender)
     .map((m) => ({ ...m, draft: JSON.parse(m.draft), task: genie.task(m.id) }))
@@ -186,7 +193,7 @@ async function handle(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:"
+    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://en.wikipedia.org https://he.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org; img-src 'self' blob: data: https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self' blob:"
   )
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')
@@ -316,6 +323,39 @@ async function handle(req, res) {
       references: load('parts', 'examples'),
     })
   }
+  if (post && path === '/api/cad') {
+    ensure(genie.info(owner).enabled, 'Genie Link required', 409)
+    const data = await json(req, 300000)
+    ensure(previews < 3, 'הסטודיו עסוק. נסו שוב בעוד רגע.', 429)
+    previews++
+    try {
+      const plan = validatedProgram(data)
+      const abort = new AbortController()
+      res.once('close', () => {
+        if (!res.writableFinished) abort.abort()
+      })
+      const result = await buildModel(
+        plan,
+        AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]),
+        () => {}
+      )
+      const { params, size, triangles, volume, instances, metrics } = result
+      const info = Buffer.from(JSON.stringify({ params, size, triangles, volume, instances, metrics }))
+      const len = Buffer.alloc(4)
+      len.writeUInt32LE(info.length)
+      const body = await compress(result.bytes, { level: 1 })
+      res.writeHead(200, { 'content-type': 'application/octet-stream' })
+      res.end(Buffer.concat([len, info, body]))
+      return
+    } catch (e) {
+      throw problem(
+        422,
+        (e.geometry ? '#' + (e.index + 1) + ' · ' : '') + String(e.message).slice(0, 220)
+      )
+    } finally {
+      previews--
+    }
+  }
   if (post && ['/api/export', '/api/jobs'].includes(path)) {
     const { bytes, size, name, material, color } = await design(req)
     if (path === '/api/export') return file(bytes, 'partloom')
@@ -340,12 +380,26 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|views\/[1-3])$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|program|frames\/[0-7]|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
     if (kind === 'messages') {
       ensure(owner || !genie.isPrivate(id), 'Private conversation', 403)
+      if (!post && action === 'program') {
+        const data = genie.program(id)
+        ensure(data, 'אין תוכנית למודל הזה', 404)
+        return send(data)
+      }
+      if (!post && action.startsWith('frames/')) {
+        const frame = sql('SELECT mime,data FROM frames WHERE id=? AND idx=?').get(
+          id,
+          Number(action.at(-1))
+        )
+        ensure(frame, 'תצוגה לא זמינה', 404)
+        res.writeHead(200, { 'content-type': frame.mime })
+        return res.end(frame.data)
+      }
       if (!post && (action === 'preview' || action.startsWith('views/'))) {
         const sheet = action.startsWith('views/')
         const bytes = sheet
@@ -436,6 +490,7 @@ async function handle(req, res) {
       sql('DELETE FROM tasks WHERE id=?').run(id)
       sql('DELETE FROM results WHERE id=?').run(id)
       sql('DELETE FROM sheets WHERE id=?').run(id)
+      sql('DELETE FROM frames WHERE id=?').run(id)
       sql('DELETE FROM messages WHERE id=?').run(id)
       broadcast()
       return send({ ok: true })
@@ -454,7 +509,9 @@ async function handle(req, res) {
     )
     const mode = f.get('genie'),
       parent = f.get('parent'),
-      recheck = f.get('recheck') === 'yes'
+      recheck = f.get('recheck') === 'yes',
+      reasoning = f.get('reasoning') || 'high'
+    ensure(['medium', 'high', 'max'].includes(reasoning), 'Invalid design effort')
     if (mode) {
       ensure(!useAI && genie.info(owner).enabled, 'Genie Link is not enabled', 409)
       ensure(
@@ -473,26 +530,70 @@ async function handle(req, res) {
           404
         )
     }
+    let program
+    if (f.has('program')) {
+      const raw = f.get('program')
+      ensure(
+        mode === 'design' && !media && !recheck && typeof raw === 'string' && raw.length <= 100000,
+        'Invalid CAD request'
+      )
+      try {
+        program = validatedProgram(JSON.parse(raw))
+      } catch {
+        throw problem(400, 'Invalid CAD program')
+      }
+    }
     if (recheck) {
       const original = parent && sql('SELECT body,mime FROM messages WHERE id=?').get(parent)
       ensure(
-        mode === 'design' && original && !original.mime && !media && body === original.body,
-        'נדרש עיצוב מקורי מטקסט'
+        mode === 'design' &&
+          original &&
+          !media &&
+          body === (original.body || 'בדיקה נוספת מול תמונות הייחוס'),
+        'נדרש עיצוב מקורי'
       )
     }
     ensure(!useAI || aiEnabled(), 'ניתוח חיצוני לא הוגדר')
     const id = randomUUID(),
       draft = mode ? null : interpret(body),
       bytes = media ? Buffer.from(await media.arrayBuffer()) : null
-    const images = []
-    if ((useAI || mode === 'design') && media) {
+    const images = [],
+      frames = []
+    if (media) {
       if (imageTypes.includes(media.type)) images.push({ mime: media.type, data: bytes })
-      else
-        for (const frame of f.getAll('frame').slice(0, 4)) {
-          ensure(frame instanceof File && frame.type === 'image/jpeg' && frame.size <= 2 * 1024 ** 2)
-          images.push({ mime: frame.type, data: Buffer.from(await frame.arrayBuffer()) })
-        }
-      ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
+      const extra = f.getAll('frame')
+      ensure(extra.length + images.length <= 8, 'עד שמונה תמונות ייחוס')
+      for (const frame of extra) {
+        ensure(
+          frame instanceof File &&
+            imageTypes.includes(frame.type) &&
+            frame.size > 0 &&
+            frame.size <= 2 * 1024 ** 2,
+          'תמונת ייחוס לא תקינה'
+        )
+        const item = { mime: frame.type, data: Buffer.from(await frame.arrayBuffer()) }
+        frames.push(item)
+        images.push(item)
+      }
+      if (useAI || mode === 'design') ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
+    }
+    // Keep the original design intent and the most recent reference set on revisions.
+    const context = []
+    for (let prior = parent, n = 0; prior && n < 8; n++) {
+      const row = sql(
+        "SELECT messages.id,messages.body,messages.mime,tasks.parent FROM messages JOIN tasks USING(id) WHERE messages.id=? AND tasks.mode='design'"
+      ).get(prior)
+      if (!row) break
+      context.unshift(row.body)
+      if (row.mime && !images.length) {
+        if (imageTypes.includes(row.mime))
+          images.push({
+            mime: row.mime,
+            data: sql('SELECT media FROM messages WHERE id=?').get(prior).media,
+          })
+        images.push(...sql('SELECT mime,data FROM frames WHERE id=? ORDER BY idx').all(prior))
+      }
+      prior = row.parent
     }
     const key = f.get('submission') || id
     ensure(typeof key === 'string' && /^[a-f0-9-]{36}$/.test(key), 'Invalid submission')
@@ -513,7 +614,9 @@ async function handle(req, res) {
         bytes
       )
       sql('INSERT INTO receipts VALUES(?,?,?,?)').run(key, sender, id, author)
-      if (mode) genie.enqueue({ id, mode, parent, images, body, recheck })
+      for (const [i, frame] of frames.entries())
+        sql('INSERT INTO frames VALUES(?,?,?,?)').run(id, i, frame.mime, frame.data)
+      if (mode) genie.enqueue({ id, mode, parent, images, body, recheck, program, context, reasoning })
       db.exec('COMMIT')
     } catch (error) {
       db.exec('ROLLBACK')
