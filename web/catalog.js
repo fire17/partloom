@@ -217,6 +217,7 @@ export function initCatalog(tiles, navigate) {
   $$('[data-group]').forEach(
     (b) =>
       (b.onclick = () => {
+        clearTimeout(timer)
         $$('[data-group]').forEach((t) => t.classList.toggle('selected', t === b))
         group = b.dataset.group
         query.value = ''
@@ -227,6 +228,12 @@ export function initCatalog(tiles, navigate) {
   )
   query.oninput = () => {
     clearTimeout(timer)
+    // Immediately retire stale vehicle buttons, including in-flight results.
+    // Otherwise a rapid selection can start a parts lookup for the previous car.
+    if (group === 'vehicles') {
+      ++serial
+      results.textContent = 'מחפש כלי רכב…'
+    }
     timer = setTimeout(show, 180)
   }
   return { show }

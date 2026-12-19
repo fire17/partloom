@@ -173,7 +173,9 @@ def install():
         KeepAlive=True,
         ThrottleInterval=6,
         ExitTimeOut=12,
-        ProcessType="Background",
+        # Interactive requests run CPU-bound CAD workers. Background QoS
+        # can throttle them past their wall-clock deadlines on a busy Mac.
+        ProcessType="Standard",
         EnvironmentVariables=dict(
             PATH=path,
             PARTLOOM_DATA=str(DATA),

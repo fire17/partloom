@@ -55,7 +55,7 @@ export async function inspectBase(
     })
     return await new Promise((resolve, reject) => {
       abort = () => reject(signal.reason)
-      timer = setTimeout(() => reject(Error('בדיקת קובץ STL ארכה זמן רב מדי')), format ? 21500 : 15000)
+      timer = setTimeout(() => reject(Error('בדיקת הקובץ ארכה זמן רב מדי')), format ? 50000 : 15000)
       signal?.addEventListener('abort', abort, { once: true })
       child.once('exit', () => reject(Error('בדיקת קובץ STL נעצרה')))
       child.once('error', reject)

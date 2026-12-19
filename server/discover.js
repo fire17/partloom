@@ -78,7 +78,8 @@ export async function discover(
           ? route.query
           : route.visualQuery || route.query
     const phase = isMesh ? 'searching' : 'images'
-    const timeout = AbortSignal.timeout(isMesh ? 30000 : isDrawing ? 8500 : 16000)
+    const meshBudget = route.engineering || route.cadOnly ? 75000 : 30000
+    const timeout = AbortSignal.timeout(isMesh ? meshBudget : isDrawing ? 8500 : 16000)
     const scope = AbortSignal.any([signal, timeout])
     if (signal.aborted || !query) return
     stage(

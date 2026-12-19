@@ -69,9 +69,13 @@ try {
   await p.waitForSelector('#outside .entry')
   await p.click('[data-group="vehicles"]')
   await p.fill('#query', 'corolla 2020')
-  await p.waitForSelector('#results h3:has-text("COROLLA")')
+  const vehicles = p.locator('#results .entry')
+  await p.waitForFunction(() => {
+    const titles = [...document.querySelectorAll('#results h3')]
+    return titles.length > 0 && titles.every((el) => /COROLLA.*2020/i.test(el.textContent))
+  })
   console.log('Cars', await p.textContent('#results p'))
-  await p.locator('[data-ref]').first().click()
+  await vehicles.first().locator('[data-ref]').click()
   await p.waitForSelector('[data-group="parts"].selected')
   assert.match(await p.inputValue('#query'), /COROLLA.*2020/i)
   await p.fill('#query', '67491-14111')
