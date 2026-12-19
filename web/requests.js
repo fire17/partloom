@@ -92,6 +92,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     const children = currentMessages.filter((x) => x.task?.parent === id && x.task.progress.size)
     const p = m.task.progress
     el.dataset.version = id
+    el.dataset.reference = String(!!p.source?.referenceOnly)
     el.dataset.motion = JSON.stringify({ pair: m.task.motionPair, mechanism: p.metrics?.mechanism })
     el.innerHTML =
       '<h3><bdi>' +
@@ -99,8 +100,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       '</bdi></h3><p>גרסה ' +
       Number(m.task.revision) +
       ' · ' +
-      (p.volume / 1000).toFixed(2) +
-      ' סמ״ק</p><div class="buttons"><button id="editDesign" class="outline">' +
+      (Number.isFinite(p.volume) ? (p.volume / 1000).toFixed(2) + ' סמ״ק' : 'תצוגת ייחוס') +
+      '</p><div class="buttons"><button id="editDesign" class="outline">' +
       icon('Pencil') +
       'בקשת שינוי</button></div>'
     el.querySelector('#editDesign').hidden = readOnly(m)
@@ -118,8 +119,9 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     if (readOnly(m)) {
       const note = document.createElement('p')
       note.className = 'verdict limited'
-      note.textContent =
-        'הרכבה של ' + Number(p.source.shells) + ' גופים · תצוגה והורדה בלבד. הנפח משוער.'
+      note.textContent = p.source.referenceOnly
+        ? 'תצוגת CAD · ' + (p.source.components || '') + ' רכיבים. הרשת אינה גוף סגור מאומת להדפסה.'
+        : 'הרכבה של ' + Number(p.source.shells) + ' גופים · תצוגה והורדה בלבד. הנפח משוער.'
       el.querySelector('.buttons').before(note)
     }
     if (p.source) {
@@ -166,9 +168,10 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       if (p.source.kind === 'stl') {
         const link = document.createElement('a')
         link.className = 'outline'
-        link.href = '/api/messages/' + id + '/origin'
-        link.download = 'original.stl'
-        link.textContent = 'הורדת המקור'
+        const cad = p.source.format
+        link.href = '/api/messages/' + (cad ? id + '/original/' + p.source.id : id + '/origin')
+        link.download = 'original.' + (cad || 'STL').toLowerCase()
+        link.textContent = cad ? 'הורדת ' + cad + ' מקורי' : 'הורדת המקור'
         el.querySelector('.buttons').append(link)
       }
     }
@@ -300,7 +303,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         const blob = URL.createObjectURL(file),
           temp = document.createElement('a')
         temp.href = blob
-        temp.download = 'partloom-' + a.pathname.split('/')[3] + '.stl'
+        temp.download = a.download || 'partloom-' + a.pathname.split('/')[3] + '.stl'
         temp.click()
         setTimeout(() => URL.revokeObjectURL(blob), 15000)
       } catch (err) {

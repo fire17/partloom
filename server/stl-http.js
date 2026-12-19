@@ -29,7 +29,9 @@ function trusted(url, redirected) {
         path === '/search/repositories' || /^\/repos\/[\w.-]+\/[\w.-]+\/git\/trees\/[\w.-]+$/.test(path)
       )
     case 'raw.githubusercontent.com':
-      return !url.search && /^\/[\w.-]+\/[\w.-]+\/[a-f0-9]{40}\/.+\.stl$/i.test(path)
+      return (
+        !url.search && /^\/[\w.-]+\/[\w.-]+\/[a-f0-9]{40}\/.+\.(?:stl|step|stp|iges|igs)$/i.test(path)
+      )
     case 'commons.wikimedia.org':
       return path === '/w/api.php'
     case 'upload.wikimedia.org':
@@ -64,7 +66,7 @@ async function bounded(response, max, signal) {
 
 let githubReset = 0
 export async function getBytes(input, signal, limit = MAX_STL) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(limit === MAX_STL ? 13500 : 6300)])
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(limit >= MAX_STL ? 13500 : 6300)])
   let url = new URL(input)
   for (let hop = 0; hop <= 1; ++hop) {
     deadline.throwIfAborted()

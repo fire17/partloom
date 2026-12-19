@@ -263,7 +263,9 @@ function update(fast = false) {
     if (model.id === 'import') {
       const size = source.size.map((v) => (v * p.scale) / 100)
       mesh = fit(source, size)
-      if (size.some((n) => n > 256.001)) invalid = 'המודל גדול מדי ל־P2S. הקטינו אותו לפני השליחה.'
+      if (!$('#review').hidden && $('#review').dataset.reference === 'true')
+        invalid = 'תצוגת CAD בלבד · הרשת אינה מאומתת להדפסה'
+      else if (size.some((n) => n > 256.001)) invalid = 'המודל גדול מדי ל־P2S. הקטינו אותו לפני השליחה.'
     } else {
       checkParams(model, p)
       mesh = generate(model.id, p, true)

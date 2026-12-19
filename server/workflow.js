@@ -75,13 +75,40 @@ export async function resolveDesign(input, deps = {}) {
   let raw = match?.resource
   const isImage = raw?.item.kind === 'image'
   if (match && !match.picked) {
+    if (match.drawingsOnly && !['images', 'inspiration'].includes(route.mode)) {
+      const drawings = assets.items(id).filter((i) => i.drawing).length
+      return {
+        label: 'שרטוטים ומקורות',
+        reply:
+          drawings || match.links
+            ? 'מוצגים שרטוטים ומקורות לעיון. יש לבדוק קנה מידה ומידות מול המקור.'
+            : 'לא נמצא שרטוט מתאים. נסו לציין דגם מדויק, דור או מק״ט.',
+      }
+    }
     if (
       route.mode === 'images' ||
       (route.mode === 'inspiration' && !isImage) ||
       (route.mode === 'search' && (!raw || isImage)) ||
       (route.exact && (!raw || isImage) && route.mode !== 'inspiration')
     ) {
-      const count = assets.items(id).filter((i) => i.kind === 'image').length
+      const results = assets.items(id)
+      const count = results.filter((i) => i.kind === 'image').length
+      if (match.links || (match.engineering && !['images', 'inspiration'].includes(route.mode))) {
+        const files = results.some((i) => i.kind === 'stl')
+        return {
+          label: match.links ? 'קבצים ומקורות' : 'תוצאות לפי התאמה',
+          reply: [
+            files ? 'נמצאו קבצים שדורשים בחירה ידנית.' : 'לא נמצא קובץ תלת־ממד תואם לפתיחה אוטומטית.',
+            match.links ? 'אפשר לפתוח את דפי המקור בתוצאות ולבדוק את הקבצים והרישיון.' : '',
+            count ? 'התמונות והשרטוטים מיועדים לייחוס בלבד.' : '',
+            match.engineering
+              ? 'לחלק רכב כדאי לציין יצרן, דגם, שנתון, צד או מק״ט. התאמה לרכב לא אומתה.'
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        }
+      }
       return {
         label: count ? 'תמונות לבחירה' : 'החיפוש הסתיים',
         reply:
@@ -91,7 +118,7 @@ export async function resolveDesign(input, deps = {}) {
               : 'חיפוש התמונות לא החזיר תמונות מתאימות. לא נבנה דגם. '
             : route.mode === 'images'
               ? ''
-              : 'לא נמצא קובץ STL מתאים במקורות שנבדקו. ') +
+              : 'לא נמצא קובץ STL או CAD מתאים במקורות שנבדקו. ') +
           (count
             ? 'מוצגות ' + count + ' תמונות. בחרו תמונה כבסיס לבנייה או נסו חיפוש אחר.'
             : route.mode === 'inspiration'
@@ -109,7 +136,11 @@ export async function resolveDesign(input, deps = {}) {
   if (raw && !isImage) {
     emit({ stage: 'sourcing', label: 'טוען את הגאומטריה המקורית · ' + raw.item.title })
     const built =
-      match?.built || (await (deps.inspect || inspectBase)(raw.data, signal, { allowAssembly: !!match }))
+      match?.built ||
+      (await (deps.inspect || inspectBase)(raw.data, signal, {
+        allowAssembly: !!match,
+        referenceOnly: raw.item.referenceOnly,
+      }))
     signal.throwIfAborted()
     const source = {
       ...raw.item,
@@ -121,11 +152,31 @@ export async function resolveDesign(input, deps = {}) {
     }
     const key = assets.store(raw.data, built.thumb, 'image/png')
     assets.remember(id, 'stl', key, { ...source, anchors: built.anchors })
+    if (source.format && sourceTask) {
+      const original = assets.input(sourceTask, 'cad:' + source.id)
+      if (original)
+        assets.remember(
+          id,
+          'cad:' + source.id,
+          assets.store(original.bytes, original.bytes, original.mime),
+          original.info
+        )
+    }
     previous = baseProgram(source.title, source.size)
     if (built.editable === false || !['hybrid', 'edit'].includes(route.mode)) {
       const plan = previous
       if (!built.editable)
         plan.reply = built.reason || 'הרכבה לתצוגה ולהורדה. עריכה מחייבת גוף מחובר אחד.'
+      if (source.format)
+        plan.reply =
+          'קובץ ' +
+          source.format +
+          ' פתוח בסטודיו' +
+          (source.components ? ' · ' + source.components + ' רכיבים' : '') +
+          '. המקור זמין להורדה בתוצאות. ' +
+          (built.editable ? 'אפשר לערוך את הרשת שהומרה.' : plan.reply)
+      if (source.license?.includes('-NC')) plan.reply += ' רישיון לשימוש לא מסחרי בלבד.'
+      if (source.license === 'זכויות שימוש לא צוינו') plan.reply += ' אין אישור לשימוש מסחרי.'
       return {
         source,
         result: {

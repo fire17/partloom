@@ -22,7 +22,15 @@ export function referenceIntent(body, strategy = 'auto', attached = false) {
   if (offline.test(positive)) return 'create'
   if (strategy === 'inspiration' || strategy === 'images') return strategy
   const wantsPhotos = pictures.test(text)
-  if (!wantsPhotos) return skipMeshes ? 'create' : undefined
+  if (!wantsPhotos) {
+    // Excluding STL may mean the user wants a different file or a drawing.
+    if (
+      skipMeshes &&
+      /\b(?:step|stp|cad|iges|igs|blueprints?|drawings?)\b|שרטוט|תרשים|בלופרינט/i.test(text)
+    )
+      return
+    return skipMeshes ? 'create' : undefined
+  }
   const web = lookup.test(positive)
   const local =
     attached || /\b(?:attached|uploaded|my photos?|my pictures?|my images?)\b|צירפתי|שהעליתי/i.test(text)

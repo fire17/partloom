@@ -1,3 +1,4 @@
+import { formatOf } from './engineering.js'
 import { fileLabel, githubFile } from './stl-catalogs.js'
 import { getJSON, MAX_STL } from './stl-http.js'
 
@@ -17,7 +18,15 @@ function cache(max, ttl) {
 const queries = cache(16, 15 * 60 * 1000)
 const trees = cache(20, 60 * 60 * 1000)
 const categories = cache(20, 6 * 60 * 60 * 1000)
-const ghLicenses = new Set(['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0'])
+const ghLicenses = new Set([
+  'CC0-1.0',
+  'CC-BY-4.0',
+  'CC-BY-SA-4.0',
+  'MIT',
+  'Apache-2.0',
+  'BSD-2-Clause',
+  'BSD-3-Clause',
+])
 
 async function publicTree(repo, signal) {
   const id = repo.full_name
@@ -38,15 +47,16 @@ async function publicTree(repo, signal) {
           f.size >= 84 &&
           f.size <= MAX_STL &&
           f.path.length < 300 &&
-          /\.stl$/i.test(f.path) &&
+          /\.(stl|step|stp|iges|igs)$/i.test(f.path) &&
           !f.path.split('/').some((p) => !p || p === '.' || p === '..') &&
           !/[<>\\\x00-\x1f]/.test(f.path)
       )
       .slice(0, 120)
       .map((f) => {
-        const name = fileLabel(f.path)
+        const name = fileLabel(f.path).replace(/\.(step|stp|iges|igs)$/i, '')
         return {
           name,
+          format: formatOf(f.path),
           title: name,
           group: id,
           tags: repoName + ' ' + (repo.topics || []).join(' '),
@@ -69,7 +79,7 @@ export async function github(signal, terms) {
   return queries('gh:' + text, async () => {
     const q =
       text +
-      ' in:name,description,topics is:public fork:false license:cc0-1.0 license:cc-by-4.0 license:cc-by-sa-4.0'
+      ' in:name,description,topics is:public fork:false license:cc0-1.0 license:cc-by-4.0 license:cc-by-sa-4.0 license:mit license:apache-2.0 license:bsd-2-clause license:bsd-3-clause'
     const params = new URLSearchParams({ q, per_page: '20' })
     const data = await getJSON('https://api.github.com/search/repositories?' + params, signal)
     const repos = data.items.filter(
@@ -86,10 +96,10 @@ export async function github(signal, terms) {
         r.default_branch !== '..'
     )
     const relevant = (r) =>
-      /(?:3d|stl|scad|cad|print|thingiverse|makerworld|fusion360|3mf)/i.test(
+      /(?:3d|stl|scad|cad|print|thingiverse|makerworld|fusion360|3mf|solidworks|iges|step file)/i.test(
         [r.full_name, r.description, r.language, ...(r.topics || [])].join(' ')
       )
-    const selected = repos.sort((a, b) => Number(relevant(b)) - Number(relevant(a))).slice(0, 2)
+    const selected = repos.sort((a, b) => Number(relevant(b)) - Number(relevant(a))).slice(0, 4)
     const sets = await Promise.allSettled(selected.map((r) => publicTree(r, signal)))
     if (sets.length && sets.every((s) => s.status === 'rejected')) throw Error('GitHub unavailable')
     return sets.flatMap((s) => s.value || [])

@@ -11,7 +11,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=397dfb9ac239" />
+    <link rel="stylesheet" href="/style.css?v=6980e5edc6de" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   </head>
   <body>
@@ -222,7 +222,7 @@
               >
                 <select id="strategy" aria-label="דרך העבודה">
                   <option value="auto">אוטומטי</option>
-                  <option value="search">חיפוש STL</option>
+                  <option value="search">חיפוש STL ו־CAD</option>
                   <option value="hybrid">חיפוש ועריכה</option>
                   <option value="images">חיפוש תמונות</option>
                   <option value="inspiration">בנייה מתמונות ברשת</option>
@@ -250,12 +250,7 @@
                 <option value="">תבנית</option></select
               ><i data-i="ChevronDown"></i></label
             ><span id="spark"><i data-i="Sparkles"></i></span>
-            <input
-              id="idea"
-              placeholder="מה ליצור?"
-              maxlength="2500"
-              aria-label="בקשת עיצוב"
-            />
+            <input id="idea" placeholder="מה ליצור?" maxlength="2500" aria-label="בקשת עיצוב" />
             <button
               type="button"
               id="attach"
@@ -532,7 +527,7 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
         <button class="outline" id="importAgain"><i data-i="Upload"></i>ייבוא STL</button>
       </div>
       <div class="tabs">
-        <button data-group="stl" class="selected">חיפוש STL</button
+        <button data-group="stl" class="selected">חיפוש STL ו־CAD</button
         ><button data-group="models">תבניות</button><button data-group="vehicles">כלי רכב</button
         ><button data-group="parts">חלקי חילוף</button><button data-group="online">חיפוש ברשת</button>
       </div>
@@ -541,7 +536,7 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
         ><input
           id="query"
           type="search"
-          placeholder="איזה דגם לחפש? למשל בנצ׳י או מגדלור"
+          placeholder="דגם, חלק או שרטוט · למשל בלוק מנוע V8"
           aria-label="חיפוש בקטלוג"
           maxlength="100"
       /></label>
@@ -586,6 +581,6 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=003790658a14"></script>
+    <script type="module" src="/main.js?v=061b0a397ff6"></script>
   </body>
 </html>

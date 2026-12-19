@@ -266,7 +266,7 @@ export function conversation({ studio, live, sync, sendDesign, navigate, display
   })
   window.addEventListener('studio-search', async (e) => {
     if (!available()) {
-      toast('חיפוש STL זמין עם חיבור ל־Genie Link')
+      toast('חיפוש STL ו־CAD זמין עם חיבור ל־Genie Link')
       $('#link').click()
       return
     }
@@ -274,7 +274,7 @@ export function conversation({ studio, live, sync, sendDesign, navigate, display
     f.set('body', e.detail)
     f.set('strategy', 'search')
     f.set('genie', 'design')
-    $('#searchSTL').disabled = true
+    if ($('#searchSTL')) $('#searchSTL').disabled = true
     try {
       await sendDesign(f)
     } catch (err) {

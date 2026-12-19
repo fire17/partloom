@@ -65,12 +65,32 @@ let pending = Promise.resolve()
 process.on('message', (msg) => {
   pending = pending.then(() => handle(msg))
 })
-async function handle({ op, count, plan, inspect, snapshots, importBytes, allowAssembly, baseBytes }) {
+async function handle({
+  op,
+  count,
+  plan,
+  inspect,
+  snapshots,
+  importBytes,
+  allowAssembly,
+  format,
+  referenceOnly,
+  baseBytes,
+}) {
   if (ended) return
   try {
     if (importBytes !== undefined) {
       ended = true
-      process.send(describeBase(mod, importBytes, allowAssembly), () => process.exit())
+      let components
+      if (format && allowAssembly) {
+        const { tessellate } = await import('./cad-import.js')
+        const mesh = await tessellate(importBytes, format)
+        importBytes = mesh.data
+        components = mesh.components
+      }
+      const result = describeBase(mod, importBytes, allowAssembly, !!(format || referenceOnly))
+      if (components) result.components = components
+      process.send(result, () => process.exit())
       return
     }
     const input = baseBytes ?? plan?.baseBytes

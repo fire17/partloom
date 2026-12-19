@@ -140,7 +140,8 @@ try {
       taskStage = stage,
       selected = null,
       frame = null,
-      references = undefined
+      references = undefined,
+      links = []
     ) => {
       const discovery = {
         stage,
@@ -149,6 +150,7 @@ try {
         label: stage === 'searching' ? 'חיפוש דגמים להדפסה' : 'תוצאות החיפוש',
         selected,
         references,
+        links,
         items: list,
       }
       const snapshot = {
@@ -205,6 +207,26 @@ try {
       page.click('#discoveryOriginal'),
     ])
     assert.equal(readFileSync(await download.path(), 'utf8'), 'original')
+    const cad = { ...a, format: 'STEP', components: 5, referenceOnly: true }
+    const sources = [
+      {
+        site: 'GitHub',
+        type: 'PDF',
+        title: 'Assembly drawing',
+        url: 'https://github.com/public/parts/blob/main/view.pdf',
+      },
+    ]
+    await update([cad, ...items.slice(1)], 'selected', 'ready', cad.id, null, undefined, sources)
+    assert.equal(await page.textContent('#discoveryOriginal span'), 'STEP')
+    await page.click('#discoverySources')
+    assert.equal(await page.getAttribute('#sourcePages a', 'href'), sources[0].url)
+    await page.keyboard.press('Escape')
+    const [originalCAD] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#discoveryOriginal'),
+    ])
+    assert.match(originalCAD.suggestedFilename(), /\.step$/)
+    await update(items, 'selected', 'ready', a.id)
     await entry(photo).locator('[data-preview]').click()
     await page.waitForSelector('#discoveryViewer img')
     assert.equal(await page.locator('#discoveryViewer .ds-credit a').count(), 1)

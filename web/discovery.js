@@ -74,7 +74,8 @@ function mount() {
         <span class="ds-led"></span><h2 id="discoveryLabel" dir="auto"></h2>
         <bdi id="discoveryQuery"></bdi>
       </div>
-      <button id="discoveryRestore" hidden>${icon('RotateCcw')}<span></span></button>
+      <button hidden id="discoverySources" aria-haspopup="dialog" title="דגמים ושרטוטים באתרים חיצוניים">מקורות <bdi></bdi></button>
+      <button id="discoveryRestore"  hidden>${icon('RotateCcw')}<span></span></button>
       <output id="discoveryCount" aria-label="מספר התוצאות"></output>
       <div id="discoveryArrows" hidden>
         <button aria-label="תוצאות קודמות" data-step="-1">${icon('ChevronLeft')}</button>
@@ -97,6 +98,16 @@ function mount() {
       </div>
     </div>`
   $('.shelf').before(panel)
+  const links = document.createElement('dialog')
+  links.id = 'sourcePages'
+  links.setAttribute('aria-labelledby', 'sourceTitle')
+  links.innerHTML =
+    '<div class="ds-head"><h2 id="sourceTitle">מקורות ברשת</h2><button aria-label="סגירה" autofocus>' +
+    icon('X') +
+    '</button></div><p>דפי מקור חיצוניים. יש לבדוק זמינות קובץ, מידות, התאמה ורישיון באתר המקור.</p><div class="sourceList"></div>'
+  document.body.append(links)
+  links.querySelector('button').onclick = () => links.close()
+  $('#discoverySources').onclick = () => links.showModal()
   const scene = document.createElement('figure')
   scene.id = 'discoveryScene'
   scene.hidden = true
@@ -149,7 +160,7 @@ function card(item) {
       <span class="ds-thumb">
         <img alt="" decoding="async" draggable="false" hidden>
         <span class="ds-image-state"></span>
-        <span class="ds-kind">${item.kind === 'stl' ? icon('Box') + 'STL' : icon('Images')}</span>
+        <span class="ds-kind">${item.kind === 'stl' ? icon('Box') + esc(item.format || 'STL') : item.drawing ? 'שרטוט' : icon('Images')}</span>
         <span class="ds-selected" hidden>${icon('Check')}נבחר</span>
       </span>
       <bdi></bdi>
@@ -378,6 +389,9 @@ export function initDiscovery({ preview, clear, choose, vote }) {
         item.editable === false && !isImage ? 'פתיחת הדגם ללא שינוי' : 'בקשה חדשה על סמך הבחירה'
     }
     original.hidden = isImage
+    const format = item.format || 'STL'
+    original.querySelector('span').textContent = format
+    original.title = original.ariaLabel = 'הורדת קובץ ' + format + ' מקורי'
     original.disabled = !!rec.downloading
     original.setAttribute('aria-busy', String(!!rec.downloading))
     details.querySelector('bdi').textContent = titleOf(item)
@@ -397,7 +411,9 @@ export function initDiscovery({ preview, clear, choose, vote }) {
     $('#discoveryFullTitle').textContent = titleOf(item)
     viewer.querySelector('[data-model]').hidden = isImage
     const facts = [
-      isImage ? 'תמונת ייחוס' : 'STL',
+      isImage ? (item.drawing ? 'שרטוט ייחוס' : 'תמונת ייחוס') : format,
+      item.components ? item.components + ' רכיבים' : '',
+      item.referenceOnly ? 'תצוגה בלבד · ללא אימות להדפסה' : '',
       Array.isArray(item.size) && item.size.length === 3 && item.size.every(Number.isFinite)
         ? '⁦' + mm(item.size) + '⁩'
         : '',
@@ -584,7 +600,9 @@ export function initDiscovery({ preview, clear, choose, vote }) {
         titleOf(rec.item)
           .replace(/\.stl$/i, '')
           .replace(/[^\p{L}\p{N}_. -]/gu, '_')
-          .slice(0, 100) + '.stl'
+          .slice(0, 100) +
+        '.' +
+        (rec.item.format || 'STL').toLowerCase()
       link.href = URL.createObjectURL(blob)
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 15000)
@@ -689,6 +707,8 @@ export function initDiscovery({ preview, clear, choose, vote }) {
       d.label,
       d.query,
       d.skipped,
+      d.links,
+      d.webUnavailable,
       stage,
       !!m.hasFile,
       s.hadFrame,
@@ -702,13 +722,47 @@ export function initDiscovery({ preview, clear, choose, vote }) {
     s.searching = searching
     panel.hidden = false
     results.hidden = !d.items.length
+    const links = d.links || []
+    const sources = $('#discoverySources')
+    sources.hidden = !links.length
+    sources.querySelector('bdi').textContent = links.length
+    const linkKey = JSON.stringify(links)
+    if (linkKey !== s.linkKey) {
+      s.linkKey = linkKey
+      const rows = $('#sourcePages .sourceList')
+      rows.replaceChildren()
+      for (const { url, title, site, type } of links) {
+        try {
+          const page = new URL(url)
+          if (page.protocol !== 'https:' || page.username || page.password) continue
+          const a = document.createElement('a')
+          a.target = '_blank'
+          a.rel = 'noopener noreferrer'
+          a.href = page.href
+          a.innerHTML =
+            '<span>' +
+            esc(type) +
+            '</span><div><bdi>' +
+            esc(title) +
+            '</bdi><small>' +
+            esc(site) +
+            '</small></div>' +
+            icon('ArrowUpLeft')
+          rows.append(a)
+        } catch {}
+      }
+    }
     empty.hidden = !!d.items.length
     if (!empty.hidden) {
-      const note = live.has(d.stage)
-        ? 'התוצאות יופיעו כאן ברגע שיימצאו.'
-        : d.stage === 'stopped'
-          ? 'אפשר להתחיל חיפוש חדש בסטודיו.'
-          : 'אפשר לנסות שם אחר, מספר חלק או תמונה.'
+      const note = links.length
+        ? 'לחצו על ״מקורות״ להצגת קבצים ושרטוטים באתרים חיצוניים.'
+        : live.has(d.stage)
+          ? 'התוצאות יופיעו כאן ברגע שיימצאו.'
+          : d.stage === 'stopped'
+            ? 'אפשר להתחיל חיפוש חדש בסטודיו.'
+            : d.webUnavailable
+              ? 'חלק ממקורות הרשת לא היו זמינים. אפשר לנסות שוב.'
+              : 'אפשר לנסות שם אחר, מספר חלק או תמונה.'
       empty.querySelector('p').textContent = d.skipped
         ? 'קבצים שלא עברו בדיקה · ' + d.skipped + '. ' + note
         : note
@@ -750,6 +804,7 @@ export function initDiscovery({ preview, clear, choose, vote }) {
     viewer.close()
     large.removeAttribute('src')
     panel.hidden = true
+    $('#sourcePages').close()
     for (const rec of s.records.values()) release(rec)
   }
   function watch(id) {

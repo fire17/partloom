@@ -320,7 +320,7 @@ export const labels = {
   opening: 'התקבל',
   sketching: 'סקיצת צורה',
   routing: 'הבנת הבקשה',
-  searching: 'חיפוש STL',
+  searching: 'חיפוש STL ו־CAD',
   images: 'חיפוש תמונות',
   ranking: 'דירוג התאמות',
   sourcing: 'פתיחה בסטודיו',
@@ -397,8 +397,7 @@ export function activity(m) {
       ? '<bdi dir="ltr">' +
         mm(p.size) +
         ' · ' +
-        (p.volume / 1000).toFixed(2) +
-        ' cm³ · ' +
+        (Number.isFinite(p.volume) ? (p.volume / 1000).toFixed(2) + ' cm³ · ' : '') +
         Number(p.triangles) +
         ' △</bdi>'
       : '') +

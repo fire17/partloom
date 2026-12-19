@@ -22,16 +22,16 @@ const features = [
   'mcp_connection_sharing',
   'tool_suggest',
 ]
-// Each task starts its own ephemeral, tool-free session. The network fetchers
-// and the mesh worker operate independently of, and outside, this process.
-export async function withAstra({ signal, instructions }, run) {
+// The design, routing and ranking sessions never have search access.
+// Only a separate public catalog session opts into web search results.
+export async function withAstra({ signal, instructions, onWebResults }, run) {
   signal.throwIfAborted()
   const cwd = await mkdtemp(join(tmpdir(), 'partloom-draft-'))
   const flags = [
     'model_provider="openai"',
     'analytics.enabled=false',
     'notify=[]',
-    'web_search="disabled"',
+    onWebResults ? 'web_search="live"' : 'web_search="disabled"',
     'approval_policy="never"',
     'sandbox_mode="read-only"',
     ...features.map((k) => 'features.' + k + '=false'),
@@ -128,6 +128,14 @@ export async function withAstra({ signal, instructions }, run) {
         if (p.threadId !== threadId) continue
         if (msg.method === 'model/rerouted' && p.toModel !== modelId)
           throw Error('Astra 6.3 unavailable')
+        if (
+          onWebResults &&
+          msg.method === 'item/completed' &&
+          p.turnId === turn &&
+          p.item?.type === 'webSearch' &&
+          Array.isArray(p.item.results)
+        )
+          onWebResults(p.item.results)
         if (msg.method === 'item/agentMessage/delta' && p.turnId === turn) {
           text += p.delta
           if (text.length > 90000) throw Error('Output too large')

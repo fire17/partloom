@@ -223,7 +223,32 @@ function rank(item, terms) {
         'screw',
       ].includes(t) && !target.includes(t)
   )
-  if (part) score = Math.min(62, score)
+  // A component often contains the parent assembly name. It is not a
+  // candidate for the whole motor, even if that name is the only keyword.
+  const fragment =
+    target.includes('engine') &&
+    (assembly ||
+      primary.some(
+        (t) =>
+          [
+            'holder',
+            'bracket',
+            'mount',
+            'support',
+            'cam',
+            'stand',
+            'block',
+            'crank',
+            'cover',
+            'mounting',
+            'piston',
+            'valve',
+            'keychain',
+            'gear',
+          ].includes(t) && !target.includes(t)
+      ))
+  if (fragment) score = Math.min(47, score)
+  else if (part) score = Math.min(62, score)
   else if (accessory && file.length > target.length) score = Math.min(68, score)
   else if (
     all &&
@@ -242,6 +267,7 @@ function rank(item, terms) {
   return {
     ...item,
     title: label,
+    partial: fragment || part,
     score,
     reason: part
       ? 'רכיב מתוך ערכה הכוללת כמה קבצים'
@@ -288,7 +314,7 @@ async function download(item, signal) {
   if (item.size && bytes.length !== item.size) throw Error('Unexpected file size')
   const digest = hash(bytes)
   if (item.digest && item.digest !== digest) throw Error('Unexpected revision')
-  checkSTL(bytes)
+  if (!item.format) checkSTL(bytes)
   if (item.digest && item.title === '#3DBenchy') original = { digest, bytes: Uint8Array.from(bytes) }
   return { bytes, digest }
 }
@@ -309,6 +335,8 @@ function record(item, bytes) {
   } = item
   return {
     title: title.slice(0, 150),
+    format: item.format,
+    partial: item.partial,
     source,
     url,
     author: author.slice(0, 100),
@@ -325,7 +353,7 @@ function record(item, bytes) {
 
 // The caller owns query sanitization and decides whether to act on a match.
 // Provider failure only removes that source. Caller cancellation still rejects.
-export async function searchSTLs({ query, signal, onItem, onStatus, limit = 8 }) {
+export async function searchSTLs({ query, signal, onItem, onStatus, route = {}, limit = 8 }) {
   signal?.throwIfAborted()
   const terms = queryTerms(String(query || '').slice(0, 120))
   const maximum = Number.isInteger(limit) ? Math.min(8, limit) : 8
@@ -342,7 +370,13 @@ export async function searchSTLs({ query, signal, onItem, onStatus, limit = 8 })
     attempts = 0,
     sink = Promise.resolve()
   async function deliver(item) {
-    if (network.aborted || attempts >= 12) return
+    if (
+      network.aborted ||
+      attempts >= 12 ||
+      (route.cadOnly && !item.format) ||
+      (route.engineering && item.partial && item.score < 60)
+    )
+      return
     attempts++
     let value
     try {

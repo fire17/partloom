@@ -9,7 +9,7 @@ export function initCatalog(tiles, navigate) {
     serial = 0,
     timer
   const placeholders = {
-    stl: 'איזה דגם לחפש? למשל בנצ׳י או מגדלור',
+    stl: 'דגם, חלק או שרטוט · למשל בלוק מנוע V8',
     models: 'חיפוש לפי שם או קטגוריה',
     vehicles: 'יצרן, דגם, שנתון או קוד דגם, למשל Corolla 2020',
     parts: 'מק״ט, שם חלק, דגם רכב או ספק',
@@ -38,11 +38,11 @@ export function initCatalog(tiles, navigate) {
           results.innerHTML =
             '<section class="stlSearch"><button id="searchSTL" class="primary">' +
             icon('Search') +
-            'חיפוש STL בסטודיו</button><div class="buttons">' +
-            ['3DBenchy', 'אגרטל', 'פרש שחמט', 'Moon', 'מעמד לטלפון']
+            'חיפוש STL ו־CAD בסטודיו</button><div class="buttons">' +
+            ['3DBenchy', 'מנוע', 'בלוק מנוע V8', 'שרטוט גל ארכובה', 'מיסב 6201', 'אגרטל']
               .map((name) => '<button class="outline" data-topic="' + name + '">' + name + '</button>')
               .join('') +
-            '</div><p>Genie מחפש במאגרים פתוחים, בודק את הקבצים ומציג אותם לפי ההתאמה לבקשה. אם אין דגם מתאים, אפשר לבחור תמונות להמשך העיצוב.</p><p>לחיפוש נשלחות מילות נושא למאגרים חיצוניים. בדקו את הרישיון והמידות לפני הדפסה או מכירה.</p></section>'
+            '</div><p>קובצי STL, STEP ו־IGES שנפתחו בהצלחה יוצגו בסטודיו. ב״מקורות״ תמצאו דפי דגמים ושרטוטים מאתרים נוספים.</p><p>לחיפוש נשלחות מילות נושא למאגרים חיצוניים. בדקו את הרישיון והמידות לפני הדפסה או מכירה.</p></section>'
           $('#searchSTL').onclick = () => lookup()
           for (const button of $$('[data-topic]'))
             button.onclick = () => {
@@ -85,7 +85,7 @@ export function initCatalog(tiles, navigate) {
                   .join(' · '),
                 '<button class="outline" data-ref="' +
                   i +
-                  '">בקשת חלק' +
+                  '">חיפוש חלק' +
                   icon('ChevronLeft') +
                   '</button>'
               )
@@ -95,7 +95,11 @@ export function initCatalog(tiles, navigate) {
           (b) =>
             (b.onclick = () => {
               const v = vehicles[b.dataset.ref]
-              requestPart([v.make, v.model, v.year, v.code, v.trim].filter(Boolean).join(' '))
+              $('[data-group="parts"]').click()
+              query.value = [v.make, v.model || v.code, v.year].filter(Boolean).join(' ') + ' '
+              query.focus()
+              query.scrollIntoView({ block: 'center' })
+              show()
             })
         )
         return
@@ -136,6 +140,13 @@ export function initCatalog(tiles, navigate) {
         const parts = sources.references.parts.filter((x) => match(JSON.stringify(x)))
         const providers = sources.parts.sources.filter((x) => match(x.name + ' ' + x.notesHe))
         results.innerHTML =
+          '<section class="stlSearch"><button class="primary" id="searchSTL">' +
+          icon('Search') +
+          'חיפוש קובץ או שרטוט לחלק</button><p>הזינו יצרן, דגם, שנתון ושם חלק, או מק״ט. אין להזין מספר רכב או שלדה. מילות החיפוש נשלחות למאגרים חיצוניים.</p><div class="buttons">' +
+          ['Honda B16A1', 'Peugeot 205 oil filler neck', 'Enkei RPF1 center cap']
+            .map((q) => '<button class="outline" data-topic="' + q + '">' + q + '</button>')
+            .join('') +
+          '</div></section>' +
           '<h2>דוגמאות מזוהות לפי מק״ט</h2><p>דוגמאות למחקר בלבד. אין כאן קבצי ייצור מאומתים. חלקי בטיחות דורשים בדיקה מקצועית.</p>' +
           (parts
             .map((x, i) => {
@@ -169,6 +180,12 @@ export function initCatalog(tiles, navigate) {
             .join('') || empty) +
           '<h2>ספקים ומאגרי מידע</h2>' +
           providers.map((s) => entry(s.name, s.notesHe, link(s.url, 'לאתר'))).join('')
+        $('#searchSTL').onclick = () => lookup()
+        for (const button of $$('[data-topic]'))
+          button.onclick = () => {
+            query.value = button.dataset.topic
+            lookup()
+          }
         $$('[data-part]').forEach(
           (b) =>
             (b.onclick = () => {
@@ -187,7 +204,7 @@ export function initCatalog(tiles, navigate) {
     window.dispatchEvent(new CustomEvent('studio-search', { detail: q }))
   }
   query.onkeydown = (e) => {
-    if (group === 'stl' && e.key === 'Enter') {
+    if (['stl', 'parts'].includes(group) && e.key === 'Enter') {
       e.preventDefault()
       lookup()
     }

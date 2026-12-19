@@ -114,9 +114,29 @@ function anchors(model, [w, d, h]) {
   return { x, y, z, top, ...sides(1, x, d, 'front', 'back'), ...sides(0, y, w, 'left', 'right') }
 }
 
-export function describeBase(mod, source, allowAssembly = false) {
-  const { geometry, size, volume, model, shells } =
-    allowAssembly === true ? decode(mod, source) : readBase(mod, source)
+export function describeBase(mod, source, allowAssembly = false, cadPreview = false) {
+  let decoded
+  try {
+    decoded = allowAssembly === true ? decode(mod, source) : readBase(mod, source)
+  } catch (error) {
+    // A bounded, triangulated CAD surface is useful for inspection even
+    // if it does not form a valid solid. Do not invent a volume or repair it.
+    if (!allowAssembly || !cadPreview) throw error
+    const geometry = parseSTL(source)
+    const bytes = stl(geometry)
+    return {
+      bytes,
+      size: geometry.size,
+      triangles: geometry.faces.length / 3,
+      editable: false,
+      referenceOnly: true,
+      reason: 'תצוגת CAD בלבד · הרשת אינה גוף סגור מאומת להדפסה',
+      params: [],
+      instances: 1,
+      ...sourceViews(bytes),
+    }
+  }
+  const { geometry, size, volume, model, shells } = decoded
   const editable = shells === 1
   const bytes = stl(geometry)
   const metrics = measure(model, [])

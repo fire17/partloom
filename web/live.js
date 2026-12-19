@@ -9,7 +9,9 @@ export function seeViews(m) {
         {
           pass: 1,
           cameras: m.task.progress.metrics?.cameras,
-          note: 'תצוגה של קובץ המקור. הדגם עבר בדיקה גאומטרית בלבד.',
+          note: m.task.progress.source?.referenceOnly
+            ? 'תצוגת CAD בלבד · הרשת אינה מאומתת להדפסה'
+            : 'תצוגה של קובץ המקור. הדגם עבר בדיקה גאומטרית בלבד.',
         },
       ]
     : m.task.progress.reports

@@ -60,6 +60,11 @@ export function assetInfo(item) {
   return {
     id: item.id || randomUUID(),
     kind,
+    format: ['STEP', 'IGES'].includes(item.format) ? item.format : undefined,
+    components: Number.isInteger(item.components) ? item.components : undefined,
+    referenceOnly: item.referenceOnly === true || undefined,
+    partial: item.partial === true || undefined,
+    drawing: item.drawing === true || undefined,
     view:
       kind === 'image' && ['front', 'side', 'back', 'angle', 'detail', 'other'].includes(item.view)
         ? item.view
@@ -109,6 +114,7 @@ export function createAssets(db, broadcast) {
         (a, b) =>
           Math.sign(b.support) - Math.sign(a.support) ||
           b.support - a.support ||
+          (a.kind !== b.kind ? Number(b.kind === 'stl') - Number(a.kind === 'stl') : 0) ||
           b.score - a.score ||
           +b.exact - +a.exact
       )
@@ -131,12 +137,16 @@ export function createAssets(db, broadcast) {
       )
     return key
   }
-  function add(job, raw, bytes, thumb, mime) {
+  function add(job, raw, bytes, thumb, mime, original) {
     if (!current(job)) return
     const item = assetInfo(raw)
     if (!item.url || !item.title || contains(job, digest(bytes))) return
     const key = store(bytes, thumb, mime)
     q('INSERT INTO library_items VALUES(?,?,?,?)').run(item.id, job, key, JSON.stringify(item))
+    if (item.format && original)
+      remember(job, 'cad:' + item.id, store(original, original, 'application/octet-stream'), {
+        format: item.format,
+      })
     broadcast()
     return item
   }
@@ -173,8 +183,8 @@ export function createAssets(db, broadcast) {
   }
   function inherit(parent, job) {
     q(
-      'INSERT OR REPLACE INTO design_inputs SELECT ?,kind,digest,info FROM design_inputs WHERE job=?'
-    ).run(job, parent)
+      "INSERT OR REPLACE INTO design_inputs SELECT ?,kind,digest,info FROM design_inputs WHERE job=? AND (kind NOT LIKE 'cad:%' OR kind='cad:'||(SELECT json_extract(info,'$.id') FROM design_inputs WHERE job=? AND kind='stl'))"
+    ).run(job, parent, parent)
   }
   function input(job, kind = 'stl') {
     const row = q(

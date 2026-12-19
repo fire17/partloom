@@ -501,6 +501,15 @@ async function handle(req, res) {
       }
       if (!post && /^(?:original|asset|candidate)\//.test(action)) {
         const [type, item] = action.split('/')
+        const original = type === 'original' && genie.assets.input(id, 'cad:' + item)
+        if (original) {
+          const ext = original.info.format.toLowerCase()
+          res.writeHead(200, {
+            'content-type': 'application/octet-stream',
+            'content-disposition': 'attachment; filename="source-' + item + '.' + ext + '"',
+          })
+          return res.end(original.bytes)
+        }
         const record = genie.assets.resource(id, item, type !== 'asset')
         ensure(record, 'הפריט אינו זמין', 404)
         if (type === 'asset') {

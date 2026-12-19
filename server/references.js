@@ -362,3 +362,61 @@ export async function searchMuseum({ query, signal, onItem, onStatus }) {
     })
   }
 }
+
+// Commons can generate safe bitmap previews of engineering SVGs. Never
+// include SVG text in studio markup. Drawings are references, not dimensions.
+export async function searchDrawings({ query, signal, onItem, limit = 4 }) {
+  const found = new Map()
+  const target = norm(query)
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length >= 2)
+  await Promise.allSettled(
+    ['drawing', 'diagram', 'blueprint'].map(async (word) => {
+      const pages = await api(
+        'commons.wikimedia.org',
+        {
+          ...detail,
+          iiurlwidth: '500',
+          generator: 'search',
+          gsrnamespace: '6',
+          gsrsearch: query + ' ' + word,
+          gsrlimit: '14',
+        },
+        signal
+      )
+      for (let p of pages) {
+        const info = p.imageinfo?.[0]
+        if (
+          !info ||
+          /search.engine|software|engines HQ|p.v diagram|chart|graph|logo|emblem|thermodynamic|wiring/i.test(
+            p.title
+          ) ||
+          !/drawing|diagram|schematic|blueprint|cross[ -]?section|sectional|orthographic|technical plan|exploded|cutaway|zeichnung|sketch/i.test(
+            p.title
+          )
+        )
+          continue
+        if (info.mime === 'image/svg+xml' && info.thumburl && /\.png$/i.test(info.thumburl))
+          p = { ...p, imageinfo: [{ ...info, mime: 'image/png' }] }
+        const item = photo(p, query, 1)
+        if (!item || !item.src) continue
+        const cleanTitle = norm(item.title)
+        if (!cleanTitle.includes(target) && !words.every((w) => cleanTitle.includes(norm(w)))) continue
+        found.set(item.url, { ...item, drawing: true, reason: 'שרטוט ייחוס · קנה המידה לא אומת' })
+      }
+    })
+  )
+  for (const { src, ...item } of [...found.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.min(limit, 4))) {
+    signal.throwIfAborted()
+    try {
+      const file = await get(src, signal, 1300000)
+      if (looksLikeImage(file)) await onItem({ ...item, mime: file.mime, bytes: file.data })
+    } catch {
+      signal.throwIfAborted()
+    }
+  }
+}

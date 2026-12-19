@@ -647,3 +647,71 @@
     gap: 4px;
   }
 }
+#discoverySources {
+  width: auto;
+  flex: none;
+  padding: 0 10px;
+  gap: 6px;
+  border: 1px solid #3b585e;
+  font-size: 0.88rem;
+  color: #8ce9dd;
+}
+#sourcePages {
+  color: var(--text, #f4f6fb);
+  width: min(580px, 94vw);
+  max-height: 85dvh;
+  margin: auto;
+  padding: 18px;
+  background: #191f27;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+#sourcePages .ds-head {
+  justify-content: space-between;
+}
+#sourcePages h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+#sourcePages p {
+  font-size: 0.94rem;
+  color: #c9cfdb;
+  margin: 6px 0 15px;
+}
+.sourceList a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-top: 1px solid var(--line);
+  padding: 12px 2px;
+  text-decoration: none;
+  color: inherit;
+}
+.sourceList a:hover {
+  color: #91ece1;
+}
+.sourceList span {
+  min-width: 62px;
+  text-align: center;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #8ce9dd;
+  background: #1c383d;
+}
+.sourceList div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.sourceList small {
+  display: block;
+  color: #a4afbe;
+}
+.sourceList svg {
+  flex: none;
+  width: 17px;
+}
+#discovery[data-state] .ds-kind {
+  white-space: nowrap;
+}

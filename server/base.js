@@ -35,8 +35,14 @@ function acquire(signal) {
 // import gets its own memory budget and cannot pin a worker indefinitely.
 // Gallery callers can opt into read-only assemblies. This flag is never
 // passed to the CAD program interpreter or to a build plan.
-export async function inspectBase(bytes, signal, { allowAssembly = false } = {}) {
+export async function inspectBase(
+  bytes,
+  signal,
+  { allowAssembly = false, format, referenceOnly = false } = {}
+) {
   signal?.throwIfAborted()
+  if (format && (!allowAssembly || !['STEP', 'IGES'].includes(format)))
+    throw Error('Unexpected CAD format')
   checkBaseBytes(bytes)
   await acquire(signal)
   let child, timer, abort
@@ -49,7 +55,7 @@ export async function inspectBase(bytes, signal, { allowAssembly = false } = {})
     })
     return await new Promise((resolve, reject) => {
       abort = () => reject(signal.reason)
-      timer = setTimeout(() => reject(Error('בדיקת קובץ STL ארכה זמן רב מדי')), 15000)
+      timer = setTimeout(() => reject(Error('בדיקת קובץ STL ארכה זמן רב מדי')), format ? 21500 : 15000)
       signal?.addEventListener('abort', abort, { once: true })
       child.once('exit', () => reject(Error('בדיקת קובץ STL נעצרה')))
       child.once('error', reject)
@@ -57,7 +63,12 @@ export async function inspectBase(bytes, signal, { allowAssembly = false } = {})
         if (msg.bytes) resolve(msg)
         else reject(Object.assign(Error(msg.error || 'קובץ STL לא תקין'), { geometry: true }))
       })
-      child.send({ importBytes: bytes, allowAssembly: allowAssembly === true })
+      child.send({
+        importBytes: bytes,
+        allowAssembly: allowAssembly === true,
+        format,
+        referenceOnly: allowAssembly && referenceOnly,
+      })
     })
   } finally {
     clearTimeout(timer)
