@@ -78,6 +78,7 @@ def call(header, payload, scope, peer):
             headers={
                 "content-type": content,
                 "x-partloom": "1",
+                "x-genie-pack": "1" if header.get("pack") is True else "0",
                 "x-genie-role": scope,
                 "x-genie-device": peer,
             },

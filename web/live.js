@@ -1,4 +1,5 @@
 import { $, api, icon, esc, modal, toast } from './ui.js'
+import { isPacked, unpackSTL } from '../shared/packed.js'
 import { running, labels, activity } from './genie.js'
 
 export function seeViews(m) {
@@ -67,9 +68,10 @@ async function readFrame(id, final) {
 }
 
 export async function readMesh(file, compressed) {
-  const buf = !compressed
+  let buf = !compressed
     ? await file.arrayBuffer()
     : await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  if (compressed && isPacked(new Uint8Array(buf))) buf = unpackSTL(new Uint8Array(buf)).buffer
   const worker = new Worker('/importer.js', { type: 'module' })
   try {
     return await new Promise((resolve, reject) => {

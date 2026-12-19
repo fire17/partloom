@@ -92,3 +92,10 @@ test('guest executes without host bindings and rejects malformed controls, range
   await assert.rejects(build(plan('add(sphere(3));detail("too close",0,1,99)')), /Invalid dimension/)
   await assert.rejects(build(plan('while(true){}')), /interrupted|time limit/)
 })
+
+test('disconnected features return a bounding box to locate the error for the next pass', async () => {
+  await assert.rejects(
+    build(plan('add(box(12,12,12));add(box(4,4,4),[30,0,10])')),
+    /Separate bounds XYZ mm \[28,-2,8\]\.\.\[32,2,12\]/
+  )
+})

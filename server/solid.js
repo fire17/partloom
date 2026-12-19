@@ -75,8 +75,24 @@ async function handle({ op, count, plan, inspect }) {
       },
     })
     const volume = model.volume()
-    if (!Number.isFinite(volume) || volume <= 0 || model.decompose().length !== 1)
-      throw Error('Expected one connected solid')
+    if (!Number.isFinite(volume) || volume <= 0) throw Error('Expected one connected solid')
+    const parts = model.decompose()
+    if (parts.length !== 1) {
+      // Locate the disconnected details in original script coordinates so a
+      // repair can adjust their profile or placement without redrawing the body.
+      const vec = (xyz) => xyz.map((n) => +n.toFixed(2)).join(',')
+      const locations = parts
+        .map((part) => ({ volume: Math.abs(part.volume()), bounds: part.boundingBox() }))
+        .sort((a, b) => b.volume - a.volume)
+        .slice(1, 4)
+        .map(({ bounds: { min, max } }) => '[' + vec(min) + ']..[' + vec(max) + ']')
+      throw Error(
+        'Expected one connected solid. Found ' +
+          parts.length +
+          '. Separate bounds XYZ mm ' +
+          locations.join(' / ')
+      )
+    }
     const result = meshOf(model)
     if (result.size.some((v) => v > 256.001)) throw Error('Build volume exceeded')
     const metrics = measure(model, checks, cameras)

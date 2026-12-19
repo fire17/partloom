@@ -1,3 +1,4 @@
+import { unpackSTL } from '../shared/packed.js'
 import { generate, stl } from '../shared/geometry.js'
 import { interpret } from '../shared/models.js'
 export const hosted =
@@ -254,10 +255,16 @@ async function invoke(path, body, file) {
     response = await deadline(
       exchange(
         s,
-        { method: body ? 'POST' : 'GET', path, mime, since: path === 'state' ? etag : undefined },
+        {
+          method: body ? 'POST' : 'GET',
+          path,
+          mime,
+          pack: true,
+          since: path === 'state' ? etag : undefined,
+        },
         bytes
       ),
-      bytes?.length > 1000000 ? 145000 : 35000
+      bytes?.length > 1000000 || file ? 145000 : 35000
     )
   } catch (e) {
     disconnect()
@@ -277,6 +284,12 @@ async function invoke(path, body, file) {
     if (response.status === 403 && path === 'state') revoked()
     const message = JSON.parse(decode.decode(response.data)).error
     throw Object.assign(Error(message || 'הפעולה נכשלה'), { status: response.status })
+  }
+  if (file && response.mime === 'application/x-partloom-mesh') {
+    const stream = new Blob([response.data]).stream().pipeThrough(new DecompressionStream('gzip'))
+    return new Blob([unpackSTL(new Uint8Array(await new Response(stream).arrayBuffer()))], {
+      type: 'model/stl',
+    })
   }
   if (file) return new Blob([response.data], { type: response.mime })
   const data = JSON.parse(decode.decode(response.data))

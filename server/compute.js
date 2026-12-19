@@ -1,3 +1,5 @@
+import { packSTL } from '../shared/packed.js'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import { parentPort } from 'node:worker_threads'
 import { readFileSync, existsSync } from 'node:fs'
 import { generate, parseSTL, stl } from '../shared/geometry.js'
@@ -43,6 +45,13 @@ function cars(query) {
 parentPort.on('message', ({ id, op, data }) => {
   try {
     if (op === 'cars') return parentPort.postMessage({ id, result: cars(data) })
+    // The browser negotiates a more compact representation of generated
+    // solids. Leave external files, full STL downloads and old clients intact.
+    if (op === 'packed' || op === 'packedPreview') {
+      const source = op === 'packed' ? data : gunzipSync(data)
+      const result = gzipSync(packSTL(source), { level: 4 })
+      return parentPort.postMessage({ id, result })
+    }
     const imported = data instanceof Uint8Array
     const mesh = imported ? parseSTL(data) : generate(data.id, data.p)
     const bytes = stl(mesh)

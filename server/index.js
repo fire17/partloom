@@ -282,6 +282,7 @@ async function handle(req, res) {
   }
   const cookie = h.cookie?.match(/(?:^|; )__Host-partloom=([a-f0-9]{48})(?:;|$)/)?.[1]
   ensure(local || equal(cookie, keys.studio) || equal(bearer, keys.studio), 'נדרש מפתח לסדנה', 401)
+  const pack = local && h['x-genie-pack'] === '1'
   const hostOnly = local && !h['x-genie-role']
   const owner = hostOnly || (local && h['x-genie-role'] === 'owner')
   const device = local && h['x-genie-role'] ? h['x-genie-device'] : undefined
@@ -343,7 +344,9 @@ async function handle(req, res) {
       const info = Buffer.from(JSON.stringify({ params, size, triangles, volume, instances, metrics }))
       const len = Buffer.alloc(4)
       len.writeUInt32LE(info.length)
-      const body = await compress(result.bytes, { level: 1 })
+      const body = pack
+        ? await compute('packed', result.bytes)
+        : await compress(result.bytes, { level: 1 })
       res.writeHead(200, { 'content-type': 'application/octet-stream' })
       res.end(Buffer.concat([len, info, body]))
       return
@@ -406,8 +409,9 @@ async function handle(req, res) {
           ? sql('SELECT png FROM sheets WHERE id=? AND pass=?').get(id, Number(action.at(-1)))?.png
           : genie.preview(id)
         ensure(bytes, 'תצוגה לא זמינה', 404)
+        const payload = !sheet && pack ? await compute('packedPreview', bytes) : bytes
         res.writeHead(200, { 'content-type': sheet ? 'image/png' : 'application/gzip' })
-        return res.end(bytes)
+        return res.end(payload)
       }
       if (post && action === 'stop') {
         ensure(!genie.isPrivate(id), 'Use Desktop to stop the turn', 409)
@@ -456,6 +460,11 @@ async function handle(req, res) {
       if (!post) {
         const result = sql('SELECT file FROM results WHERE id=?').get(id)
         ensure(result, 'אין קובץ לתגובה זו', 404)
+        if (pack && genie.task(id)?.mode === 'design') {
+          const body = await compute('packed', result.file)
+          res.writeHead(200, { 'content-type': 'application/x-partloom-mesh' })
+          return res.end(body)
+        }
         return file(result.file, 'design-' + id)
       }
       const formData = await form(req, 16 * 1024 ** 2)
