@@ -31,6 +31,29 @@ const storage = 'partloom.device.v1'
 const utf8 = new TextEncoder(),
   decode = new TextDecoder()
 const valid = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
+// Retain a small number of compressed responses only in this tab. Every
+// request still visits the authenticated host, even on a cache hit.
+const files = new Map()
+function reusable(response) {
+  if (response.status === 304) {
+    const item = files.get(response.contentTag)
+    if (!item) throw Error('הקובץ השתנה. נסו שוב.')
+    files.delete(response.contentTag)
+    files.set(response.contentTag, item)
+    return item
+  }
+  if (response.status !== 200 || !valid(response.contentTag) || response.data.length > 12 * 1024 ** 2)
+    return response
+  files.set(response.contentTag, response)
+  let bytes = 0
+  for (const f of files.values()) bytes += f.data.length
+  while (files.size > 12 || bytes > 12 * 1024 ** 2) {
+    const first = files.keys().next().value
+    bytes -= files.get(first).data.length
+    files.delete(first)
+  }
+  return response
+}
 let lastState,
   etag,
   saved,
@@ -95,6 +118,7 @@ export const linked = () => Boolean(peer && !blocked)
 export const identity = () => (saved?.client ? peer + '.' + saved.client : null)
 export const member = () => Boolean(saved?.joined && !blocked && !waiting)
 export function forget() {
+  files.clear()
   localStorage.removeItem(storage)
   location.reload()
 }
@@ -162,6 +186,7 @@ function remember(joined) {
   } catch {}
 }
 function revoked() {
+  files.clear()
   blocked = true
   remember(false)
   lastState = etag = undefined
@@ -260,6 +285,7 @@ async function invoke(path, body, file) {
           path,
           mime,
           pack: true,
+          reuse: file && !body ? [...files.keys()] : undefined,
           since: path === 'state' ? etag : undefined,
         },
         bytes
@@ -284,6 +310,11 @@ async function invoke(path, body, file) {
     if (response.status === 403 && path === 'state') revoked()
     const message = JSON.parse(decode.decode(response.data)).error
     throw Object.assign(Error(message || 'הפעולה נכשלה'), { status: response.status })
+  }
+  if (file && !body) response = reusable(response)
+  if (file && response.compressed && response.mime === 'model/stl') {
+    const stream = new Blob([response.data]).stream().pipeThrough(new DecompressionStream('gzip'))
+    return new Response(stream, { headers: { 'content-type': 'model/stl' } }).blob()
   }
   if (file && response.mime === 'application/x-partloom-mesh') {
     const stream = new Blob([response.data]).stream().pipeThrough(new DecompressionStream('gzip'))

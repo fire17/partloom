@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 import iroh
+from transfer import transfer
 
 ROOT = Path(os.environ.get("PARTLOOM_DATA", ".data"))
 PORT = int(os.environ.get("PORT", "4317"))
@@ -93,6 +94,10 @@ def call(header, payload, scope, peer):
             if digest == header.get("since"):
                 return {"status": 304}, b""
             meta["etag"] = digest
+        # Resolve access and the current representation before acknowledging
+        # any cache hit. An expired membership never gets a file from this path.
+        if verb == "GET" and path.startswith("messages/"):
+            return transfer(meta, value, header.get("reuse"))
         return meta, value
     finally:
         client.close()
