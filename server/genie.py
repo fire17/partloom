@@ -97,7 +97,10 @@ def call(header, payload, scope, peer):
         # Resolve access and the current representation before acknowledging
         # any cache hit. An expired membership never gets a file from this path.
         if verb == "GET" and path.startswith("messages/"):
-            return transfer(meta, value, header.get("reuse"))
+            return transfer(
+                meta, value, header.get("reuse"),
+                cad=header.get("cadGzip") is True and "/original/" in path,
+            )
         return meta, value
     finally:
         client.close()

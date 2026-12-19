@@ -355,6 +355,7 @@ async function invoke(path, body, file) {
           path,
           mime,
           pack: true,
+          cadGzip: file && path.includes('/original/') && typeof DecompressionStream === 'function',
           reuse: file && !body ? [...files.keys()] : undefined,
           since: path === 'state' ? etag : undefined,
         },
@@ -387,9 +388,9 @@ async function invoke(path, body, file) {
     throw Object.assign(Error(message || 'הפעולה נכשלה'), { status: response.status })
   }
   if (file && !body) response = reusable(response)
-  if (file && response.compressed && response.mime === 'model/stl') {
+  if (file && response.compressed && ['model/stl', 'application/octet-stream'].includes(response.mime)) {
     const stream = new Blob([response.data]).stream().pipeThrough(new DecompressionStream('gzip'))
-    return new Response(stream, { headers: { 'content-type': 'model/stl' } }).blob()
+    return new Response(stream, { headers: { 'content-type': response.mime } }).blob()
   }
   if (file && response.mime === 'application/x-partloom-mesh') {
     const stream = new Blob([response.data]).stream().pipeThrough(new DecompressionStream('gzip'))
