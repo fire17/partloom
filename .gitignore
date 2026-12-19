@@ -20,3 +20,4 @@ research/vehicles/full*.json
 __pycache__/
 *.pyc
 *.key
+.venv/

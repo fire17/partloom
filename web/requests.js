@@ -67,6 +67,85 @@ export function initRequests(navigate, page, current, open, openFile) {
     online = false,
     loading = false
   const loaded = new Map()
+  let currentMessages = []
+  function showLive(messages) {
+    const live = $('#live')
+    const active = messages.find((m) => running(m.task))
+    live.hidden = !active
+    if (!active) return
+    const p = active.task.progress
+    const value = p.total ? Math.floor((100 * p.done) / p.total) : null
+    live.innerHTML =
+      icon('Sparkles') +
+      '<bdi>' +
+      esc(p.label) +
+      '</bdi><progress aria-label="התקדמות" max="100" ' +
+      (value === null ? '' : 'value="' + value + '"') +
+      '></progress>' +
+      icon('ChevronLeft')
+  }
+  function reviewVersion(id, el) {
+    const m = currentMessages.find((x) => x.id === id)
+    if (!m?.task?.progress?.size) {
+      el.hidden = true
+      return
+    }
+    el.hidden = false
+    const parent = currentMessages.find((x) => x.id === m.task.parent)
+    const children = currentMessages.filter((x) => x.task?.parent === id && x.task.progress.size)
+    const p = m.task.progress
+    el.dataset.version = id
+    el.innerHTML =
+      '<h3><bdi>' +
+      esc(p.label) +
+      '</bdi></h3><p>גרסה ' +
+      Number(m.task.revision) +
+      ' · ' +
+      (p.volume / 1000).toFixed(2) +
+      ' סמ״ק</p><div class="buttons"><button id="editDesign" class="outline">' +
+      icon('Pencil') +
+      'בקשת שינוי</button></div>'
+    el.querySelector('#editDesign').onclick = () => $('[data-revise="' + id + '"]')?.click()
+    for (const v of [parent, ...children]) {
+      if (!v?.hasFile) continue
+      const b = document.createElement('button')
+      b.className = 'outline'
+      b.textContent =
+        'גרסה ' +
+        v.task.revision +
+        (children.length > 1 ? ' · ' + v.task.progress.label.slice(0, 25) : '')
+      b.title = v.body
+      b.onclick = () => displayModel(v.id, true)
+      el.querySelector('.buttons').append(b)
+    }
+    if (parent?.task?.progress?.size) {
+      const delta = p.size.map((x, i) => +(x - parent.task.progress.size[i]).toFixed(2))
+      const sign = (n) => (n > 0 ? '+' + n : String(n))
+      const axes = delta.map((d, i) => (d ? 'XYZ'[i] + ' ' + sign(d) + ' mm' : '')).filter(Boolean)
+      const change = +(100 * (p.volume / parent.task.progress.volume - 1)).toFixed(1)
+      const diff = document.createElement('p')
+      diff.textContent =
+        'שינוי מגרסה ' +
+        parent.task.revision +
+        ' · ' +
+        (axes.length ? '⁦' + axes.join(' · ') + '⁩ · ' : '') +
+        'נפח ⁦' +
+        sign(change) +
+        '%⁩'
+      el.append(diff)
+    }
+  }
+  async function displayModel(id, compare = false) {
+    try {
+      const m = currentMessages.find((x) => x.id === id)
+      if (!m?.hasFile) return
+      const blob = await api('messages/' + id + '/result', null, true)
+      const file = new File([blob], m.task ? 'Genie-v' + m.task.revision + '.stl' : 'design.stl')
+      openFile(file, (el) => reviewVersion(id, el), compare)
+    } catch (e) {
+      toast(e.message)
+    }
+  }
   if (hosted)
     document.addEventListener('click', async (e) => {
       const a = e.target.closest('a[href^="/api/"]')
@@ -127,6 +206,9 @@ export function initRequests(navigate, page, current, open, openFile) {
     )
   }
   function showMessages(messages) {
+    currentMessages = messages
+    showLive(messages)
+    if (!$('#review').hidden) reviewVersion($('#review').dataset.version, $('#review'))
     const expanded = $$('[data-log][open]').map((el) => el.dataset.log)
     const previous = new Map($$('[data-media]').map((el) => [el.dataset.media, el]))
     $('#messages').innerHTML =
@@ -291,18 +373,7 @@ export function initRequests(navigate, page, current, open, openFile) {
     $$('[data-measure]').forEach(
       (b) => (b.onclick = () => measure(b.closest('.message').querySelector('img,video')))
     )
-    $$('[data-result]').forEach(
-      (b) =>
-        (b.onclick = async () => {
-          try {
-            const blob = await api('messages/' + b.dataset.result + '/result', null, true)
-            const m = messages.find((m) => m.id === b.dataset.result)
-            openFile(new File([blob], m?.task ? 'Genie-v' + m.task.revision + '.stl' : 'design.stl'))
-          } catch (e) {
-            toast(e.message)
-          }
-        })
-    )
+    for (const b of $$('[data-result]')) b.onclick = () => displayModel(b.dataset.result)
     $$('[data-open]').forEach((b) => (b.onclick = () => open(messages[b.dataset.open].draft)))
     $$('[data-reply]').forEach(
       (b) =>
@@ -493,7 +564,7 @@ export function initRequests(navigate, page, current, open, openFile) {
         toast('נפתחה טיוטה לפי תבנית. בדקו את המידות.')
       } else {
         navigate('requests')
-        toast('הבקשה נשמרה בסדנה')
+        toast(mode === 'thread' ? 'ההודעה נשמרה בצ׳אט הפרטי' : 'הבקשה נשמרה בסדנה')
       }
     } catch (e) {
       toast(e.message)

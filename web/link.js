@@ -27,7 +27,9 @@ export async function standalone(path, body) {
 }
 
 const storage = 'partloom.device.v1'
-let saved,
+let lastState,
+  etag,
+  saved,
   invite,
   peer,
   endpoint,
@@ -103,6 +105,9 @@ async function connect() {
   const { status } = await exchange(conn, { invite })
   if (status !== 200) {
     conn.close()
+    try {
+      if (JSON.parse(localStorage.getItem(storage))?.peer === peer) localStorage.removeItem(storage)
+    } catch {}
     peer = undefined
     throw Object.assign(Error('הקישור פג או שהגישה בוטלה. צרו חיבור חדש במחשב המארח.'), { status })
   }
@@ -137,7 +142,11 @@ async function invoke(path, body, file) {
   try {
     const conn = await deadline(connect(), 24000)
     response = await deadline(
-      exchange(conn, { method: body ? 'POST' : 'GET', path, mime }, bytes),
+      exchange(
+        conn,
+        { method: body ? 'POST' : 'GET', path, mime, since: path === 'state' ? etag : undefined },
+        bytes
+      ),
       bytes?.length > 1000000 ? 145000 : 45000
     )
   } catch (e) {
@@ -145,13 +154,21 @@ async function invoke(path, body, file) {
     if (e?.status) throw e
     throw Error('אין חיבור ל־Genie Link. בדקו שהמחשב המארח פעיל.')
   }
+  if (response.status === 304 && path === 'state' && lastState) return lastState
   if (response.status >= 400) {
     const message = JSON.parse(decode.decode(response.data)).error
     throw Object.assign(Error(message || 'הפעולה נכשלה'), { status: response.status })
   }
-  return file
-    ? new Blob([response.data], { type: response.mime })
-    : JSON.parse(decode.decode(response.data))
+  if (file) return new Blob([response.data], { type: response.mime })
+  const data = JSON.parse(decode.decode(response.data))
+  if (path === 'state') {
+    if (![...data.messages, ...data.jobs].every((m) => /^[a-f0-9-]{36}$/.test(m.id)))
+      throw Error('Invalid response')
+    data.hostOnly = false
+    lastState = data
+    etag = response.etag
+  }
+  return data
 }
 export function remote(path, body, file) {
   if (!peer || path === 'export' || path === 'sources') return standalone(path, body)

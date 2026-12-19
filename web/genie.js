@@ -56,7 +56,7 @@ export function setupLink() {
     if (state?.hostOnly && g.link) {
       modal(
         'Genie Link',
-        '<h3>הסדנה מחוברת</h3><p>פתחו את 3d.akeyo.io בדפדפן אישי בלבד. חיבור בעלים נותן גישה לבקשות פרטיות ולשליחת משימות לשיחת Codex במחשב.</p><button id="pairOwner" class="primary">פתיחת האתר כבעלים</button><h3>טלפון או מחשב נוסף</h3><p>גישה משותפת למודלים, לקבצים ולתור. תכנון עם Genie משתמש בחשבון Codex של המארח. הצ׳אט הפרטי נשאר במכשירי הבעלים.</p><button id="pairStudio" class="outline">יצירת קוד לסדנה</button><div id="invite"></div><button class="plain" id="resetPairs">ביטול גישה לכל המכשירים</button>'
+        '<h3>הסדנה מחוברת</h3><p>פתחו את 3d.akeyo.io בדפדפן אישי בלבד. חיבור בעלים נותן גישה לבקשות פרטיות ולשליחת משימות לשיחת Codex במחשב.</p><button id="pairOwner" class="primary">פתיחת האתר כבעלים</button><h3>טלפון או מחשב נוסף</h3><p>גישה משותפת למודלים, לקבצים ולתור. תכנון עם Genie משתמש בחשבון Codex של המארח. הצ׳אט הפרטי נשאר במכשירי הבעלים.</p><button id="pairStudio" class="outline">יצירת קוד לסדנה</button><button id="pairPersonal" class="plain">חיבור טלפון אישי כבעלים</button><div id="invite"></div><button class="plain" id="resetPairs">ביטול גישה לכל המכשירים</button>'
       )
       $('#pairOwner').onclick = async (e) => {
         e.target.disabled = true
@@ -67,14 +67,34 @@ export function setupLink() {
           toast(err.message)
         }
       }
-      $('#pairStudio').onclick = async () => {
+      $('#pairStudio').onclick = () => makeCode('studio')
+      $('#pairPersonal').onclick = () => {
+        if (
+          confirm(
+            'קוד בעלים נותן גישה לצ׳אט ולשליחת משימות למחשב שלכם. לסריקה בטלפון האישי בלבד. להציג קוד?'
+          )
+        )
+          makeCode('owner')
+      }
+      async function makeCode(role) {
         try {
           const src = '/qr.js',
             qr = await import(src),
-            url = await issue('studio')
+            url = await issue(role)
           $('#invite').innerHTML =
-            '<canvas></canvas><p>קוד חד־פעמי ל־5 דקות. שתפו רק עם אדם מהימן.</p><button class="outline">העתקת קישור</button>'
-          await qr.show($('#invite canvas'), url)
+            role === 'owner'
+              ? '<canvas></canvas><p>קוד בעלים אישי ל־5 דקות. אין לשתף אותו.</p>'
+              : '<canvas></canvas><p>קוד חד־פעמי ל־5 דקות. שתפו רק עם אדם מהימן.</p><button class="outline">העתקת קישור</button>'
+          const canvas = $('#invite canvas')
+          await qr.show(canvas, url)
+          const invite = $('#invite')
+          if (!invite) return
+          invite.scrollIntoView({ block: 'nearest' })
+          setTimeout(() => {
+            if ($('#invite') === invite && invite.querySelector('canvas') === canvas)
+              invite.replaceChildren()
+          }, 300000)
+          if (role === 'owner') return
           $('#invite button').onclick = async (e) => {
             try {
               await navigator.clipboard.writeText(url)
@@ -105,7 +125,7 @@ export function setupLink() {
           (g ? (g.owner ? 'מחובר כבעלים' : 'מחובר לסדנה') : 'ממתין למחשב המארח') +
           '</h3><p>בחרו Genie לתכנון מודל לפי הטקסט והתמונות באמצעות Codex. הקובץ ימתין לכם בבקשות לבדיקת מידות ולאישור.</p>' +
           (g?.direct
-            ? '<p>בחרו צ׳אט לשליחת טקסט ישירות לשיחה במחשב, עם ההרשאות של אותו מחשב. אם השיחה עסוקה, ההודעה תמתין בתור.</p>'
+            ? '<p>בחרו צ׳אט לשליחת טקסט ישירות לשיחה במחשב, עם ההרשאות של אותו מחשב. כשהשיחה סגורה או עסוקה, ההודעה יכולה להמתין בתור. לקבלת תשובה מהירה לתכנון בחרו Genie.</p>'
             : '') +
           '<p>ניתוק ידרוש קוד חדש לחיבור מחדש.</p><button id="forget" class="outline">ניתוק הדפדפן</button>'
       )
@@ -113,7 +133,7 @@ export function setupLink() {
     } else {
       modal(
         'Genie Link',
-        '<h3>חיבור לסדנה פרטית</h3><p>במחשב המארח הפעילו <bdi>npm run linked</bdi> ופתחו בדפדפן את <bdi>http://127.0.0.1:4317</bdi>. בתפריט Genie Link בחרו פתיחת האתר כבעלים, או סרקו קוד גישה לסדנה במכשיר נוסף.</p><p>אפשר לעצב לפי תבניות, לייבא קבצים ולהוריד STL גם בלי להתחבר.</p>'
+        '<h3>חיבור לסדנה פרטית</h3><p>במחשב המארח הפעילו <bdi>npm run linked</bdi> ופתחו בדפדפן את <a href="http://127.0.0.1:4317/" target="_blank" rel="noreferrer"><bdi>http://127.0.0.1:4317</bdi></a>. בתפריט Genie Link בחרו פתיחת האתר כבעלים, או סרקו קוד גישה לסדנה במכשיר נוסף.</p><p>אפשר לעצב לפי תבניות, לייבא קבצים ולהוריד STL גם בלי להתחבר.</p>'
       )
     }
   }
@@ -139,11 +159,11 @@ export function activity(m) {
   if (!t) return ''
   const p = t.progress,
     busy = running(t)
-  const report = (x) => '<strong>' + esc(labels[x.stage]) + '</strong> <bdi>' + esc(x.label) + '</bdi>'
+  const report = (x) => '<strong>' + esc(labels[x.stage]) + '</strong> · <bdi>' + esc(x.label) + '</bdi>'
   const percent = p.total ? Math.min(100, Math.floor((p.done / p.total) * 100)) : null
   return (
     '<section class="task"><div class="taskTitle"><span>' +
-    (t.mode === 'thread' ? 'Codex · צ׳אט פרטי' : 'Genie · גרסה ' + t.revision) +
+    (t.mode === 'thread' ? 'Codex · צ׳אט פרטי' : 'Genie · גרסה ' + Number(t.revision)) +
     '</span><span>' +
     (percent === null ? '' : percent + '%') +
     '</span></div>' +
@@ -161,7 +181,7 @@ export function activity(m) {
         ' · ' +
         (p.volume / 1000).toFixed(2) +
         ' cm³ · ' +
-        p.triangles +
+        Number(p.triangles) +
         ' △</bdi>'
       : '') +
     '<details data-log="' +

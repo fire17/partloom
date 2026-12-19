@@ -36,7 +36,9 @@ process.once('message', async (plan) => {
       if (!shape || !['add', 'cut'].includes(op.op) || (!model && op.op === 'cut'))
         throw Error('Invalid primitive')
       const part = shape.rotate(vector(op.rotate, -360, 360)).translate(vector(op.center, -520, 520))
+      const before = model?.volume()
       model = model ? (op.op === 'add' ? model.add(part) : model.subtract(part)) : part
+      if (op.op === 'cut' && model.volume() >= before - 1e-6) throw Error('Cut misses the model')
       if (model.status() !== 'NoError' || model.numTri() > MAX_FACES || model.isEmpty())
         throw Error('Invalid solid')
     }

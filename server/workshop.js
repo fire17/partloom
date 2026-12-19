@@ -48,7 +48,7 @@ export function workshop(db, dir, broadcast) {
     return t ? { ...t, progress: JSON.parse(t.progress) } : null
   }
   function isPrivate(id) {
-    return query("SELECT 1 FROM tasks WHERE id=? AND mode='thread'").get(id)
+    return Boolean(query("SELECT 1 FROM tasks WHERE id=? AND mode='thread'").get(id))
   }
   function update(id, event, finish = false) {
     const old = task(id)?.progress
@@ -88,7 +88,7 @@ export function workshop(db, dir, broadcast) {
     child.stdin.end(JSON.stringify({ id, body }))
     for await (const line of createInterface({ input: child.stdout })) {
       const { reply, stage, label } = JSON.parse(line)
-      if (signal.aborted) return
+      signal.throwIfAborted()
       if (reply) {
         const file = query('SELECT 1 FROM results WHERE id=?').get(id)
         query('UPDATE messages SET reply=? WHERE id=?').run(reply, id)
@@ -121,14 +121,14 @@ export function workshop(db, dir, broadcast) {
       emit({ stage: 'opening', label: body.slice(0, 120) || 'תמונת ייחוס' })
       if (mode === 'thread') return await route(id, body, signal)
       const plan = await design({ body, previous, images, signal, update: emit })
-      if (signal.aborted) return
+      signal.throwIfAborted()
       if (!plan.operations.length) {
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
         update(id, { stage: 'answered', label: plan.title, done: 1, total: 1 }, true)
         return
       }
       const built = await buildModel(plan, signal, emit)
-      if (signal.aborted) return
+      signal.throwIfAborted()
       const count = plan.operations.length * 2 + 1
       db.exec('BEGIN IMMEDIATE')
       try {

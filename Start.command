@@ -1,7 +1,8 @@
 #!/bin/zsh
 set -e
 cd "$(dirname "$0")"
-export PATH="$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$HOME/.bun/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
+if [[ -x .venv/bin/python3 ]]; then export PARTLOOM_PYTHON="$PWD/.venv/bin/python3"; fi
 if [[ ! -d node_modules ]]; then npm ci; fi
 if [[ ! -f dist/index.html ]]; then npm run build; fi
 if ! curl -fsS http://127.0.0.1:4317/api/state >/dev/null 2>&1; then

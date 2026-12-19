@@ -318,6 +318,8 @@ function select(m, draft = null, file = null) {
   $('#modelName').textContent = name
   selectColor(draft?.color ?? m.color)
   fields()
+  $('#review').hidden = true
+  if (m.review) m.review($('#review'))
   resetCamera()
   update()
   navigate('studio')
@@ -339,16 +341,19 @@ $('#rename').onclick = () => {
     close()
   }
 }
-function openFile(file) {
+function openFile(file, review, preserveView = false) {
   if (!file || file.size > 15 * 1024 ** 2 || !file.name.toLowerCase().endsWith('.stl'))
     return toast('בחרו קובץ STL עד 15MB')
   const worker = new Worker('/importer.js', { type: 'module' })
   worker.onmessage = ({ data }) => {
     worker.terminate()
     if (data.error) return toast(data.error)
+    const previousView = preserveView ? { ...view } : null
+    const previousColor = color
     select(
       {
         id: 'import',
+        review,
         name: file.name.slice(0, 75),
         params: { scale: ['קנה מידה', 1, 300, 100, '%'] },
         color: 1,
@@ -356,6 +361,11 @@ function openFile(file) {
       null,
       data
     )
+    if (previousView) {
+      view = previousView
+      selectColor(previousColor)
+      return
+    }
     toast('הקובץ נטען במילימטרים. ודאו את קנה המידה לפני הדפסה.')
   }
   worker.onerror = () => {

@@ -27,6 +27,8 @@ test('private workspace integration', async (t) => {
     PARTLOOM_KEY_FILE: join(dir, 'bridge.key'),
     PARTLOOM_ORIGIN: 'https://studio.test',
     PARTLOOM_AI_MODEL: '',
+    PARTLOOM_GENIE: '1',
+    PARTLOOM_THREAD_ID: '',
   }
   const start = async () => {
     const p = spawn(process.execPath, ['server/index.js'], { env, stdio: ['ignore', 'pipe', 'inherit'] })
@@ -77,6 +79,19 @@ test('private workspace integration', async (t) => {
     assert.equal((await call('jobs', disk, { Origin: 'https://other.test' })).status, 403)
     assert.equal((await call('bridge/next', {})).status, 401)
     assert.equal((await call('export', { id: 'missing', p: {} })).status, 422)
+  })
+  await t.test('shared devices cannot issue invites or message the owner conversation', async () => {
+    const role = { 'X-Genie-Role': 'studio' }
+    const state = await (await call('state', undefined, role)).json()
+    assert.equal(state.hostOnly, false)
+    assert.equal(state.genie.owner, false)
+    assert.equal(state.genie.direct, false)
+    assert.equal((await call('link', { role: 'owner' }, role)).status, 403)
+    assert.equal((await call('link', { role: 'owner' }, { 'X-Genie-Role': 'owner' })).status, 403)
+    const f = new FormData()
+    f.set('genie', 'thread')
+    f.set('body', 'do not route')
+    assert.equal((await call('messages', f, role)).status, 403)
   })
   await t.test('catalog evidence and searches', async () => {
     const { total, results } = await get('vehicles?q=corolla%202020')

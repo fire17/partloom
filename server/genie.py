@@ -1,4 +1,5 @@
 """Genie Link for Partloom. A paired Iroh connection carries only studio RPCs."""
+
 import asyncio
 import hashlib
 import http.client
@@ -31,14 +32,19 @@ endpoint_id = None
 
 
 def pair(peer, code):
-    if not isinstance(code, str) or not re.fullmatch(r"[a-f0-9]{48}",code):
+    if not isinstance(code, str) or not re.fullmatch(r"[a-f0-9]{48}", code):
         return False
     with db:
-        row = db.execute("DELETE FROM invites WHERE hash=? AND expires>? RETURNING role",
-                         (hashlib.sha256(code.encode()).hexdigest(),int(time.time()))).fetchone()
+        row = db.execute(
+            "DELETE FROM invites WHERE hash=? AND expires>? RETURNING role",
+            (hashlib.sha256(code.encode()).hexdigest(), int(time.time())),
+        ).fetchone()
         if not row:
             return False
-        db.execute("INSERT OR REPLACE INTO devices VALUES(?,?,?)",(peer,row[0],int(time.time())))
+        db.execute(
+            "INSERT OR REPLACE INTO devices VALUES(?,?,?)",
+            (peer, row[0], int(time.time())),
+        )
         return True
 
 
@@ -56,19 +62,32 @@ def call(header, payload, scope):
         allow = r"(?:messages|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop))"
     else:
         raise ValueError()
-    if not re.fullmatch(allow,path):
+    if not re.fullmatch(allow, path):
         raise ValueError()
-    content = header.get("mime","application/json")
-    if not re.fullmatch(r"(application/json|multipart/form-data; boundary=[-a-zA-Z0-9]{1,120})",content):
+    content = header.get("mime", "application/json")
+    if not re.fullmatch(
+        r"(application/json|multipart/form-data; boundary=[-a-zA-Z0-9]{1,120})", content
+    ):
         raise ValueError()
     client = http.client.HTTPConnection("127.0.0.1", PORT, timeout=40)
     try:
-        client.request(verb, "/api/"+path, body=payload,headers={
-            "content-type":content, "x-partloom":"1", "x-genie-role":scope})
-        response=client.getresponse()
-        value=response.read(LIMIT+1)
-        if len(value)>LIMIT:raise ValueError()
-        return {"status":response.status,"mime":response.getheader("Content-Type")},value
+        client.request(
+            verb,
+            "/api/" + path,
+            body=payload,
+            headers={"content-type": content, "x-partloom": "1", "x-genie-role": scope},
+        )
+        response = client.getresponse()
+        value = response.read(LIMIT + 1)
+        if len(value) > LIMIT:
+            raise ValueError()
+        meta = {"status": response.status, "mime": response.getheader("Content-Type")}
+        if path == "state" and response.status == 200:
+            digest = hashlib.sha256(value).hexdigest()
+            if digest == header.get("since"):
+                return {"status": 304}, b""
+            meta["etag"] = digest
+        return meta, value
     finally:
         client.close()
 
@@ -76,73 +95,89 @@ def call(header, payload, scope):
 async def serve(incoming):
     conn = None
     try:
-        accepting = await asyncio.wait_for(incoming.accept(),6)
-        conn = await asyncio.wait_for(accepting.connect(),8)
+        accepting = await asyncio.wait_for(incoming.accept(), 6)
+        conn = await asyncio.wait_for(accepting.connect(), 8)
         peer = str(conn.remote_id())
-        stream = await asyncio.wait_for(conn.accept_bi(),8)
-        read,write=stream.recv().read_exact,stream.send().write_all
+        stream = await asyncio.wait_for(conn.accept_bi(), 8)
+        read, write = stream.recv().read_exact, stream.send().write_all
 
         async def recv(timeout):
-            size = struct.unpack(">I",await asyncio.wait_for(read(4),timeout))[0]
-            if size>4096: raise ValueError()
-            return json.loads(await asyncio.wait_for(read(size),6))
+            size = struct.unpack(">I", await asyncio.wait_for(read(4), timeout))[0]
+            if size > 4096:
+                raise ValueError()
+            return json.loads(await asyncio.wait_for(read(size), 6))
 
-        async def send(header,data=b""):
-            raw=json.dumps({**header,"length":len(data)},separators=(",",":")).encode()
-            await write(struct.pack(">I",len(raw))+raw)
-            for i in range(0,len(data),65536):
-                await asyncio.wait_for(write(data[i:i+65536]),20)
+        async def send(header, data=b""):
+            raw = json.dumps(
+                {**header, "length": len(data)}, separators=(",", ":")
+            ).encode()
+            await write(struct.pack(">I", len(raw)) + raw)
+            for i in range(0, len(data), 65536):
+                await asyncio.wait_for(write(data[i : i + 65536]), 20)
 
-        auth=await recv(10)
+        auth = await recv(10)
         if auth.get("invite"):
-            if not pair(peer,auth["invite"]) and not role(peer):
-                await send({"status":403})
+            if not pair(peer, auth["invite"]) and not role(peer):
+                await send({"status": 403})
                 await asyncio.sleep(0.4)
                 return
         if not role(peer):
-            await send({"status":403})
+            await send({"status": 403})
             await asyncio.sleep(0.4)
             return
-        await send({"status":200,"scope":role(peer)})
+        await send({"status": 200, "scope": role(peer)})
         while True:
-            header=await recv(90)
-            scope=role(peer)
-            if not scope:return
-            length=header.get("length",0)
-            if not isinstance(length,int) or not 0<=length<=LIMIT:raise ValueError()
-            data=await asyncio.wait_for(read(length),120) if length else b""
+            header = await recv(90)
+            scope = role(peer)
+            if not scope:
+                await send({"status": 403}, b'{"error":"Device revoked"}')
+                await asyncio.sleep(0.5)
+                return
+            length = header.get("length", 0)
+            if not isinstance(length, int) or not 0 <= length <= LIMIT:
+                raise ValueError()
+            data = await asyncio.wait_for(read(length), 120) if length else b""
             try:
-                meta,response=await asyncio.to_thread(call,header,data,scope)
+                meta, response = await asyncio.to_thread(call, header, data, scope)
             except Exception:
-                meta,response={"status":503},b'{"error":"Studio unavailable"}'
-            await send(meta,response)
+                meta, response = {"status": 503}, b'{"error":"Studio unavailable"}'
+            await send(meta, response)
     except Exception as exc:
-        if os.environ.get("PARTLOOM_DEBUG"):print(type(exc).__name__,flush=True)
+        if os.environ.get("PARTLOOM_DEBUG"):
+            print(type(exc).__name__, flush=True)
     finally:
-        if conn:conn.close(0,b"")
+        if conn:
+            conn.close(0, b"")
 
 
 async def main():
     global endpoint_id
     iroh.iroh_ffi.uniffi_set_event_loop(asyncio.get_running_loop())
-    ep=await iroh.Endpoint.bind(iroh.EndpointOptions(secret_key=keyfile.read_bytes(),
-        preset=iroh.preset_n0(),alpns=[ALPN]))
-    endpoint_id=str(ep.id())
+    ep = await iroh.Endpoint.bind(
+        iroh.EndpointOptions(
+            secret_key=keyfile.read_bytes(), preset=iroh.preset_n0(), alpns=[ALPN]
+        )
+    )
+    endpoint_id = str(ep.id())
+
     async def heartbeat():
         await ep.online()
         while True:
-            tmp=ROOT/"endpoint.tmp"
-            tmp.write_text(json.dumps({"peer":endpoint_id,"time":int(time.time())}))
-            tmp.replace(ROOT/"endpoint.json")
+            tmp = ROOT / "endpoint.tmp"
+            tmp.write_text(json.dumps({"peer": endpoint_id, "time": int(time.time())}))
+            tmp.replace(ROOT / "endpoint.json")
             await asyncio.sleep(5)
-    live=asyncio.create_task(heartbeat())
-    tasks=set()
+
+    live = asyncio.create_task(heartbeat())
+    tasks = set()
     try:
         while True:
-            incoming=await ep.accept_next()
-            if not incoming:break
-            if len(tasks)>=24:continue
-            task=asyncio.create_task(serve(incoming))
+            incoming = await ep.accept_next()
+            if not incoming:
+                break
+            if len(tasks) >= 24:
+                continue
+            task = asyncio.create_task(serve(incoming))
             tasks.add(task)
             task.add_done_callback(tasks.discard)
     finally:
@@ -150,5 +185,5 @@ async def main():
         await ep.close()
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     asyncio.run(main())

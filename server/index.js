@@ -166,9 +166,15 @@ async function handle(req, res) {
   }
   ensure(local || (remote && 'https://' + host === remote), 'כתובת שרת לא מורשית', 403)
   const origin = local ? 'http://' + host : remote
-  ensure(!h.origin || h.origin === origin, 'מקור לא מורשה', 403)
+  const landing =
+    local &&
+    method === 'GET' &&
+    req.url === '/' &&
+    h['sec-fetch-mode'] === 'navigate' &&
+    h['sec-fetch-dest'] === 'document'
+  ensure(landing || !h.origin || h.origin === origin, 'מקור לא מורשה', 403)
   ensure(
-    !h['sec-fetch-site'] || ['same-origin', 'none'].includes(h['sec-fetch-site']),
+    landing || !h['sec-fetch-site'] || ['same-origin', 'none'].includes(h['sec-fetch-site']),
     'מקור לא מורשה',
     403
   )
@@ -365,6 +371,9 @@ async function handle(req, res) {
         'Accept-Ranges': 'bytes',
       })
       return res.end(row.media.subarray(start, end + 1))
+    }
+    if (kind === 'messages' && post && ['reply', 'result'].includes(action)) {
+      ensure(genie.task(id)?.mode !== 'design', 'Create a revision to change a generated model', 409)
     }
     if (kind === 'messages' && action === 'result') {
       if (!post) {
