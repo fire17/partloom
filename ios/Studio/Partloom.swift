@@ -14,6 +14,7 @@ struct WindowView: View {
     var body: some View {
         Browser(studio: studio)
             .preferredColorScheme(.dark)
+            .task { await Task.yield(); studio.start() }
             .onOpenURL { studio.open($0) }
             .alert("Partloom", isPresented: $studio.failed) {
                 Button("OK", role: .cancel) {}
@@ -52,8 +53,13 @@ struct Browser: UIViewRepresentable {
         view.navigationDelegate = self
         view.isOpaque = false
         view.backgroundColor = UIColor(white: 0.08, alpha: 1)
+    }
+
+    func start() {
+        guard view.url == nil, !view.isLoading else { return }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["PARTLOOM_TEST_STL"] == "1" {
+            NSLog("Testing offline STL document")
             useOffline()
             open(Bundle.main.url(forResource: "sample", withExtension: "stl")!)
             return
@@ -94,8 +100,14 @@ struct Browser: UIViewRepresentable {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard trusted(webView.url) else { return }
+        #if targetEnvironment(simulator)
+        NSLog("Studio navigation finished")
+        #endif
         webView.evaluateJavaScript("!!document.querySelector('#stl')?.onchange") { [weak self] value, _ in
             guard let self else { return }
+            #if targetEnvironment(simulator)
+            NSLog("STL importer ready: %@", String(describing: value))
+            #endif
             if value as? Bool == true {
                 self.ready = true
                 self.deliver()
@@ -125,6 +137,9 @@ struct Browser: UIViewRepresentable {
             }.value
             guard ticket == revision else { return }
             guard let bytes else { failed = true; return }
+            #if targetEnvironment(simulator)
+            NSLog("STL data ready")
+            #endif
             pending = (url.lastPathComponent, bytes)
             deliver()
         }
