@@ -2252,6 +2252,76 @@ dialog form label input {
   }
 }
 
+/* App installation and display cutouts */
+#install {
+  color: #ffaf7f;
+  border-color: #754932;
+  background: #33251e;
+  gap: 6px;
+  padding-inline: 12px;
+}
+#install:hover {
+  background: #483024;
+}
+#installGuide ol {
+  line-height: 1.7;
+  padding-inline-start: 22px;
+}
+#installGuide li + li {
+  margin-top: 6px;
+}
+#installGuide .outline,
+#helpInstall {
+  margin-block: 10px 16px;
+}
+@media (max-width: 1140px) and (min-width: 861px) {
+  header:has(#install:not([hidden])) {
+    gap: 18px;
+    padding-inline: 16px;
+  }
+  .tools {
+    gap: 6px;
+  }
+  #install {
+    padding-inline: 9px;
+  }
+  #install span {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  header {
+    padding-top: calc(10px + env(safe-area-inset-top));
+  }
+  body {
+    padding-inline: env(safe-area-inset-right) env(safe-area-inset-left);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #install {
+    padding-inline: 9px;
+    min-height: 34px;
+  }
+  .tools:has(#install:not([hidden])) {
+    gap: 5px;
+  }
+}
+@media (max-width: 437px) {
+  header:has(#install:not([hidden])) .brand span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #install {
+    padding-inline: 6px;
+  }
+  #install svg {
+    display: none;
+  }
+  header:has(#install:not([hidden])) .tools {
+    gap: 3px;
+  }
+}
+
 #composer #attachment {
   display: flex;
   align-items: center;

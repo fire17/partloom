@@ -1,0 +1,168 @@
+// Exercise a real service worker and navigation POST with Chromium. The OS
+// install event and file launch handles are the only simulated browser APIs.
+import { chromium } from 'playwright'
+import { createServer } from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { once } from 'node:events'
+import { extname } from 'node:path'
+import assert from 'node:assert/strict'
+
+const types = {
+  '.css': 'text/css',
+  '.woff2': 'font/woff2',
+  '.js': 'text/javascript',
+  '.html': 'text/html',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+}
+const posts = []
+const site = createServer((req, res) => {
+  const path = new URL(req.url, 'http://localhost').pathname
+  if (req.method === 'POST') posts.push(path)
+  const f = (process.env.STATIC_DIR || 'dist') + (path === '/' ? '/index.html' : path)
+  const send = (v, status = 200, mime = 'application/json') => {
+    res.writeHead(status, { 'Content-Type': mime })
+    res.end(v)
+  }
+  if (path === '/api/state')
+    return send(JSON.stringify({ messages: [], jobs: [], genie: { enabled: false } }))
+  if (!types[extname(f)] || !existsSync(f)) return send('{}', 404)
+  send(readFileSync(f), 200, types[extname(f)])
+}).listen(0, '127.0.0.1')
+await once(site, 'listening')
+const root = 'http://127.0.0.1:' + site.address().port + '/'
+const sample = readFileSync('samples/test-20x3-hole5.stl')
+const context = await chromium.launchPersistentContext('', {
+  channel: process.env.CHROME_CHANNEL || undefined,
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+})
+try {
+  const p = await context.newPage()
+  p.setDefaultTimeout(10000)
+  const errors = []
+  p.on('pageerror', (err) => errors.push(err.message))
+  await p.addInitScript(() => {
+    Object.defineProperty(window, 'launchQueue', {
+      value: {
+        setConsumer: (cb) => {
+          window.launch = cb
+        },
+      },
+    })
+  })
+  await p.goto(root)
+  await p.waitForFunction(() => navigator.serviceWorker?.controller && window.launch)
+  const cdp = await context.newCDPSession(p)
+  const manifest = await cdp.send('Page.getAppManifest')
+  assert.deepEqual(manifest.errors, [])
+  const issues = await cdp.send('Page.getInstallabilityErrors')
+  assert.deepEqual(issues.installabilityErrors, [])
+  console.log('Browser reports a valid installable manifest')
+  await p.evaluate(() => {
+    let e = new Event('beforeinstallprompt', { cancelable: true })
+    e.prompt = async () => {
+      window.prompted = true
+    }
+    e.userChoice = Promise.resolve({ outcome: 'accepted' })
+    dispatchEvent(e)
+  })
+  await p.click('#install')
+  assert.equal(await p.evaluate(() => window.prompted), true)
+  assert(await p.isHidden('#install'))
+  await p.evaluate(
+    (bytes) =>
+      window.launch({
+        files: [{ getFile: async () => new File([new Uint8Array(bytes)], 'from-desktop.STL') }],
+      }),
+    [...sample]
+  )
+  await p.waitForFunction(() => document.querySelector('#modelName').textContent === 'from-desktop.STL')
+  await p.reload()
+  for (const width of [320, 360, 375, 390, 414, 440, 768, 861, 970, 1130, 1180, 1400]) {
+    await p.setViewportSize({ width, height: 844 })
+    const overflow = await p.evaluate(() => {
+      const tools = document.querySelector('.tools').getBoundingClientRect()
+      const brand = document.querySelector('.brand').getBoundingClientRect()
+      return (
+        document.documentElement.scrollWidth > innerWidth ||
+        Math.abs(brand.y - tools.y) > 15 ||
+        tools.x < 0
+      )
+    })
+    assert(!overflow, 'Install header overflow at ' + width)
+  }
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.click('#help')
+  await p.click('#helpInstall')
+  await p.waitForSelector('#installGuide')
+  await p.click('#close')
+  await context.setOffline(true)
+  await p.reload()
+  await p.waitForSelector('#model')
+  await p.setInputFiles('#stl', { buffer: sample, name: 'offline.stl', mimeType: 'model/stl' })
+  await p.waitForFunction(() => document.querySelector('#modelName').textContent === 'offline.stl')
+  const share = async (name, bytes) => {
+    const nav = p.waitForEvent('domcontentloaded')
+    await p.evaluate(
+      ({ name, bytes }) => {
+        const form = document.createElement('form')
+        form.method = 'POST'
+        form.action = '/share-stl'
+        form.enctype = 'multipart/form-data'
+        const field = document.createElement('input')
+        field.type = 'file'
+        field.name = 'model'
+        const input = new DataTransfer()
+        input.items.add(new File([new Uint8Array(bytes)], name, { type: 'application/octet-stream' }))
+        field.files = input.files
+        form.append(field)
+        document.body.append(form)
+        form.submit()
+      },
+      { name, bytes: [...bytes] }
+    )
+    await nav
+  }
+  await share('דגם shared.STL', sample)
+  await p.waitForFunction(() => document.querySelector('#modelName').textContent === 'דגם shared.STL')
+  assert.equal(await p.textContent('#dims'), '20 × 20 × 3 mm')
+  assert.equal(p.url(), root)
+  assert.equal(
+    await p.evaluate(
+      async () =>
+        new Promise((resolve) => {
+          const req = indexedDB.open('partloom.incoming')
+          req.onsuccess = () => {
+            const count = req.result.transaction('files').objectStore('files').count()
+            count.onsuccess = () => resolve(count.result)
+          }
+        })
+    ),
+    0
+  )
+  const keys = await p.evaluate(async () =>
+    Promise.all(
+      (await (await caches.open((await caches.keys())[0])).keys()).map((r) => new URL(r.url).pathname)
+    )
+  )
+  assert(keys.includes('/importer.js') && !keys.some((k) => /api|share|\.stl/i.test(k)))
+  await share('fake.txt', sample)
+  await p.waitForSelector('#openLocal')
+  assert.match(await p.textContent('#dialogBody'), /STL/)
+  await p.click('#close')
+  await share('broken.stl', Buffer.from('invalid geometry'))
+  await p.waitForSelector('#toast:visible')
+  assert.match(await p.textContent('#toast'), /STL/)
+  assert.deepEqual(posts, [])
+  assert.deepEqual(errors, [])
+  console.log(
+    'Offline viewer, install event, launch handler, share, cleanup, invalid files and device widths passed'
+  )
+} finally {
+  await context.close()
+  site.close()
+}

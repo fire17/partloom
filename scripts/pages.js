@@ -1,3 +1,4 @@
+import { appIcons, buildWorker } from './pwa.js'
 import { readFileSync, copyFileSync, writeFileSync } from 'node:fs'
 for (const file of [
   'index.html',
@@ -8,6 +9,7 @@ for (const file of [
   'app.webmanifest',
   'hebrew.woff2',
   'latin.woff2',
+  ...appIcons,
 ])
   copyFileSync('dist/' + file, 'docs/' + file)
 for (const name of ['Heebo', 'Lucide'])
@@ -39,3 +41,5 @@ const versioned = readFileSync('dist/index.html', 'utf8')
       '"'
   )
 writeFileSync('docs/index.html', versioned)
+
+await buildWorker('docs')

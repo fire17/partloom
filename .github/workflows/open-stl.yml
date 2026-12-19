@@ -1,0 +1,31 @@
+name: Android STL opener
+on:
+  push:
+    paths: ['android/**', 'docs/Partloom-STL.apk', '.github/workflows/open-stl.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  file-association:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify published APK and rebuild with an ephemeral key
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "system-images;android-35;google_apis;x86_64"
+          android/build.sh
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose docs/Partloom-STL.apk
+          diff <(unzip -p docs/Partloom-STL.apk AndroidManifest.xml) <(unzip -p dist/android/Partloom-STL.apk AndroidManifest.xml)
+      - name: Test file associations on Android 15
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo chown "$USER" /dev/kvm
+          echo no | avdmanager create avd --name partloom --package "system-images;android-35;google_apis;x86_64" --device pixel_5
+          emulator @partloom -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -no-metrics > "$RUNNER_TEMP/boot.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 240 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1;do sleep 3;done' || { tail -60 "$RUNNER_TEMP/boot.log";exit 1; }
+          bash android/test.sh

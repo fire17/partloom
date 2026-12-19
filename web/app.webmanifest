@@ -1,1 +1,35 @@
-{"name":"Partloom Studio","short_name":"Partloom","start_url":"/","display":"standalone","lang":"he","dir":"rtl","theme_color":"#17181c","background_color":"#17181c","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{
+  "id": "/",
+  "name": "Partloom Studio",
+  "short_name": "Partloom",
+  "description": "סטודיו לתכנון בתלת־ממד, פתיחת קובצי STL והכנה להדפסה",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#191a1e",
+  "background_color": "#141518",
+  "lang": "he",
+  "dir": "rtl",
+  "categories": ["graphics", "productivity", "utilities"],
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "פתיחת קובץ STL", "url": "/#open-stl", "icons": [{"src":"/icon-192.png","sizes":"192x192","type":"image/png"}]}
+  ],
+  "file_handlers": [
+    {
+      "action": "/?open-stl",
+      "accept": {"model/stl": [".stl"]},
+      "launch_type": "multiple-clients"
+    }
+  ],
+  "share_target": {
+    "action": "/share-stl",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {"files": [{"name": "model", "accept": [".stl", "model/stl", "application/sla", "application/octet-stream"]}]}
+  }
+}

@@ -1,10 +1,11 @@
+import { appIcons, buildWorker } from './pwa.js'
 import { build } from 'esbuild'
 import { readFileSync, mkdirSync, copyFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { generate, stl } from '../shared/geometry.js'
 import { defaults, modelById } from '../shared/models.js'
 mkdirSync('dist', { recursive: true })
-for (const file of ['index.html', 'style.css', 'icon.svg', 'app.webmanifest'])
+for (const file of ['index.html', 'style.css', 'icon.svg', 'app.webmanifest', ...appIcons])
   copyFileSync('web/' + file, 'dist/' + file)
 writeFileSync(
   'dist/style.css',
@@ -40,7 +41,9 @@ for (const entry of ['main', 'importer']) {
 mkdirSync('samples', { recursive: true })
 writeFileSync('samples/test-20x3-hole5.stl', stl(generate('test', defaults(modelById('test')))))
 
+await buildWorker('dist')
 for (const name of [
+  'sw.js',
   'index.html',
   'style.css',
   'main.js',

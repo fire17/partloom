@@ -1,3 +1,5 @@
+import { initInstall, installGuide } from './install.js'
+import { isSTL } from './incoming.js'
 import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
 import { models, modelById, defaults, colors, checkParams } from '../shared/models.js'
 import { generate, fit } from '../shared/geometry.js'
@@ -413,8 +415,7 @@ function showMesh(data, title, review, preserveView = true) {
   )
 }
 function openFile(file, review, preserveView = false) {
-  if (!file || file.size > 15 * 1024 ** 2 || !file.name.toLowerCase().endsWith('.stl'))
-    return toast('בחרו קובץ STL עד 15MB')
+  if (!isSTL(file)) return toast('בחרו קובץ STL עד 15MB')
   const worker = new Worker('/importer.js', { type: 'module' })
   worker.onmessage = ({ data }) => {
     worker.terminate()
@@ -427,7 +428,10 @@ function openFile(file, review, preserveView = false) {
     worker.terminate()
     toast('טעינת הקובץ נכשלה')
   }
-  file.arrayBuffer().then((buf) => worker.postMessage(buf, [buf]))
+  file
+    .arrayBuffer()
+    .then((buf) => worker.postMessage(buf, [buf]))
+    .catch(() => worker.onerror())
 }
 $('#stl').onchange = (e) => {
   openFile(e.target.files[0])
@@ -510,11 +514,14 @@ $('#test').onclick = () => select(modelById('test'))
 $('#help').onclick = () => {
   modal(
     'עבודה בסטודיו',
-    '<h3>עיצוב לפי מידות</h3><p>גררו לסיבוב וצבטו לקירוב. במחשב אפשר להזיז עם Shift וגרירה. לחיצה כפולה מאפסת את המצלמה.</p><p>נסו לכתוב ״אגרטל בגובה 120 מ״מ ובקוטר 85 מ״מ עם פסים מתפתלים״. כשהחיבור ל־Genie פעיל, הבנייה והבדיקה מוצגות בסטודיו.</p>' +
+    '<button class="outline" id="helpInstall">' +
+      icon('Download') +
+      'התקנה ופתיחת קובצי STL</button><h3>עיצוב לפי מידות</h3><p>גררו לסיבוב וצבטו לקירוב. במחשב אפשר להזיז עם Shift וגרירה. לחיצה כפולה מאפסת את המצלמה.</p><p>נסו לכתוב ״אגרטל בגובה 120 מ״מ ובקוטר 85 מ״מ עם פסים מתפתלים״. כשהחיבור ל־Genie פעיל, הבנייה והבדיקה מוצגות בסטודיו.</p>' +
       '<h3 dir="ltr">Code Mode</h3><p>בחרו דוגמה או פתחו עיצוב של Genie. שנו מידות במחוונים או ערכו את הנוסחאות בלשונית הקוד. התצוגה מתעדכנת אוטומטית. השוו למקור לפני שמירה ושליחה לבדיקה כגרסה חדשה.</p>' +
       '<h3>שחזור חלק</h3><p>צרפו תמונות או סרטון מלפנים, מהצד ומאחור עם סרגל במישור החלק. ציינו את המרחקים בין מרכזי החורים ואת עובי הדופן. תמונה עוזרת להבין את הצורה. למידות מדויקות דרושה מדידה.</p>' +
       '<h3>חיבור למדפסת</h3><p>הוראות החיבור למחשב השני נמצאות בקובץ README של הפרויקט. כשמפעילים שם את הגשר, מצב החיבור מתעדכן בתור. הבדיקה הפיזית נעשית ב־Bambu Studio.</p><button id="helpTest" class="primary">פתיחת דיסק בדיקה</button>'
   )
+  $('#helpInstall').onclick = installGuide
   $('#helpTest').onclick = () => {
     close()
     $('#test').click()
@@ -540,3 +547,5 @@ const { sync } = initRequests(
 )
 select(models[0])
 tiles($('#strip'), models.slice(0, 6))
+
+initInstall(openFile)

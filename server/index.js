@@ -109,6 +109,7 @@ const types = {
   '.js': 'text/javascript',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.webmanifest': 'application/manifest+json',
 }
 const imageTypes = ['image/jpeg', 'image/webp', 'image/png']
