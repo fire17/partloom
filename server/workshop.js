@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { buildModel, design } from './design.js'
+import { design } from './design.js'
 
 const enabled = process.env.PARTLOOM_GENIE === '1'
 const direct = enabled && Boolean(process.env.PARTLOOM_THREAD_ID)
@@ -16,6 +16,7 @@ export function workshop(db, dir, broadcast, worker = design) {
   const query = (s) => db.prepare(s)
   db.exec(
     `CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,mode TEXT,parent TEXT,progress TEXT,plan TEXT,revision INTEGER,active INTEGER,checked INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS sheets(id TEXT, pass INTEGER, png BLOB, PRIMARY KEY(id,pass));
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
   const link = new DatabaseSync(join(dir, 'genie.sqlite'))
@@ -50,7 +51,15 @@ export function workshop(db, dir, broadcast, worker = design) {
   }
   function task(id) {
     const t = query('SELECT mode,parent,revision,progress,checked FROM tasks WHERE id=?').get(id)
-    return t ? { ...t, progress: JSON.parse(t.progress) } : null
+    const ctrl = active.get(id)
+    return t
+      ? {
+          ...t,
+          progress: JSON.parse(t.progress),
+          frame: ctrl && !ctrl.signal.aborted ? ctrl.frame : undefined,
+          title: ctrl?.title,
+        }
+      : null
   }
   function isPrivate(id) {
     return Boolean(query("SELECT 1 FROM tasks WHERE id=? AND mode='thread'").get(id))
@@ -111,7 +120,7 @@ export function workshop(db, dir, broadcast, worker = design) {
   }
   // Write the work item in the same transaction as the message. Only requests
   // still waiting for a worker can be replayed on startup.
-  function enqueue({ id, mode, parent, body, images }) {
+  function enqueue({ id, mode, parent, body, images, recheck }) {
     const prev = parent && query('SELECT * FROM tasks WHERE id=?').get(parent)
     const previous = prev?.plan ? JSON.parse(prev.plan) : null
     const queued = { stage: 'queued', label: body.slice(0, 120) || 'תמונת ייחוס', time: Date.now() }
@@ -122,7 +131,11 @@ export function workshop(db, dir, broadcast, worker = design) {
       (prev?.revision || 0) + 1,
       JSON.stringify({ ...queued, history: [queued] })
     )
-    query('INSERT INTO waiting VALUES(?,?,?)').run(id, mode, serialize({ body, images, previous }))
+    query('INSERT INTO waiting VALUES(?,?,?)').run(
+      id,
+      mode,
+      serialize({ body, images, previous, recheck })
+    )
     queueMicrotask(dispatch)
   }
   function dispatch() {
@@ -147,37 +160,57 @@ export function workshop(db, dir, broadcast, worker = design) {
     }
   }
   dispatch()
-  async function start({ id, mode, body, images, previous }) {
+  async function start({ id, mode, body, images, previous, recheck }) {
     const ctrl = new AbortController()
     ctrl.mode = mode
     active.set(id, ctrl)
     const signal = ctrl.signal
     const timeout = setTimeout(() => ctrl.abort('timeout'), mode === 'thread' ? 3600000 : 180000)
     const emit = (event) => {
-      if (!signal.aborted) update(id, event)
+      if (!signal.aborted) {
+        const { title, ...progress } = event
+        if (title) ctrl.title = title
+        update(id, progress)
+      }
     }
     try {
       emit({ stage: 'opening', label: body.slice(0, 120) || 'תמונת ייחוס' })
       if (mode === 'thread') return await route(id, body, signal)
-      const plan = await worker({ body, previous, images, signal, update: emit })
+      const preview = (bytes) => {
+        if (signal.aborted) return
+        ctrl.bytes = bytes
+        ctrl.frame = (ctrl.frame || 0) + 1
+      }
+      const { plan, built, reports, sheets, accepted } = await worker({
+        body,
+        previous,
+        recheck,
+        images,
+        signal,
+        update: emit,
+        preview,
+      })
       signal.throwIfAborted()
       if (!plan.operations.length) {
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
         update(id, { stage: 'answered', label: plan.title, done: 1, total: 1 }, true)
         return
       }
-      const built = await buildModel(plan, signal, emit)
-      signal.throwIfAborted()
+      if (!built?.sheet || !reports?.length) throw Error('Missing visual review')
+      delete ctrl.frame
       const count = plan.operations.length * 2 + 1
       db.exec('BEGIN IMMEDIATE')
       try {
         query('INSERT OR REPLACE INTO results VALUES(?,?)').run(id, built.bytes)
+        for (const { pass, png } of sheets)
+          query('INSERT OR REPLACE INTO sheets VALUES(?,?,?)').run(id, pass, png)
         query('UPDATE tasks SET plan=? WHERE id=?').run(JSON.stringify(plan), id)
         query('UPDATE messages SET reply=? WHERE id=?').run(plan.reply.slice(0, 5000), id)
         update(
           id,
           {
-            stage: 'ready',
+            stage: accepted ? 'ready' : 'draft',
+            reports,
             label: plan.title.slice(0, 110),
             done: count,
             total: count,
@@ -221,6 +254,10 @@ export function workshop(db, dir, broadcast, worker = design) {
     local,
     cancel,
     isPrivate,
+    preview(id) {
+      const ctrl = active.get(id)
+      return ctrl && !ctrl.signal.aborted && ctrl.frame ? ctrl.bytes : null
+    },
     busy: () => query('SELECT count(*) AS n FROM waiting').get().n >= 60,
   }
 }

@@ -66,7 +66,7 @@ test('concurrent jobs run three at a time and the next starts automatically', as
   const runs = []
   const worker = ({ body }) =>
     new Promise((done) =>
-      runs.push({ body, finish: () => done({ title: 'ok', reply: 'done', operations: [] }) })
+      runs.push({ body, finish: () => done({ plan: { title: 'ok', reply: 'done', operations: [] } }) })
     )
   const w = workshop(db, dir, () => {}, worker)
   for (const id of ['one', 'two', 'three', 'four', 'cancel']) {

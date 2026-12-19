@@ -1,3 +1,4 @@
+import { liveStudio, seeViews } from './live.js'
 import { outbox } from './outbox.js'
 import { hosted, linked, member } from './link.js'
 import { setupLink, activity, running } from './genie.js'
@@ -56,7 +57,7 @@ async function frames(file, form) {
     el.load()
   }
 }
-export function initRequests(navigate, page, current, open, openFile) {
+export function initRequests(navigate, page, current, open, openFile, studio) {
   let ai = false,
     last,
     events,
@@ -70,21 +71,15 @@ export function initRequests(navigate, page, current, open, openFile) {
     loading = false
   const loaded = new Map()
   let currentMessages = []
-  function showLive(messages) {
-    const live = $('#live')
-    const active = messages.find((m) => running(m.task))
-    live.hidden = !active
-    if (!active) return
-    const p = active.task.progress
-    const value = p.total ? Math.floor((100 * p.done) / p.total) : null
-    live.innerHTML =
-      icon('Sparkles') +
-      '<bdi>' +
-      esc(p.label) +
-      '</bdi><progress aria-label="התקדמות" max="100" ' +
-      (value === null ? '' : 'value="' + value + '"') +
-      '></progress>' +
-      icon('ChevronLeft')
+  const live = liveStudio(studio, reviewVersion, sync)
+  async function sendDesign(form) {
+    const id = crypto.randomUUID()
+    form.set('submission', id)
+    const result = await outbound.send(form)
+    live.follow(id)
+    if (page() !== 'studio') navigate('studio')
+    if (result.stored && !online) toast('נשמר במכשיר · יישלח כשהחיבור יחזור')
+    else await sync()
   }
   function reviewVersion(id, el) {
     const m = currentMessages.find((x) => x.id === id)
@@ -108,6 +103,54 @@ export function initRequests(navigate, page, current, open, openFile) {
       icon('Pencil') +
       'בקשת שינוי</button></div>'
     el.querySelector('#editDesign').onclick = () => $('[data-revise="' + id + '"]')?.click()
+    const add = (text, fn) => {
+      const button = document.createElement('button')
+      button.className = 'outline'
+      button.textContent = text
+      button.onclick = fn
+      el.querySelector('.buttons').append(button)
+    }
+    if (p.reports?.length) {
+      const verdict = document.createElement('p')
+      const limited = p.stage === 'draft'
+      verdict.className = 'verdict' + (limited ? ' limited' : '')
+      verdict.textContent =
+        (limited ? 'טיוטה · נדרשת בדיקה' : 'בדיקה חזותית הושלמה') +
+        ' · ' +
+        (p.reports.length === 1 ? 'סבב אחד' : p.reports.length + ' סבבים')
+      const detail = document.createElement('p')
+      detail.className = 'finding'
+      detail.dir = 'auto'
+      detail.textContent = p.reports.at(-1).note
+      el.querySelector('.buttons').before(verdict, detail)
+      add('ארבע זוויות', () => seeViews(m))
+    }
+    if (!m.mime && m.body)
+      add(p.reports ? 'בדיקה נוספת' : 'בדיקה חזותית', async (e) => {
+        const f = new FormData()
+        f.set('parent', id)
+        f.set('body', m.body)
+        f.set('genie', 'design')
+        f.set('recheck', 'yes')
+        const button = e.currentTarget
+        button.disabled = true
+        try {
+          await sendDesign(f)
+        } catch (err) {
+          toast(err.message)
+        } finally {
+          button.disabled = false
+        }
+      })
+    if (navigator.clipboard)
+      add('קישור למודל', async () => {
+        try {
+          await navigator.clipboard.writeText(location.origin + '/#design=' + id)
+          toast('הקישור הועתק · זמין לחברי הסדנה')
+        } catch {
+          toast('הדפדפן חסם העתקה ללוח')
+        }
+      })
     for (const v of [parent, ...children]) {
       if (!v?.hasFile) continue
       const b = document.createElement('button')
@@ -209,7 +252,7 @@ export function initRequests(navigate, page, current, open, openFile) {
   }
   function showMessages(messages) {
     currentMessages = messages
-    showLive(messages)
+    live.refresh(messages)
     if (!$('#review').hidden) reviewVersion($('#review').dataset.version, $('#review'))
     const expanded = $$('[data-log][open]').map((el) => el.dataset.log)
     const previous = new Map($$('[data-media]').map((el) => [el.dataset.media, el]))
@@ -245,7 +288,11 @@ export function initRequests(navigate, page, current, open, openFile) {
                 : '<p>טרם צורף מודל</p>') +
             '<div class="buttons">' +
             (running(m.task) && m.task.mode === 'design'
-              ? '<button class="outline" data-stop="' + m.id + '">עצירת התכנון</button>'
+              ? '<button class="outline" data-watch="' +
+                m.id +
+                '">צפייה בסטודיו</button><button class="outline" data-stop="' +
+                m.id +
+                '">עצירת התכנון</button>'
               : '') +
             (m.mime ? '<button class="outline" data-measure="' + i + '">מדידה לפי סרגל</button>' : '') +
             (m.hasFile
@@ -258,7 +305,7 @@ export function initRequests(navigate, page, current, open, openFile) {
                 '/result" download>הורדת הקובץ</a>'
               : '') +
             (model ? '<button class="primary" data-open="' + i + '">פתיחה בסטודיו</button>' : '') +
-            (m.task?.mode === 'design' && m.task.progress.stage === 'ready'
+            (m.task?.mode === 'design' && m.task.progress.size
               ? '<button class="outline" data-revise="' +
                 m.id +
                 '">' +
@@ -325,6 +372,11 @@ export function initRequests(navigate, page, current, open, openFile) {
       })
       observer.observe(el)
     }
+    for (const button of $$('[data-watch]'))
+      button.onclick = () => {
+        live.follow(button.dataset.watch)
+        navigate('studio')
+      }
     for (const button of $$('[data-stop]'))
       button.onclick = async () => {
         try {
@@ -363,10 +415,8 @@ export function initRequests(navigate, page, current, open, openFile) {
           f.set('genie', 'design')
           $('#revision button').disabled = true
           try {
-            const result = await outbound.send(f)
+            await sendDesign(f)
             close()
-            if (!result.stored) await sync()
-            navigate('requests')
           } catch (err) {
             close()
             toast(err.message)
@@ -454,14 +504,14 @@ export function initRequests(navigate, page, current, open, openFile) {
       busy = s.messages.some((m) => running(m.task))
       if (
         last?.active.some((id) =>
-          s.messages.some((m) => m.id === id && m.task?.progress.stage === 'ready')
+          s.messages.some((m) => m.id === id && m.task?.progress.stage === 'ready' && !m.submission)
         )
       )
         toast('המודל מוכן לבדיקה בבקשות')
       const active = s.messages.filter((m) => running(m.task)).map((m) => m.id)
       if (!events && !hosted) {
         events = new EventSource('/api/events')
-        events.onmessage = sync
+        events.onmessage = () => (loading ? (pendingRefresh = true) : sync())
         events.onopen = sync
       }
       $$('.connection').forEach((el) => {
@@ -569,6 +619,12 @@ export function initRequests(navigate, page, current, open, openFile) {
       if (useAI || mode === 'design') {
         if (useAI) form.set('ai', 'yes')
         if (file?.type.startsWith('video/')) await frames(file, form)
+      }
+      if (mode === 'design') {
+        await sendDesign(form)
+        $('#idea').value = ''
+        attach(null)
+        return
       }
       const { draft, stored } = mode ? await outbound.send(form) : await api('messages', form)
       $('#idea').value = ''

@@ -270,12 +270,16 @@ export function setupLink(sync) {
   }
   return status
 }
-const labels = {
+export const labels = {
   queued: 'ממתין לעובד פנוי',
   opening: 'התקבל',
   designing: 'תכנון',
   building: 'יצירת גוף',
-  checking: 'בדיקת המודל',
+  checking: 'בדיקת הגאומטריה',
+  reviewing: 'בדיקה חזותית',
+  refining: 'שיפור המודל',
+  repairing: 'תיקון הגאומטריה',
+  draft: 'טיוטה שדורשת בדיקה',
   ready: 'מוכן לבדיקה',
   working: 'בעבודה',
   inbox: 'בתור לשיחה',
@@ -286,15 +290,29 @@ const labels = {
 }
 export const running = (t) =>
   t &&
-  ['queued', 'opening', 'designing', 'building', 'checking', 'working', 'inbox'].includes(
-    t.progress.stage
-  )
+  [
+    'queued',
+    'opening',
+    'designing',
+    'building',
+    'checking',
+    'reviewing',
+    'repairing',
+    'refining',
+    'working',
+    'inbox',
+  ].includes(t.progress.stage)
 export function activity(m) {
   const t = m.task
   if (!t) return ''
   const p = t.progress,
     busy = running(t)
-  const report = (x) => '<strong>' + esc(labels[x.stage]) + '</strong> · <bdi>' + esc(x.label) + '</bdi>'
+  const report = (x) =>
+    '<strong>' +
+    esc(labels[x.stage] + (x.pass ? ' · סבב ' + x.pass : '')) +
+    '</strong> · <bdi>' +
+    esc(x.label) +
+    '</bdi>'
   const percent = p.total ? Math.min(100, Math.floor((p.done / p.total) * 100)) : null
   return (
     '<section class="task"><div class="taskTitle"><span>' +

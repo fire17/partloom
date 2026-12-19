@@ -105,16 +105,16 @@ const types = {
 const imageTypes = ['image/jpeg', 'image/webp', 'image/png']
 const mediaTypes = [...imageTypes, 'video/mp4', 'video/quicktime', 'video/webm']
 const hash = (data) => createHash('sha256').update(data).digest('hex')
-function state(owner) {
+function state(owner, sender) {
   const jobs = sql(
     'SELECT id,name,status,size,material,color,created FROM jobs ORDER BY created DESC LIMIT 100'
   )
     .all()
     .map((j) => ({ ...j, size: JSON.parse(j.size) }))
   const messages = sql(
-    'SELECT id,created,body,reply,draft,mime,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
+    'SELECT id,created,body,reply,draft,mime,(SELECT key FROM receipts WHERE receipts.id=messages.id AND device=?) AS submission,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
   )
-    .all()
+    .all(sender)
     .map((m) => ({ ...m, draft: JSON.parse(m.draft), task: genie.task(m.id) }))
     .filter((m) => owner || m.task?.mode !== 'thread')
   return {
@@ -278,6 +278,7 @@ async function handle(req, res) {
   const hostOnly = local && !h['x-genie-role']
   const owner = hostOnly || (local && h['x-genie-role'] === 'owner')
   const device = local && h['x-genie-role'] ? h['x-genie-device'] : undefined
+  const sender = device || (hostOnly ? 'host' : 'studio')
   if (post && path === '/api/arrival') {
     ensure(hostOnly, 'Local service only', 403)
     const { id, label, pass } = await json(req)
@@ -295,7 +296,7 @@ async function handle(req, res) {
     return send(genie.local(role))
   }
   if (!post && path === '/api/state')
-    return send({ ...state(owner), hostOnly, room: genie.room.status(device, owner) })
+    return send({ ...state(owner, sender), hostOnly, room: genie.room.status(device, owner) })
   if (!post && path === '/api/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'X-Accel-Buffering': 'no' })
     res.write('retry: 3000\n\n')
@@ -339,12 +340,21 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop)$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
     if (kind === 'messages') {
       ensure(owner || !genie.isPrivate(id), 'Private conversation', 403)
+      if (!post && (action === 'preview' || action.startsWith('views/'))) {
+        const sheet = action.startsWith('views/')
+        const bytes = sheet
+          ? sql('SELECT png FROM sheets WHERE id=? AND pass=?').get(id, Number(action.at(-1)))?.png
+          : genie.preview(id)
+        ensure(bytes, 'תצוגה לא זמינה', 404)
+        res.writeHead(200, { 'content-type': sheet ? 'image/png' : 'application/gzip' })
+        return res.end(bytes)
+      }
       if (post && action === 'stop') {
         ensure(!genie.isPrivate(id), 'Use Desktop to stop the turn', 409)
         return send({ ok: genie.cancel(id) })
@@ -425,6 +435,7 @@ async function handle(req, res) {
       genie.cancel(id)
       sql('DELETE FROM tasks WHERE id=?').run(id)
       sql('DELETE FROM results WHERE id=?').run(id)
+      sql('DELETE FROM sheets WHERE id=?').run(id)
       sql('DELETE FROM messages WHERE id=?').run(id)
       broadcast()
       return send({ ok: true })
@@ -442,7 +453,8 @@ async function handle(req, res) {
       'נדרשים תמונה או סרטון עד 40MB'
     )
     const mode = f.get('genie'),
-      parent = f.get('parent')
+      parent = f.get('parent'),
+      recheck = f.get('recheck') === 'yes'
     if (mode) {
       ensure(!useAI && genie.info(owner).enabled, 'Genie Link is not enabled', 409)
       ensure(
@@ -453,10 +465,20 @@ async function handle(req, res) {
 
       if (parent)
         ensure(
-          typeof parent === 'string' && genie.task(parent)?.mode === 'design',
+          typeof parent === 'string' &&
+            mode === 'design' &&
+            genie.task(parent)?.mode === 'design' &&
+            !!genie.task(parent)?.progress.size,
           'Missing original',
           404
         )
+    }
+    if (recheck) {
+      const original = parent && sql('SELECT body,mime FROM messages WHERE id=?').get(parent)
+      ensure(
+        mode === 'design' && original && !original.mime && !media && body === original.body,
+        'נדרש עיצוב מקורי מטקסט'
+      )
     }
     ensure(!useAI || aiEnabled(), 'ניתוח חיצוני לא הוגדר')
     const id = randomUUID(),
@@ -474,7 +496,6 @@ async function handle(req, res) {
     }
     const key = f.get('submission') || id
     ensure(typeof key === 'string' && /^[a-f0-9-]{36}$/.test(key), 'Invalid submission')
-    const sender = device || (hostOnly ? 'host' : 'studio')
     // A response can be lost after commit. Return the receipt without starting work twice.
     const prior = sql('SELECT id FROM receipts WHERE key=? AND device=?').get(key, sender)
     if (prior) return send({ id: prior.id, duplicate: true })
@@ -492,7 +513,7 @@ async function handle(req, res) {
         bytes
       )
       sql('INSERT INTO receipts VALUES(?,?,?,?)').run(key, sender, id, author)
-      if (mode) genie.enqueue({ id, mode, parent, images, body })
+      if (mode) genie.enqueue({ id, mode, parent, images, body, recheck })
       db.exec('COMMIT')
     } catch (error) {
       db.exec('ROLLBACK')

@@ -1,4 +1,6 @@
 import { chromium } from 'playwright'
+import { gzipSync } from 'node:zlib'
+import { views } from '../server/views.js'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -116,9 +118,99 @@ try {
   await p.waitForSelector('#num-scale')
   assert.equal(await p.textContent('#dims'), '20 × 20 × 3 mm')
   console.log('import, enqueue, transfer passed')
+  // Keep CI independent of the host account. Exercise the actual browser decoder,
+  // follow state, camera, native import worker, review controls and revision path.
+  const w = await b.newPage({ viewport: { width: 390, height: 844 } })
+  w.on('pageerror', (e) => errors.push(e.message))
+  w.setDefaultTimeout(6000)
+  const bytes = fs.readFileSync('samples/test-20x3-hole5.stl')
+  const requests = []
+  const refresh = () => w.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await w.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/state')
+      return route.fulfill({ json: { genie: { enabled: true }, messages: requests, jobs: [] } })
+    if (path === '/api/messages') {
+      const form = await new Response(route.request().postDataBuffer(), {
+        headers: { 'content-type': route.request().headers()['content-type'] },
+      }).formData()
+      const id = crypto.randomUUID()
+      requests.unshift({
+        id,
+        created: Date.now(),
+        submission: form.get('submission'),
+        body: form.get('body'),
+        task: {
+          mode: 'design',
+          revision: requests.length + 1,
+          parent: form.get('parent'),
+          frame: 1,
+          title: 'Test disk',
+          progress: { stage: 'building', label: 'Through hole', done: 2, total: 5, history: [] },
+        },
+      })
+      return route.fulfill({ json: { id } })
+    }
+    if (path.endsWith('/preview')) return route.fulfill({ body: gzipSync(bytes) })
+    if (path.endsWith('/result')) return route.fulfill({ body: bytes })
+    if (path.includes('/views/')) return route.fulfill({ body: views(bytes), contentType: 'image/png' })
+    return route.continue()
+  })
+  await w.goto(site)
+  await w.waitForSelector('#modeBox:not([hidden])')
+  await w.fill('#idea', 'Design a disk')
+  await w.click('.send')
+  await w.waitForSelector('#studio.previewing')
+  assert.equal(await w.isVisible('#requests'), false)
+  assert.ok(await w.isDisabled('#download'))
+  assert.ok(await w.isDisabled('#enqueue'))
+  await w.selectOption('#camera', { index: 2 })
+  const first = requests[0]
+  first.task.progress = { stage: 'reviewing', label: 'Test disk', pass: 1, history: [] }
+  await refresh()
+  await w.waitForSelector('#watchPass:has-text("בדיקה חזותית")')
+  first.hasFile = 1
+  first.task.progress = {
+    stage: 'ready',
+    label: 'Test disk',
+    size: [20, 20, 3],
+    volume: 881,
+    triangles: 1024,
+    history: [],
+    reports: [
+      { pass: 1, note: 'Revising', accepted: false },
+      { pass: 2, note: 'Hole visible', accepted: true },
+    ],
+  }
+  await refresh()
+  await w.waitForSelector('#review .verdict')
+  assert.equal(await w.locator('#camera').evaluate((el) => el.selectedIndex), 2)
+  assert.equal(await w.isDisabled('#enqueue'), false)
+  assert.equal(await w.textContent('#dims'), '20 × 20 × 3 mm')
+  await w.getByText('ארבע זוויות', { exact: true }).click()
+  await w.waitForSelector('#sheet[src]')
+  await w.locator('#sheet').evaluate((img) => img.decode())
+  assert.equal(await w.textContent('#viewNote'), 'Hole visible')
+  await w.locator('#passes button').first().click()
+  assert.equal(await w.textContent('#viewNote'), 'Revising')
+  await w.click('#close')
+  await w.click('#editDesign')
+  await w.fill('#revision textarea', 'Larger hole')
+  await w.click('#revision button')
+  await w.waitForSelector('#studio.previewing')
+  assert.equal(requests[0].task.parent, first.id)
+  await w.click('#detach')
+  await w.waitForSelector('#studio:not(.previewing)')
+  assert.equal(await w.textContent('#modelName'), 'Test disk')
+  await w.click('#strip .tile[data-id="gear"]')
+  await w.goto(site + '#design=' + first.id)
+  await w.waitForSelector('#review .verdict')
+  assert.equal(await w.textContent('#modelName'), 'Test disk')
+  await w.close()
+  console.log('stream, review, revision and restore passed')
   assert.deepEqual(errors, [])
 } finally {
-  server.kill()
   await b.close()
+  server.kill()
   fs.rmSync(data, { recursive: true, force: true })
 }

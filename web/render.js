@@ -33,11 +33,11 @@ function normals(mesh) {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 export const home = () => ({ yaw: 0.54, tilt: 0.34, zoom: 1, x: 0, y: 0, grid: true, wire: false })
 export function render(canvas, mesh, hex, view = home(), thumb = false, fast = false) {
-  const ctx = canvas.getContext('2d'),
+  const ctx = canvas.getContext?.('2d'),
     W = canvas.width,
     H = canvas.height
   if (!W || !H) return
-  ctx.clearRect(0, 0, W, H)
+  ctx?.clearRect(0, 0, W, H)
   const { pos, faces, size } = mesh,
     { yaw, tilt, zoom } = view
   const c = Math.cos(yaw),
@@ -69,7 +69,7 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
   const ox = W * (0.5 + view.x) - (scale * (xmax + xmin)) / 2,
     oy = H * (0.492 + view.y) - (scale * (ymax + ymin)) / 2
   const base = oy + center * u * scale
-  if (!thumb && view.grid && v > 0) {
+  if (ctx && !thumb && view.grid && v > 0) {
     ctx.save()
     const spacing = scale * 10 * Math.pow(2, Math.round(Math.log2(W / (10 * scale * 22))))
     const len = Math.min(
@@ -101,7 +101,7 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
     }
     ctx.restore()
   }
-  if (v > 0) {
+  if (ctx && v > 0) {
     const radius = (xmax - xmin) * scale * 0.64
     ctx.save()
     ctx.translate(ox, base)
@@ -121,7 +121,9 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
     height = clamp(Math.ceil(ymax * scale + oy), 0, H) - T
   if (width <= 0 || height <= 0) return
   const rgb = hex.match(/[\da-f]{2}/gi).map((v) => parseInt(v, 16))
-  const image = ctx.getImageData(L, T, width, height),
+  const image = ctx
+      ? ctx.getImageData(L, T, width, height)
+      : { data: new Uint8ClampedArray(width * height * 4) },
     data = image.data
   const depth = new Float32Array(width * height).fill(-Infinity)
   const light = new Float32Array((pos.length / 3) * 2)
@@ -238,5 +240,24 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       }
     }
   }
-  ctx.putImageData(image, L, T)
+  if (!ctx || (imported && !fast && !thumb && (Math.abs(u) < 0.01 || Math.abs(v) < 0.01))) {
+    // Contact shadows make recesses and steps legible in orthogonal inspection views.
+    for (let i = 0; i < depth.length; i++) {
+      if (depth[i] === -Infinity) continue
+      const x = i % width
+      let shade = 1
+      for (let step = 1; step <= 4; step *= 2) {
+        if (
+          (x >= step && depth[i - step] - depth[i] > step) ||
+          (x + step < width && depth[i + step] - depth[i] > step) ||
+          depth[i - width * step] - depth[i] > step ||
+          depth[i + width * step] - depth[i] > step
+        )
+          shade *= 0.82
+      }
+      for (let c = 0; c < 3; c++) data[i * 4 + c] *= shade
+    }
+  }
+  if (ctx) ctx.putImageData(image, L, T)
+  else return { data, left: L, top: T, width, height }
 }

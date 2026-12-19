@@ -7,7 +7,7 @@ import { initRequests } from './requests.js'
 
 $$('[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)))
 $('#close').onclick = close
-let detail
+let detail, preview
 let page = 'studio',
   model,
   p,
@@ -32,7 +32,10 @@ function navigate(next) {
   page = next
   $$('main').forEach((el) => (el.hidden = el.id !== page))
   $$('nav button').forEach((el) => el.classList.toggle('selected', el.dataset.page === page))
-  if (page === 'studio') draw()
+  if (page === 'studio') {
+    draw()
+    window.dispatchEvent(new Event('studio-visible'))
+  }
   if (page === 'catalog') catalog.show()
   if (page === 'requests') $('#unread').hidden = true
   window.scrollTo(0, 0)
@@ -98,8 +101,8 @@ function draw(fast = false) {
       canvas.width = width
       canvas.height = height
     }
-    if (!fast && mesh.fluted && !invalid) detail ??= generate(model.id, p, 'detail')
-    render(canvas, fast ? mesh : detail || mesh, colors[color], view, false, fast)
+    if (!preview && !fast && mesh.fluted && !invalid) detail ??= generate(model.id, p, 'detail')
+    render(canvas, preview || (fast ? mesh : detail || mesh), colors[color], view, false, fast)
     axes()
   })
   if (fast) settle = setTimeout(() => draw(), 135)
@@ -310,21 +313,33 @@ function fields() {
     }
   }
 }
-function select(m, draft = null, file = null) {
+function showPreview(data, title) {
+  preview = data
+  $('#studio').classList.toggle('previewing', !!preview)
+  $('#modelName').textContent = preview ? title : name
+  $('#dims').textContent = mm((preview || mesh).size)
+  $('#download').disabled = !!preview || (!!invalid && !source)
+  $('#enqueue').disabled = !!preview || !!invalid
+  draw(!!preview)
+}
+function select(m, draft = null, file = null, preserveView = false) {
+  if (model) window.dispatchEvent(new Event('studio-select'))
+  const retain = preserveView && page === 'studio'
+
   model = m
   source = file
   p = draft?.p || defaults(m)
   name = m.name
   $('#modelName').textContent = name
-  selectColor(draft?.color ?? m.color)
+  selectColor(preserveView ? color : (draft?.color ?? m.color))
   fields()
   $('#review').hidden = true
   if (m.review) m.review($('#review'))
-  resetCamera()
+  if (!preserveView) resetCamera()
   update()
-  navigate('studio')
+  if (!retain) navigate('studio')
   $$('.tile').forEach((b) => b.classList.toggle('active', b.dataset.id === m.id))
-  $('aside').scrollTop = 0
+  if (!retain) $('aside').scrollTop = 0
 }
 $('#reset').onclick = () => select(model, null, source)
 $('#rename').onclick = () => {
@@ -341,6 +356,20 @@ $('#rename').onclick = () => {
     close()
   }
 }
+function showMesh(data, title, review, preserveView = true) {
+  select(
+    {
+      id: 'import',
+      review,
+      name: title.slice(0, 75),
+      params: { scale: ['קנה מידה', 1, 300, 100, '%'] },
+      color: 1,
+    },
+    null,
+    data,
+    preserveView
+  )
+}
 function openFile(file, review, preserveView = false) {
   if (!file || file.size > 15 * 1024 ** 2 || !file.name.toLowerCase().endsWith('.stl'))
     return toast('בחרו קובץ STL עד 15MB')
@@ -348,24 +377,8 @@ function openFile(file, review, preserveView = false) {
   worker.onmessage = ({ data }) => {
     worker.terminate()
     if (data.error) return toast(data.error)
-    const previousView = preserveView ? { ...view } : null
-    const previousColor = color
-    select(
-      {
-        id: 'import',
-        review,
-        name: file.name.slice(0, 75),
-        params: { scale: ['קנה מידה', 1, 300, 100, '%'] },
-        color: 1,
-      },
-      null,
-      data
-    )
-    if (previousView) {
-      view = previousView
-      selectColor(previousColor)
-      return
-    }
+    showMesh(data, file.name, review, preserveView)
+    if (preserveView) return
     toast('הקובץ נטען במילימטרים. ודאו את קנה המידה לפני הדפסה.')
   }
   worker.onerror = () => {
@@ -429,7 +442,12 @@ $('#enqueue').onclick = () => {
       $('#material').value +
       '</p><p>הגשר יעביר את הקובץ למחשב שליד ה־P2S כשיתחבר. צריך לבדוק את הפרופיל והחיתוך ולאשר הדפסה ב־Bambu Studio.</p><p>המידות הן של המודל בלבד. אין להשתמש בטיוטה לחלק בטיחותי, נושא עומס או נתון ללחץ.</p><button class="primary" id="confirmQueue">אישור והוספה לתור</button>'
   )
+  const selected = mesh
   $('#confirmQueue').onclick = async (e) => {
+    if (preview || mesh !== selected) {
+      close()
+      return toast('המודל השתנה. בדקו את המידות ואשרו שוב.')
+    }
     e.target.disabled = true
     try {
       await prepare('jobs')
@@ -460,7 +478,8 @@ const { sync } = initRequests(
   () => page,
   draft,
   (d) => select(modelById(d.id), structuredClone(d)),
-  openFile
+  openFile,
+  { showPreview, showMesh }
 )
 select(models[0])
 tiles($('#strip'), models.slice(0, 6))

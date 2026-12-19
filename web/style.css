@@ -1606,3 +1606,106 @@ dialog form label input {
 #outbox button {
   flex-shrink: 0;
 }
+/* Keep the camera, material and color controls while a draft replaces the viewport. */
+.previewing :is(#rename, #params, #reset, #review, #warning) {
+  display: none;
+}
+.previewing .scene {
+  inset: 7% 0 18%;
+}
+#watch {
+  margin-block: 23px;
+}
+#watch h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  color: var(--orange);
+}
+#watch svg {
+  width: 17px;
+}
+#watch p,
+#review .finding {
+  margin-block: 8px 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+#watch .plain {
+  color: var(--soft);
+  padding: 8px;
+}
+#live strong {
+  color: var(--orange);
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+#live progress {
+  flex-shrink: 0;
+}
+#dialog:has(#sheet) {
+  width: min(94vw, 625px);
+}
+#sheet {
+  display: block;
+  border-radius: 10px;
+  width: 100%;
+  max-height: 52dvh;
+  object-fit: contain;
+  background: #232323;
+}
+#dialogBody .finding {
+  margin-block: 4px 16px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+#review .verdict {
+  color: #84dfb6;
+  font-weight: 550;
+}
+#review .verdict.limited {
+  color: var(--orange);
+}
+@media (max-width: 860px) {
+  .previewing .scene {
+    inset: 11% 0 23%;
+  }
+  .previewing #axes {
+    bottom: 108px;
+  }
+  #composer #live {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 0.87rem;
+  }
+  #live progress {
+    width: 16%;
+  }
+  #live svg:first-child {
+    display: none;
+  }
+}
+#passes {
+  margin-block: 15px 10px;
+}
+#passes button[aria-pressed='true'] {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: #44332c;
+}
+#sheet:not([src]) {
+  aspect-ratio: 1;
+  color: transparent;
+}
+#studio:not(.previewing):has(#review:not([hidden])) .scene {
+  top: 7%;
+}
+.previewing .tile.active {
+  border-color: var(--line);
+  color: var(--text);
+}
+.previewing .tile.active:after {
+  display: none;
+}

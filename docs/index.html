@@ -7,7 +7,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=ec97f633e6c0" />
+    <link rel="stylesheet" href="/style.css?v=d096fed28ac1" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   </head>
   <body>
@@ -38,7 +38,7 @@
         <section class="stage" aria-label="משטח עבודה">
           <div class="title">
             <div>
-              <h1 id="modelName">אגרטל ספירלי</h1>
+              <h1 id="modelName" dir="auto">אגרטל ספירלי</h1>
               <button id="rename" aria-label="שינוי שם" title="שינוי שם"><i data-i="Pencil"></i></button>
             </div>
             <span id="dims" dir="ltr"></span>
@@ -79,7 +79,7 @@
           </div>
           <svg id="axes" viewBox="0 0 82 82" aria-hidden="true"></svg>
           <form id="composer">
-            <button id="live" type="button" hidden data-page="requests"></button>
+            <button id="live" type="button" hidden aria-live="polite"></button>
             <div id="attachment" hidden></div>
             <label id="modeBox" hidden
               ><select id="mode" aria-label="מצב בקשה">
@@ -124,6 +124,14 @@
             </button>
           </div>
           <div id="params"></div>
+          <section id="watch" hidden>
+            <h3><i data-i="Sparkles"></i><span id="watchPass"></span></h3>
+            <p id="watchLabel" dir="auto"></p>
+            <div class="buttons">
+              <button id="detach" class="outline">חזרה למודל הקודם</button>
+              <button id="stopDesign" class="plain">עצירת התכנון</button>
+            </div>
+          </section>
           <section id="review" hidden></section>
           <div class="finish">
             <label for="material">חומר הדפסה</label>
@@ -212,6 +220,6 @@
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=4fa807288e18"></script>
+    <script type="module" src="/main.js?v=bec9585f735a"></script>
   </body>
 </html>

@@ -106,7 +106,7 @@ export function outbox(sync) {
       await drain()
     },
     async send(form) {
-      const id = crypto.randomUUID()
+      const id = form.get('submission') || crypto.randomUUID()
       form.set('submission', id)
       if (!hosted || !member() || !identity() || (await init()) === false) return api('messages', form)
       const job = {
