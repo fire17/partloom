@@ -168,6 +168,11 @@ try {
   assert.equal(f.get('parent'), version)
   assert.equal(f.get('strategy'), 'auto')
   assert.equal(f.get('displayScale'), '125')
+  const fresh = await send(
+    "find an image of david's statue, and recreate it (dont look for an stl of it)"
+  )
+  assert.equal(fresh.has('parent'), false)
+  assert.equal(fresh.has('displayScale'), false)
   await page.getByText('תוצאות החיפוש', { exact: true }).click()
   const chosen = await send('קח את הדגם השני ותוסיף תושבת')
   assert.equal(chosen.get('choice'), second.id)
@@ -182,6 +187,16 @@ try {
   assert.equal((await send('צור מודל אחר')).has('parent'), false)
   await page.setInputFiles('#stl', 'samples/test-20x3-hole5.stl')
   await page.waitForSelector('#review[hidden]', { state: 'attached' })
+  const retryPhoto = await send(
+    "look for an image of david's statue and without finding stls online for it - based on the images alone create it"
+  )
+  assert.equal(retryPhoto.get('strategy'), 'auto')
+  for (const field of ['baseFile', 'parent', 'turn', 'sourceTask'])
+    assert.equal(retryPhoto.has(field), false, field)
+  await page.selectOption('#strategy', 'inspiration')
+  const directPhoto = await send('פסל דוד')
+  assert.equal(directPhoto.get('strategy'), 'inspiration')
+  assert.equal(directPhoto.has('baseFile'), false)
   const local = await send('הוסף חור בצד')
   assert(local.get('baseFile').size > 84)
   assert.equal(local.has('parent'), false)

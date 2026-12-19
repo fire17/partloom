@@ -3356,3 +3356,15 @@ dialog form label input {
 #composer:has(#live.backgroundTask:not([hidden])):has(#conversation:not([hidden])) #live {
   bottom: calc(100% + 46px);
 }
+.sourceViews {
+  margin-block: 0.5rem;
+  font-size: 0.87rem;
+}
+.sourceViews summary {
+  color: #9bd9d7;
+  cursor: pointer;
+}
+.sourceViews .sourceLine {
+  line-height: 1.45;
+  margin-block: 0.5rem;
+}

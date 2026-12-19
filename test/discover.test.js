@@ -306,3 +306,135 @@ test('a new object resets the previous version, its references and its CAD plan'
   assert.deepEqual(r.args.context, [])
   assert(!r.args.previous)
 })
+
+const photoRequests = [
+  "find an image of david's statue, and recreate it (dont look for an stl of it)",
+  "look for an image of david's statue and without finding stls online for it - based on the images alone create it",
+  'חפש לי תמונות של פסל דוד ותבנה אותו מתמונות בלבד בלי קבצי STL',
+]
+test('photo reconstruction detaches a prior design or stale local mesh and never queries STL providers', async () => {
+  for (const body of photoRequests) {
+    const s = input()
+    let reset = 0,
+      meshCalls = 0
+    const queries = []
+    const result = await resolveDesign(
+      {
+        ...s,
+        body,
+        upload: { title: 'Spiral vase', bytes: washer },
+        parent: 'c',
+        previous: { title: 'vase' },
+        previousSheet: Buffer.from('old'),
+        priorImages: [{ mime: 'image/jpeg', data: Buffer.from('old photo') }],
+        context: [{ reply: 'vase' }],
+        reset: () => reset++,
+      },
+      {
+        classify: async () => ({ mode: 'edit', query: 'vase' }),
+        sources: [() => meshCalls++],
+        inspect: () => meshCalls++,
+        photos: async ({ query, onItem }) => {
+          queries.push(query)
+          for (const title of ['primary', 'second', 'near duplicate', 'bad', 'downvoted', 'third'])
+            await onItem({ ...raw(title), mime: 'image/jpeg' })
+          s.assets.vote('a', s.assets.items('a').find((i) => i.title === 'downvoted').id, 'friend', -1)
+        },
+        judge: async ({ items }) =>
+          items.map((i, index) => ({
+            index,
+            score: i.title === 'bad' ? 30 : 99 - index,
+            reason: i.title,
+            view: ['front', 'side', 'side', 'other', 'back'][index],
+          })),
+      }
+    )
+    assert.deepEqual(queries, ['Michelangelo David statue'], body)
+    assert.equal(meshCalls, 0)
+    assert.equal(reset, 1)
+    assert.equal(result.source.kind, 'image')
+    assert.equal(result.source.otherViews.length, 2)
+    assert.equal(s.assets.current('a').mode, 'inspiration')
+    assert.equal(s.assets.current('a').references.length, 3)
+    assert.equal(result.args.previous, undefined)
+    assert.equal(result.args.previousSheet, undefined)
+    assert.equal(result.args.baseBytes, undefined)
+    assert.deepEqual(result.args.context, [])
+    const names = (args) => args.images.map((image) => Buffer.from(image.data).toString())
+    assert.deepEqual(names(result.args), ['primary', 'second', 'third'])
+    assert(!s.events.some((e) => e.stage === 'searching'))
+    const edit = await resolveDesign(
+      { ...s, id: 'b', parent: 'a', body: 'make it taller', previous: { title: 'David' } },
+      { classify: no, photos: no, sources: [no] }
+    )
+    s.assets.forget('a')
+    assert.deepEqual(names(edit.args), names(result.args))
+    assert.equal(s.assets.input('b', 'image3').info.title, 'third')
+    assert(!s.assets.input('b', 'stl'))
+  }
+})
+test('photo requests override model suggestions, respect private attachments and protect search terms', async () => {
+  const classifier = async () => ({ mode: 'edit', query: 'locomotive', visualQuery: 'Steam locomotive' })
+  const current = { title: 'vase' }
+  for (const [body, mode, query, strategy, images] of [
+    ['Look for pictures of a steam locomotive and recreate it', 'inspiration', 'Steam locomotive'],
+    [
+      'Create a steam engine from scratch using photos only. No STL files.',
+      'inspiration',
+      'Steam locomotive',
+    ],
+    ['steam engine', 'inspiration', 'Steam locomotive', 'inspiration'],
+    ['הצג לי תמונות של קטר קיטור ברשת', 'images', 'Steam locomotive'],
+    ['find photographs of a steam locomotive', 'images', 'Steam locomotive'],
+    ['Use photos from the web and recreate a Benchy, no STL', 'inspiration', '3DBenchy'],
+    ['Recreate a Benchy, no STLs', 'create', ''],
+    ['Find images of Benchy and build it from those. No online STLs.', 'inspiration', '3DBenchy'],
+    ['Build a Benchy from a photo, no downloaded mesh', 'inspiration', '3DBenchy'],
+    ['ערוך את זה לפי התמונה שהעליתי בלי STL', 'create', '', undefined, [{}]],
+    ['Use the attached images alone to recreate it', 'create', '', undefined, [{}]],
+    ['Build it from photos offline', 'create', ''],
+    ['Find images of customer adam@example.com and recreate it', 'inspiration', ''],
+  ]) {
+    const route = await routeIntent({ body, strategy, images, current }, classifier)
+    assert.deepEqual([route.mode, route.query], [mode, query], body)
+  }
+  const failed = await routeIntent(
+    { body: 'Find pictures of a steam locomotive and rebuild it', current },
+    no
+  )
+  assert.equal(failed.mode, 'inspiration')
+  assert.equal(failed.query, '')
+})
+test('missing or rejected photo search never becomes a blind design and manual selection uses one image', async () => {
+  for (const missing of [true, false]) {
+    const s = input()
+    let stls = 0
+    const result = await resolveDesign(
+      { ...s, body: photoRequests[0] },
+      {
+        sources: [() => stls++],
+        photos: missing ? no : async ({ onItem }) => onItem({ ...raw('unrelated'), mime: 'image/jpeg' }),
+        judge: choice(12),
+      }
+    )
+    assert.equal(stls, 0)
+    assert.match(result.reply, /תמונ/)
+    assert(!result.args)
+    assert.equal(s.assets.current('a').stage, 'empty')
+    if (!missing) {
+      const picked = await resolveDesign(
+        {
+          ...s,
+          id: 'b',
+          body: photoRequests[0],
+          sourceTask: 'a',
+          choice: s.assets.items('a')[0].id,
+          strategy: 'search',
+        },
+        { sources: [no], photos: no, judge: no }
+      )
+      assert.equal(picked.args.images.length, 1)
+      assert.equal(picked.args.reference.title, 'unrelated')
+    }
+  }
+})

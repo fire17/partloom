@@ -31,7 +31,7 @@ export async function discover(
     }
   }
   assets.set(id, {
-    mode: route.mode === 'inspiration' ? 'images' : route.mode,
+    mode: route.mode,
     query: route.query,
     selected: null,
     stage: explicitImages ? 'images' : 'searching',
@@ -107,7 +107,14 @@ export async function discover(
     }
     await Promise.allSettled(
       (isMesh ? sources : [photos]).map(async (search) =>
-        search({ query, signal: scope, onItem, onStatus, limit: 12 - total > 6 ? 6 : 12 - total })
+        search({
+          query,
+          signal: scope,
+          onItem,
+          onStatus,
+          angles: route.mode === 'inspiration',
+          limit: Math.min(route.mode === 'inspiration' ? 8 : 6, 12 - total),
+        })
       )
     )
     if (timeout.aborted) stage(phase, 'זמן החיפוש הסתיים · מסדר את התוצאות שהתקבלו')
@@ -137,7 +144,7 @@ export async function discover(
         const scores = await judge({ signal, body, route, items: candidates })
         if (signal.aborted) return
         const checked = new Set()
-        for (const { index, score, reason } of scores) {
+        for (const { index, score, reason, view } of scores) {
           if (
             !Number.isInteger(index) ||
             !candidates[index] ||
@@ -150,7 +157,7 @@ export async function discover(
           // Component files cannot silently replace a requested benchmark.
           const rating =
             route.exact && kind === 'stl' && !item.exact && item.score < 65 ? Math.min(score, 55) : score
-          assets.rate(id, item.id, rating, item.shells > 1 ? item.reason : reason || item.reason)
+          assets.rate(id, item.id, rating, item.shells > 1 ? item.reason : reason || item.reason, view)
         }
       } catch {
         if (signal.aborted) return

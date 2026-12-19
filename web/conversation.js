@@ -1,3 +1,4 @@
+import { referenceIntent } from '../shared/reference-intent.js'
 import { $, api, esc, modal, toast, close } from './ui.js'
 import { initDiscovery } from './discovery.js'
 import { readMesh } from './live.js'
@@ -195,6 +196,7 @@ export function conversation({ studio, live, sync, sendDesign, navigate, display
     const mode = strategy.value
     form.set('strategy', mode)
     if (!['auto', 'edit'].includes(mode) || !enabled) return
+    if (referenceIntent(form.get('body'), mode, form.has('media'))) return
     if (alternative(form)) return
     const v = version(),
       scene = studio.scene()

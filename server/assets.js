@@ -10,6 +10,7 @@ const hosts = new Set([
   'www.thingiverse.com',
   'thingiverse.com',
   'commons.wikimedia.org',
+  'openverse.org',
   'www.nti-group.com',
   'www.nasa.gov',
   'creativecommons.org',
@@ -59,6 +60,10 @@ export function assetInfo(item) {
   return {
     id: item.id || randomUUID(),
     kind,
+    view:
+      kind === 'image' && ['front', 'side', 'back', 'angle', 'detail', 'other'].includes(item.view)
+        ? item.view
+        : undefined,
     discoveryId: item.discoveryId,
     shells: item.shells,
     title: clip(title, 140),
@@ -135,10 +140,10 @@ export function createAssets(db, broadcast) {
     broadcast()
     return item
   }
-  function rate(job, id, score, reason) {
+  function rate(job, id, score, reason, view) {
     const row = q('SELECT item FROM library_items WHERE job=? AND id=?').get(job, id)
     if (!row) return
-    const next = assetInfo({ ...JSON.parse(row.item), score, reason })
+    const next = assetInfo({ ...JSON.parse(row.item), score, reason, view })
     q('UPDATE library_items SET item=? WHERE job=? AND id=?').run(JSON.stringify(next), job, id)
   }
   function vote(job, id, voter, value) {

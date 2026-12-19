@@ -141,7 +141,8 @@ try {
       stage = 'searching',
       taskStage = stage,
       selected = null,
-      frame = null
+      frame = null,
+      references = undefined
     ) => {
       const discovery = {
         stage,
@@ -149,6 +150,7 @@ try {
         query: message.body,
         label: stage === 'searching' ? 'חיפוש דגמים להדפסה' : 'תוצאות החיפוש',
         selected,
+        references,
         items: list,
       }
       const snapshot = {
@@ -239,6 +241,13 @@ try {
       box.y >= title.y + title.height && box.y + box.height <= bar.y,
       'Photo must fit between the model name and progress'
     )
+    const alternatePhoto = items[5]
+    await update([photo, alternatePhoto], 'selected', 'sketching', photo.id, null, [
+      photo.id,
+      alternatePhoto.id,
+    ])
+    assert.equal(await page.locator('#discoveryItems .ds-selected:visible').count(), 2)
+    assert.match(await page.textContent('#discoveryLabel'), /2 תמונות/)
     await update([a, photo], 'selected', 'designing', photo.id)
     assert(await scene.isVisible())
     await scene.locator('[data-open-photo]').click()

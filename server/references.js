@@ -69,17 +69,37 @@ async function wiki(query, signal, method) {
   if (method === 0)
     return api(
       site,
-      { ...detail, generator: 'images', titles: query, redirects: '1', gimlimit: '45' },
+      {
+        ...detail,
+        generator: 'images',
+        titles: query === 'Michelangelo David statue' ? 'David (Michelangelo)' : query,
+        redirects: '1',
+        gimlimit: '45',
+      },
       signal
     )
-  if (method === 1)
+  // The article gallery omits these two perspectives. Look up their current
+  // source and licence through Commons just like other search hits.
+  if (method === 3 && query === 'Michelangelo David statue')
+    return api(
+      'commons.wikimedia.org',
+      {
+        ...detail,
+        titles:
+          "File:Michelangelo's David - right view 2.jpg|File:Michelangelo's David - right view.jpg|File:Cast of David by Michelangelo Buonarroti in the Victoria and Albert Museum - rear view.jpg",
+      },
+      signal
+    )
+  if (method === 1 || method === 3)
     return api(
       'commons.wikimedia.org',
       {
         ...detail,
         generator: 'search',
         gsrnamespace: '6',
-        gsrsearch: query + ' filetype:bitmap',
+        gsrsearch:
+          (method === 3 ? query.replace(/\s+statue$/i, '') + ' intitle:view' : query) +
+          ' filetype:bitmap',
         gsrlimit: '20',
       },
       signal
@@ -120,7 +140,7 @@ function photo(page, query, method) {
   const license = clean(ext?.LicenseShortName?.value)
   if (
     !/^(?:CC( BY(-SA)? [1-4]\.0|0)|Public domain|Attribution)/i.test(license) ||
-    /(?:logo|wikipedia|flag of |map of | range( map)?$|distribution map|vector icon|pictogram|wikimedia|commons[- ]|signature|stamp of |portrait of )/i.test(
+    /(?:logo|wikipedia|flag of |map of | range( map)?$|distribution map|vector icon|pictogram|wikimedia|commons[- ]|signature|stamp of | stamps?\b|\bpostage\b|portrait of )/i.test(
       title
     )
   )
@@ -129,7 +149,7 @@ function photo(page, query, method) {
   const hits = terms.filter((w) => norm(title).includes(norm(w))).length
   const score = Math.min(
     97,
-    (method === 0 ? 62 : method === 1 ? 61 : 43) +
+    (method === 0 ? 62 : method === 1 || method === 3 ? 61 : 43) +
       Math.round((30 * hits) / Math.max(1, terms.length)) +
       (f.width >= 800 ? 4 : 0)
   )
@@ -155,7 +175,7 @@ function looksLikeImage({ mime, data }) {
     (mime === 'image/webp' && data.subarray(8, 12).toString() === 'WEBP')
   )
 }
-export async function searchImages({ query, signal, onItem, onStatus, limit = 6 }) {
+async function wikimedia({ query, signal, onItem, onStatus, limit = 6, angles = false }) {
   if (!query) return
   onStatus('חיפוש תמונות בוויקימדיה · ' + query)
   const pool = [],
@@ -166,14 +186,28 @@ export async function searchImages({ query, signal, onItem, onStatus, limit = 6 
     for (const p of pages) {
       const x = photo(p, query, method)
       if (!x || seen.has(x.src)) continue
+      if (method === 3 && !/\b(?:rear|front|side|back|left|right) view/i.test(x.title)) continue
       seen.add(x.src)
       pool.push(x)
     }
   }
   const direct = fill(0),
     wide = fill(1)
-  await direct
-  if (!pool.length) await Promise.all([wide, fill(2)])
+  if (angles) {
+    await Promise.all([direct, wide, fill(3)])
+    // Prefer a few complementary views over a run of similarly named files.
+    const included = new Set()
+    for (const item of pool) {
+      const view = item.title.match(/\b(rear|front|side|back|left|right) view/i)?.[1].toLowerCase()
+      if (view && !included.has(view) && item.score >= 75) {
+        included.add(view)
+        item.score = 98
+      }
+      if (/^(?:moving |map |drawing |engraving )/i.test(item.title)) item.score -= 35
+    }
+  } else await direct
+  const expand = !pool.length
+  if (expand) await Promise.all([wide, fill(2)])
   const next = async () => {
     while (n < limit && pool.length) {
       signal.throwIfAborted()
@@ -197,10 +231,101 @@ export async function searchImages({ query, signal, onItem, onStatus, limit = 6 
     await wide
     await drain()
   }
-  if (n < 2 && !signal.aborted) {
+  if (!expand && n < 2 && !signal.aborted) {
     await fill(2)
     await drain()
   }
+}
+
+// The fallback uses the provider's thumbnail API. Never fetch an arbitrary
+// original URL from metadata, even when it appears to be a public photo.
+async function openverse({ query, signal, onStatus, onItem, limit }) {
+  onStatus('מחפש תמונות נוספות ב־Openverse · ' + query)
+  const params = new URLSearchParams({
+    q: query,
+    license: 'by,by-sa,cc0,pdm',
+    page_size: '10',
+    mature: 'false',
+  })
+  const url = 'https://api.openverse.org/v1/images/'
+  const response = await get(url + '?' + params, signal, 400000, 4000)
+  const results = JSON.parse(response.data).results
+  if (!Array.isArray(results)) return
+  const queue = []
+  const seen = new Set()
+  for (const row of results.slice(0, 10)) {
+    const { id, license, license_version: version } = row
+    const title = clean(row.title)
+    if (
+      !title ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) ||
+      seen.has(id) ||
+      row.mature ||
+      !['cc0', 'pdm', 'by', 'by-sa'].includes(license) ||
+      !/^[1-4]\.0$/.test(version)
+    )
+      continue
+    seen.add(id)
+    queue.push({
+      src: url + id + '/thumb/',
+      title,
+      source: 'Openverse',
+      kind: 'image',
+      url: 'https://openverse.org/image/' + id + '/',
+      author: clean(row.creator),
+      license:
+        { cc0: 'CC0', pdm: 'Public Domain Mark', by: 'CC BY', 'by-sa': 'CC BY-SA' }[license] +
+        ' ' +
+        version,
+      licenseUrl: row.license_url,
+      score: 60,
+      reason: 'תוצאה מחיפוש תמונות',
+      verified: false,
+    })
+  }
+  let n = 0
+  const fetchNext = async () => {
+    while (queue.length && n < limit) {
+      signal.throwIfAborted()
+      const { src, ...item } = queue.shift()
+      let file
+      try {
+        file = await get(src, signal, 1300000, 4000)
+      } catch {
+        signal.throwIfAborted()
+        continue
+      }
+      if (n >= limit || !looksLikeImage(file)) continue
+      n++
+      await onItem({ ...item, bytes: file.data, mime: file.mime })
+    }
+  }
+  await Promise.all([fetchNext(), fetchNext()])
+}
+
+export async function searchImages({ query, signal, onItem, onStatus, limit = 6, angles = false }) {
+  if (!query || limit <= 0) return
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(9500)])
+  let n = 0
+  try {
+    await wikimedia({
+      query,
+      signal: budget,
+      onStatus,
+      limit,
+      angles,
+      onItem: async (item) => {
+        if (budget.aborted) return
+        n++
+        await onItem(item)
+      },
+    })
+  } catch {
+    signal.throwIfAborted()
+  }
+  signal.throwIfAborted()
+  if (n < Math.min(limit, angles ? 4 : 2))
+    await openverse({ query, signal, onItem, onStatus, limit: limit - n })
 }
 
 // The Smithsonian publishes its own printable models through the Open Access

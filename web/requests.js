@@ -121,7 +121,29 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         .filter(Boolean)
         .join(' · ')
       info.append(label)
-      el.querySelector('.buttons').before(info)
+      if (p.source.otherViews?.length) {
+        const list = document.createElement('details')
+        list.className = 'sourceViews'
+        const head = document.createElement('summary')
+        head.textContent = p.source.otherViews.length + 1 + ' תמונות ששימשו לעיצוב'
+        list.append(head)
+        for (const [i, photo] of [p.source, ...p.source.otherViews].entries()) {
+          const row = document.createElement('p')
+          row.className = 'sourceLine'
+          const link = document.createElement('a')
+          link.href = photo.url
+          link.rel = 'noopener noreferrer'
+          link.target = '_blank'
+          link.dir = 'auto'
+          link.textContent = i + 1 + '. ' + photo.title
+          const credit = document.createElement('span')
+          credit.dir = 'auto'
+          credit.textContent = [photo.source, photo.author, photo.license].filter(Boolean).join(' · ')
+          row.append(link, document.createElement('br'), credit)
+          list.append(row)
+        }
+        el.querySelector('.buttons').before(list)
+      } else el.querySelector('.buttons').before(info)
       if (p.source.kind === 'stl') {
         const link = document.createElement('a')
         link.className = 'outline'
@@ -459,7 +481,11 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         const selected = gallery?.items.find((item) => item.id === gallery.selected)
         const notes = [
           parent ? 'המשך מגרסה ' + parent.task.revision : '',
-          selected ? 'מקור שנבחר · ' + selected.title : '',
+          gallery?.references?.length > 1
+            ? 'חיפוש מחדש של תמונות ייחוס'
+            : selected
+              ? 'מקור שנבחר · ' + selected.title
+              : '',
           m.mime ? 'יצורפו הקובץ והתמונות מהבקשה הקודמת' : '',
         ].filter(Boolean)
         modal(
@@ -483,6 +509,11 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
           f.set('genie', 'design')
           f.set('body', text.value.trim())
           if (parent) f.set('parent', parent.id)
+          else if (
+            gallery?.mode === 'inspiration' &&
+            (gallery.references?.length > 1 || text.value.trim() !== m.body)
+          )
+            f.set('strategy', 'inspiration')
           else if (selected) {
             f.set('sourceTask', m.id)
             f.set('choice', selected.id)

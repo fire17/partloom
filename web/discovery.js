@@ -289,8 +289,10 @@ export function initDiscovery({ preview, clear, choose, vote }) {
     const suffix = ' · ' + selectedTitle
     const status =
       selectedTitle && d.label?.endsWith(suffix) ? d.label.slice(0, -suffix.length) : d.label
+    const used = d.references?.length > 1 ? d.references.length + ' תמונות ייחוס נבחרו' : ''
     const text =
-      s.notice || (s.loadingStage ? 'טוען דגם לסטודיו…' : status || labels[d.stage] || 'תוצאות החיפוש')
+      s.notice ||
+      (s.loadingStage ? 'טוען דגם לסטודיו…' : used || status || labels[d.stage] || 'תוצאות החיפוש')
     panel.dataset.state = s.error ? 'error' : pending || s.loadingStage ? 'loading' : 'done'
     const label = $('#discoveryLabel')
     if (label.textContent !== text) label.textContent = text
@@ -646,7 +648,7 @@ export function initDiscovery({ preview, clear, choose, vote }) {
         paintImage(rec)
       }
       rec.item = item
-      paintCard(rec, item.id === d.selected, item.id === s.active)
+      paintCard(rec, item.id === d.selected || d.references?.includes(item.id), item.id === s.active)
       const here = list.children[i]
       if (here !== rec.node) {
         if (list.moveBefore && rec.node.isConnected) list.moveBefore(rec.node, here || null)
@@ -680,7 +682,7 @@ export function initDiscovery({ preview, clear, choose, vote }) {
     s.hadFrame ||= !!m.task.frame
     // The search workers also stream short status labels. These should not
     // trigger a carousel layout or disturb a scrolling gesture.
-    const items = JSON.stringify([d.selected, d.items])
+    const items = JSON.stringify([d.selected, d.references, d.items])
     const changed = s.items !== items
     const signature = JSON.stringify([
       d.stage,

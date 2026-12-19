@@ -1,9 +1,12 @@
+import { referenceIntent } from '../shared/reference-intent.js'
 import { gzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import { assetInfo } from './assets.js'
 import { inspectBase } from './base.js'
 import { discover, baseProgram } from './discover.js'
 import { routeIntent } from './intent.js'
+
+const photoKey = (index) => (index ? 'image' + (index + 1) : 'image')
 
 // Resolve a source once per turn. A follow-up should never need the network
 // to reacquire its base, even after a newer upload replaces the original URL.
@@ -32,10 +35,15 @@ export async function resolveDesign(input, deps = {}) {
     turn,
   } = input
   const { signal } = ctrl
-  const selected = sourceTask && assets.resource(sourceTask, choice, true)
+  // Cached clients may attach the previous selection even on a new subject.
+  const visual = !program && !recheck && referenceIntent(body, strategy, !!images.length)
+  let selected = sourceTask && assets.resource(sourceTask, choice, true)
+  if (visual && selected?.item.kind !== 'image') {
+    sourceTask = selected = undefined
+  }
   if (sourceTask && !selected) throw Error('Selection is gone')
   const current = previous || upload
-  const explicit = program || recheck || !strategy
+  const explicit = program || recheck || (!strategy && !visual)
   if (!explicit)
     emit({ stage: 'routing', label: current ? 'בודק את הבקשה ביחס לדגם הפתוח' : 'בודק מה מתאים לבקשה' })
   const route = selected
@@ -45,9 +53,9 @@ export async function resolveDesign(input, deps = {}) {
       : await routeIntent({ body, strategy, current, context, images, signal }, deps.classify)
   signal.throwIfAborted()
   if (route.mode !== 'edit') {
-    if (parent) reset()
+    if (parent || (turn && visual)) reset()
     previous = previousSheet = undefined
-    if (parent || !turn) context = []
+    if (parent || !turn || visual) context = []
   } else if (parent) {
     assets.inherit(parent, id)
     if (!images.length) images = priorImages
@@ -55,7 +63,12 @@ export async function resolveDesign(input, deps = {}) {
   let match = selected ? { resource: selected, picked: true } : null
   if (!match && ['search', 'images', 'auto', 'hybrid', 'inspiration'].includes(route.mode)) {
     if (!route.query)
-      return { reply: 'כתבו את שם הדגם או החפץ בלבד, בלי קישור או פרטים אישיים.', label: 'מה לחפש?' }
+      return {
+        reply: ['images', 'inspiration'].includes(route.mode)
+          ? 'לא זוהה נושא בטוח לחיפוש תמונות. נסו שם קצר של החפץ או היצירה, בלי קישור או פרטים אישיים.'
+          : 'כתבו את שם הדגם או החפץ בלבד, בלי קישור או פרטים אישיים.',
+        label: 'מה לחפש?',
+      }
     match = await discover({ id, route, body, assets, ctrl, emit }, deps)
   }
   signal.throwIfAborted()
@@ -64,6 +77,7 @@ export async function resolveDesign(input, deps = {}) {
   if (match && !match.picked) {
     if (
       route.mode === 'images' ||
+      (route.mode === 'inspiration' && !isImage) ||
       (route.mode === 'search' && (!raw || isImage)) ||
       (route.exact && (!raw || isImage) && route.mode !== 'inspiration')
     ) {
@@ -71,12 +85,20 @@ export async function resolveDesign(input, deps = {}) {
       return {
         label: count ? 'תמונות לבחירה' : 'החיפוש הסתיים',
         reply:
-          (route.mode === 'images' ? '' : 'לא נמצא קובץ STL מתאים במקורות שנבדקו. ') +
+          (route.mode === 'inspiration'
+            ? count
+              ? 'לא נמצאה התאמה ברורה לבנייה אוטומטית. '
+              : 'חיפוש התמונות לא החזיר תמונות מתאימות. לא נבנה דגם. '
+            : route.mode === 'images'
+              ? ''
+              : 'לא נמצא קובץ STL מתאים במקורות שנבדקו. ') +
           (count
             ? 'מוצגות ' + count + ' תמונות. בחרו תמונה כבסיס לבנייה או נסו חיפוש אחר.'
-            : route.mode === 'images'
-              ? 'לא נמצאו תמונות מתאימות. נסו שם אחר.'
-              : 'אפשר לנסות שם אחר, לצרף קובץ או לבקש לבנות מאפס.'),
+            : route.mode === 'inspiration'
+              ? 'נסו שם אחר או צרפו תמונה.'
+              : route.mode === 'images'
+                ? 'לא נמצאו תמונות מתאימות. נסו שם אחר.'
+                : 'אפשר לנסות שם אחר, לצרף קובץ או לבקש לבנות מאפס.'),
       }
     }
   }
@@ -133,14 +155,52 @@ export async function resolveDesign(input, deps = {}) {
       })
     }
   } else if (isImage) {
-    const key = assets.store(raw.data, raw.data, raw.mime)
-    assets.remember(id, 'image', key, { ...raw.item, discoveryId: sourceTask || id })
+    const views = [raw]
+    if (route.mode === 'inspiration' && !match.picked) {
+      const angles = new Set([raw.item.view])
+      for (const item of assets.items(id)) {
+        if (views.length >= 4) break
+        if (
+          item.id === raw.item.id ||
+          item.kind !== 'image' ||
+          item.support < 0 ||
+          item.score < 72 ||
+          item.view === 'other'
+        )
+          continue
+        if (item.view && angles.has(item.view)) continue
+        const next = assets.resource(id, item.id, true)
+        if (!next) continue
+        views.push(next)
+        angles.add(item.view)
+      }
+    }
+    for (const [i, view] of views.entries())
+      assets.remember(id, photoKey(i), view.digest, { ...view.item, discoveryId: sourceTask || id })
+    if (!sourceTask) assets.set(id, { references: views.map((v) => v.item.id) })
     if (match.picked) body = 'השתמש בתמונה שנבחרה כייחוס ליצירת דגם תלת ממדי. הבקשה המקורית: ' + body
   }
   const base = assets.input(id)
-  const reference = assets.input(id, 'image')
-  if (reference && images.length < 8)
-    images = [...images, { mime: reference.mime, data: reference.bytes }]
+  const web = []
+  for (let i = 0; i < 4; i++) {
+    const photo = assets.input(id, photoKey(i))
+    if (!photo) break
+    web.push(photo)
+  }
+  const reference = web.length
+    ? { ...web[0].info, otherViews: web.slice(1).map((photo) => photo.info) }
+    : undefined
+  if (reference) {
+    images = [
+      ...images.slice(0, 8 - web.length),
+      ...web.map((photo) => ({ mime: photo.mime, data: photo.bytes })),
+    ]
+    emit({
+      stage: 'sourcing',
+      label:
+        web.length === 1 ? 'מעביר תמונת ייחוס ל־Astra' : 'מעביר ל־Astra ' + web.length + ' תמונות ייחוס',
+    })
+  }
   if (parent && previous && !program && !recheck && scale !== 100) {
     const scaled =
       base &&
@@ -171,7 +231,7 @@ export async function resolveDesign(input, deps = {}) {
         },
       ]
   }
-  const source = base ? assetInfo(base.info) : reference?.info
+  const source = base ? assetInfo(base.info) : reference
   if (match && !raw)
     body = 'לא נמצא קובץ מתאים. עצב דגם חדש לבקשה הבאה, בלי לטעון שמצאת קובץ או מידות מקוריות. ' + body
   return {
@@ -183,7 +243,7 @@ export async function resolveDesign(input, deps = {}) {
       context,
       body,
       origin: base?.info,
-      reference: reference?.info,
+      reference,
       baseBytes: base?.bytes,
     },
   }
