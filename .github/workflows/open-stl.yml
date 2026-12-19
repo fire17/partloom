@@ -19,7 +19,7 @@ jobs:
       - name: Verify published APK and rebuild with an ephemeral key
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          sdkmanager "platform-tools" "emulator" "platforms;android-35" "build-tools;35.0.0" "system-images;android-35;google_apis;x86_64"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
           android/build.sh
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose docs/Partloom-STL.apk
           diff <(unzip -p docs/Partloom-STL.apk AndroidManifest.xml) <(unzip -p dist/android/Partloom-STL.apk AndroidManifest.xml)
@@ -28,6 +28,7 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           sudo chown "$USER" /dev/kvm
           echo no | avdmanager create avd --name partloom --package "system-images;android-35;google_apis;x86_64" --device pixel_5
           adb version
