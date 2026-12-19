@@ -131,7 +131,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         el.querySelector('.buttons').append(link)
       }
     }
-    if (p.stage === 'sourced') add('ארבע זוויות', () => seeViews(m))
+    if (p.stage === 'sourced')
+      add(p.metrics?.cameras?.length ? 'שש זוויות' : 'ארבע זוויות', () => seeViews(m))
     if (p.engine?.model) {
       const engine = document.createElement('div')
       engine.className = 'designEngine'

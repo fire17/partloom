@@ -209,7 +209,14 @@ export function conversation({ studio, live, sync, sendDesign, navigate, display
       if (v.task.progress.source?.kind === 'stl' && v.task.progress.source.editable === false) return
       form.set('parent', v.id)
       if (scene?.scale !== 100) form.set('displayScale', String(scene.scale))
-    } else if (scene && (scene.selected || mode === 'edit')) {
+    } else if (
+      scene &&
+      (scene.selected ||
+        mode === 'edit' ||
+        /(?:\b(?:it|this|current|the vase|this design|this model)\b|אותו|אותה|שלו|שלה|הזאת|הנוכחי|תוסיף לו|האגרטל|הדגם הזה|שבסטודיו)/i.test(
+          form.get('body')
+        ))
+    ) {
       const bytes = stl(scene.mesh)
       form.set('baseFile', new Blob([bytes], { type: 'model/stl' }), 'scene.stl')
       form.set('baseTitle', scene.title)

@@ -5,7 +5,13 @@ import { running, labels, activity } from './genie.js'
 export function seeViews(m) {
   const sourced = m.task.progress.stage === 'sourced'
   const reports = sourced
-    ? [{ pass: 1, note: 'תצוגה של קובץ המקור מארבע זוויות. הדגם עבר בדיקה גאומטרית בלבד.' }]
+    ? [
+        {
+          pass: 1,
+          cameras: m.task.progress.metrics?.cameras,
+          note: 'תצוגה של קובץ המקור. הדגם עבר בדיקה גאומטרית בלבד.',
+        },
+      ]
     : m.task.progress.reports
   modal(
     (sourced ? 'דגם המקור · גרסה ' : 'בדיקה חזותית · גרסה ') + m.task.revision,
