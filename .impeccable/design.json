@@ -1,0 +1,366 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T12:05:57Z",
+  "title": "Design System: Partloom",
+  "extensions": {
+    "colorMeta": {
+      "orange": {
+        "role": "primary",
+        "displayName": "Filament orange",
+        "tonalRamp": [
+          "oklch(15% 0.1611 47.84)",
+          "oklch(26% 0.1611 47.84)",
+          "oklch(38% 0.1611 47.84)",
+          "oklch(49% 0.1611 47.84)",
+          "oklch(61% 0.1611 47.84)",
+          "oklch(72% 0.1611 47.84)",
+          "oklch(84% 0.1611 47.84)",
+          "oklch(95% 0.1611 47.84)"
+        ]
+      },
+      "orange-hover": {
+        "role": "primary",
+        "displayName": "Light orange",
+        "tonalRamp": [
+          "oklch(15% 0.1351 51.14)",
+          "oklch(26% 0.1351 51.14)",
+          "oklch(38% 0.1351 51.14)",
+          "oklch(49% 0.1351 51.14)",
+          "oklch(61% 0.1351 51.14)",
+          "oklch(72% 0.1351 51.14)",
+          "oklch(84% 0.1351 51.14)",
+          "oklch(95% 0.1351 51.14)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Dark ink",
+        "tonalRamp": [
+          "oklch(15% 0.0238 51.27)",
+          "oklch(26% 0.0238 51.27)",
+          "oklch(38% 0.0238 51.27)",
+          "oklch(49% 0.0238 51.27)",
+          "oklch(61% 0.0238 51.27)",
+          "oklch(72% 0.0238 51.27)",
+          "oklch(84% 0.0238 51.27)",
+          "oklch(95% 0.0238 51.27)"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "tonalRamp": [
+          "oklch(15% 0.0062 271.09)",
+          "oklch(26% 0.0062 271.09)",
+          "oklch(38% 0.0062 271.09)",
+          "oklch(49% 0.0062 271.09)",
+          "oklch(61% 0.0062 271.09)",
+          "oklch(72% 0.0062 271.09)",
+          "oklch(84% 0.0062 271.09)",
+          "oklch(95% 0.0062 271.09)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Inspector gray",
+        "tonalRamp": [
+          "oklch(15% 0.0079 274.58)",
+          "oklch(26% 0.0079 274.58)",
+          "oklch(38% 0.0079 274.58)",
+          "oklch(49% 0.0079 274.58)",
+          "oklch(61% 0.0079 274.58)",
+          "oklch(72% 0.0079 274.58)",
+          "oklch(84% 0.0079 274.58)",
+          "oklch(95% 0.0079 274.58)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Control gray",
+        "tonalRamp": [
+          "oklch(15% 0.0112 278.12)",
+          "oklch(26% 0.0112 278.12)",
+          "oklch(38% 0.0112 278.12)",
+          "oklch(49% 0.0112 278.12)",
+          "oklch(61% 0.0112 278.12)",
+          "oklch(72% 0.0112 278.12)",
+          "oklch(84% 0.0112 278.12)",
+          "oklch(95% 0.0112 278.12)"
+        ]
+      },
+      "tile": {
+        "role": "neutral",
+        "displayName": "Thumbnail gray",
+        "tonalRamp": [
+          "oklch(15% 0.0113 278.07)",
+          "oklch(26% 0.0113 278.07)",
+          "oklch(38% 0.0113 278.07)",
+          "oklch(49% 0.0113 278.07)",
+          "oklch(61% 0.0113 278.07)",
+          "oklch(72% 0.0113 278.07)",
+          "oklch(84% 0.0113 278.07)",
+          "oklch(95% 0.0113 278.07)"
+        ]
+      },
+      "tile-selected": {
+        "role": "neutral",
+        "displayName": "Warm graphite",
+        "tonalRamp": [
+          "oklch(15% 0.0168 42.96)",
+          "oklch(26% 0.0168 42.96)",
+          "oklch(38% 0.0168 42.96)",
+          "oklch(49% 0.0168 42.96)",
+          "oklch(61% 0.0168 42.96)",
+          "oklch(72% 0.0168 42.96)",
+          "oklch(84% 0.0168 42.96)",
+          "oklch(95% 0.0168 42.96)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Divider gray",
+        "tonalRamp": [
+          "oklch(15% 0.0109 271.07)",
+          "oklch(26% 0.0109 271.07)",
+          "oklch(38% 0.0109 271.07)",
+          "oklch(49% 0.0109 271.07)",
+          "oklch(61% 0.0109 271.07)",
+          "oklch(72% 0.0109 271.07)",
+          "oklch(84% 0.0109 271.07)",
+          "oklch(95% 0.0109 271.07)"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft gray",
+        "tonalRamp": [
+          "oklch(15% 0.0150 268.45)",
+          "oklch(26% 0.0150 268.45)",
+          "oklch(38% 0.0150 268.45)",
+          "oklch(49% 0.0150 268.45)",
+          "oklch(61% 0.0150 268.45)",
+          "oklch(72% 0.0150 268.45)",
+          "oklch(84% 0.0150 268.45)",
+          "oklch(95% 0.0150 268.45)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Chalk",
+        "tonalRamp": [
+          "oklch(15% 0.0027 286.35)",
+          "oklch(26% 0.0027 286.35)",
+          "oklch(38% 0.0027 286.35)",
+          "oklch(49% 0.0027 286.35)",
+          "oklch(61% 0.0027 286.35)",
+          "oklch(72% 0.0027 286.35)",
+          "oklch(84% 0.0027 286.35)",
+          "oklch(95% 0.0027 286.35)"
+        ]
+      },
+      "online": {
+        "role": "secondary",
+        "displayName": "Connected mint",
+        "tonalRamp": [
+          "oklch(15% 0.1318 161.53)",
+          "oklch(26% 0.1318 161.53)",
+          "oklch(38% 0.1318 161.53)",
+          "oklch(49% 0.1318 161.53)",
+          "oklch(61% 0.1318 161.53)",
+          "oklch(72% 0.1318 161.53)",
+          "oklch(84% 0.1318 161.53)",
+          "oklch(95% 0.1318 161.53)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page headings"
+      },
+      "model": {
+        "displayName": "Model",
+        "purpose": "Active model name"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Body copy and text fields"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Parameter and material labels"
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Secondary actions and navigation"
+      },
+      "primary": {
+        "displayName": "Primary",
+        "purpose": "Primary actions"
+      }
+    },
+    "shadows": [
+      {
+        "name": "rail",
+        "value": "0 4px 12px #0002",
+        "purpose": "Camera tools above the grid."
+      },
+      {
+        "name": "composer",
+        "value": "0 6px 14px #06081147",
+        "purpose": "Request field above the stage."
+      },
+      {
+        "name": "dialog",
+        "value": "0 15px 35px #08090b80",
+        "purpose": "Modal over the dimmed workspace."
+      },
+      {
+        "name": "toast",
+        "value": "0 8px 32px #0006",
+        "purpose": "Short status message above the current view."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "color .16s, background-color .16s, border-color .16s",
+        "purpose": "Control state changes. Remove transitions for reduced motion."
+      },
+      {
+        "name": "button-press",
+        "value": "translateY(1px)",
+        "purpose": "Pressed buttons."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-width",
+        "value": "1100px"
+      },
+      {
+        "name": "stacked-width",
+        "value": "860px"
+      },
+      {
+        "name": "small-phone-width",
+        "value": "420px"
+      },
+      {
+        "name": "narrow-phone-width",
+        "value": "370px"
+      },
+      {
+        "name": "compact-height-at-width-861px-and-up",
+        "value": "820px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Queue action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action in the inspector.",
+      "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-primary\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\"/><path d=\"M20.7 3.3 9.34 14.66\"/></svg>הוספה לתור ההדפסה</button>",
+      "css": ".ds-primary{font:700 15.6px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-primary svg{width:19px;height:19px;flex:none}.ds-primary:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}.ds-primary{min-height:45px;border-radius:9px;padding:0 17px;background:var(--orange,#ff8b4a);color:#21150e}.ds-primary svg{transform:scaleX(-1)}.ds-primary:hover{background:#ffa066}"
+    },
+    {
+      "name": "Download action",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action for an STL export.",
+      "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-outline\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/></svg>הורדת STL</button>",
+      "css": ".ds-outline{font:550 15.6px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-outline svg{width:19px;height:19px;flex:none}.ds-outline:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-outline:active{transform:translateY(1px)}.ds-outline:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-outline{transition:none}}.ds-outline{min-height:45px;padding:0 17px;border:1px solid #3d3f46;background:var(--surface,#25262c);color:var(--text,#f3f3f5);border-radius:9px}.ds-outline:hover{background:#303137;color:white;border-color:#60626a}"
+    },
+    {
+      "name": "Close dialog",
+      "kind": "button",
+      "refersTo": "button-square",
+      "description": "Square icon button for a compact action.",
+      "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-square\" aria-label=\"סגירה\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>",
+      "css": ".ds-square{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-square svg{width:19px;height:19px;flex:none}.ds-square:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-square:active{transform:translateY(1px)}.ds-square:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-square{transition:none}}.ds-square{height:38px;width:38px;border:1px solid #3d3f46;background:var(--surface,#25262c);color:var(--text,#f3f3f5);border-radius:9px}.ds-square:hover{background:#303137;color:white;border-color:#60626a}"
+    },
+    {
+      "name": "Studio navigation",
+      "kind": "nav",
+      "refersTo": "navigation-selected",
+      "description": "An orange underline identifies the active page.",
+      "html": "<nav dir=\"rtl\" lang=\"he\" class=\"ds-nav\" aria-label=\"ניווט ראשי\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" aria-current=\"page\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/></svg>סטודיו</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/></svg>קטלוג</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\"/><path d=\"M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1\"/></svg>בקשות</button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-item\" ><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/></svg>תור הדפסה</button></nav>",
+      "css": ".ds-item{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-item svg{width:19px;height:19px;flex:none}.ds-item:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-item:active{transform:translateY(1px)}.ds-item:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-item{transition:none}}.ds-nav{display:flex;max-width:100%;overflow-x:auto;background:#191a1e;gap:clamp(20px,2.45vw,48px);height:68px;border-bottom:1px solid var(--line,#33353b)}.ds-item{position:relative;white-space:nowrap;background:none;color:#b7bac3}.ds-item:hover,.ds-item[aria-current]{color:var(--orange,#ff8b4a)}.ds-item[aria-current]:after{content:\"\";position:absolute;inset:auto 0 0;height:3px;border-radius:2px;background:var(--orange,#ff8b4a)}.ds-item:focus-visible{outline-offset:-3px}"
+    },
+    {
+      "name": "Catalog search",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "Search by model name or category.",
+      "html": "<label dir=\"rtl\" lang=\"he\" class=\"ds-search\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/></svg><input type=\"search\" placeholder=\"חיפוש לפי שם או קטגוריה\" aria-label=\"חיפוש בקטלוג\"></label>",
+      "css": ".ds-search{font:400 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;}.ds-search svg{width:19px;height:19px;flex:none}.ds-search:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-search{transition:none}}.ds-search{display:flex;align-items:center;gap:11px;padding:12px 15px;border:1px solid #44464f;border-radius:10px;background:#222329;color:var(--text,#f3f3f5)}.ds-search input{flex:1;min-width:0;background:none;outline:none;border:0;color:inherit;font:inherit;caret-color:var(--orange,#ff8b4a)}.ds-search input::placeholder{color:#a6a9b3;opacity:1}.ds-search:focus-within{border-color:var(--orange,#ff8b4a)}"
+    },
+    {
+      "name": "Height field",
+      "kind": "input",
+      "refersTo": "measurement",
+      "description": "An editable value with a muted unit.",
+      "html": "<label class=\"ds-value\" lang=\"he\" dir=\"ltr\"><input type=\"number\" value=\"148\" min=\"80\" max=\"256\" aria-label=\"גובה\"><small>mm</small></label>",
+      "css": ".ds-value{font:500 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;}.ds-value:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-value{transition:none}}.ds-value{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;height:33px;min-width:86px;box-sizing:border-box;padding:0 9px;border-radius:7px;border:1px solid #393b42;background:#25262b;color:var(--text,#f3f3f5)}.ds-value input{width:44px;font:inherit;font-size:14.1px;background:none;border:0;padding:0;color:inherit;appearance:textfield;caret-color:var(--orange,#ff8b4a)}.ds-value input::-webkit-inner-spin-button{appearance:none}.ds-value input:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-value small{font-size:12.15px;color:var(--soft,#aaaeb8)}"
+    },
+    {
+      "name": "Preview colors",
+      "kind": "custom",
+      "refersTo": "swatch",
+      "description": "A check and ring identify the selected display color.",
+      "html": "<div class=\"ds-palette\" dir=\"rtl\" lang=\"he\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"כתום\" aria-pressed=\"true\" style=\"--swatch:#ff803c\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"לבן\" aria-pressed=\"false\" style=\"--swatch:#e8e5db\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"אפור\" aria-pressed=\"false\" style=\"--swatch:#63656e\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"סגול\" aria-pressed=\"false\" style=\"--swatch:#8d84ed\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"כחול\" aria-pressed=\"false\" style=\"--swatch:#52b4ed\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"ירוק\" aria-pressed=\"false\" style=\"--swatch:#52c7a6\"></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-color\" aria-label=\"ורוד\" aria-pressed=\"false\" style=\"--swatch:#eb648b\"></button></div>",
+      "css": ".ds-color{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-color svg{width:19px;height:19px;flex:none}.ds-color:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-color:active{transform:translateY(1px)}.ds-color:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-color{transition:none}}.ds-palette{display:flex;justify-content:space-between;gap:6px;max-width:380px;padding:8px;background:var(--panel,#1b1c20)}.ds-color{width:clamp(24px,1.95vw,31px);aspect-ratio:1;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #fff2}.ds-color:hover,.ds-color[aria-pressed=true]{outline:2px solid var(--swatch);outline-offset:3px}.ds-color svg{color:#140f0c;stroke-width:3px;width:16px}"
+    },
+    {
+      "name": "Model thumbnail",
+      "kind": "card",
+      "refersTo": "model-tile",
+      "description": "The calibration cube projected from its mesh for this static example.",
+      "html": "<button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-tile\" aria-pressed=\"true\"><svg aria-hidden=\"true\" viewBox=\"-22 -17 44 34\"><path stroke=\"#419c83\" stroke-width=\".06\" fill=\"#419c83\" d=\"M-13.72,8.15 -3.44,14.19 -3.44,-4.53ZM-13.72,8.15 -3.44,-4.53 -13.72,-10.57Z\"/><path stroke=\"#1c4439\" stroke-width=\".06\" fill=\"#1c4439\" d=\"M-3.44,14.19 13.72,10.57 13.72,-8.15ZM-3.44,14.19 13.72,-8.15 -3.44,-4.53Z\"/><path stroke=\"#52c2a2\" stroke-width=\".06\" fill=\"#52c2a2\" d=\"M3.44,-14.19 -13.72,-10.57 0.00,-9.36ZM-13.72,-10.57 -3.44,-4.53 0.00,-9.36ZM-3.44,-4.53 13.72,-8.15 0.00,-9.36ZM13.72,-8.15 3.44,-14.19 0.00,-9.36Z\"/></svg>קוביית כיול</button>",
+      "css": ".ds-tile{font:550 13.65px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-tile:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-tile:active{transform:translateY(1px)}.ds-tile:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-tile{transition:none}}.ds-tile{position:relative;flex-direction:column;gap:5px;min-width:114px;padding:8px 6px;background:#222329;border:1px solid #34353c;border-radius:11px;color:#dbdce2;white-space:nowrap}.ds-tile svg{width:100%;height:clamp(62px,8.3vh,104px)}.ds-tile:hover{background:#2c2d33;color:white}.ds-tile[aria-pressed=true]{background:#302622;border-color:var(--orange,#ff8b4a);color:#ff9b63}.ds-tile[aria-pressed=true]:after{content:\"\";position:absolute;top:10px;right:11px;width:6px;height:6px;border-radius:50%;background:var(--orange,#ff8b4a)}"
+    },
+    {
+      "name": "Design request",
+      "kind": "custom",
+      "refersTo": "composer",
+      "description": "Inline attachment and send buttons stay next to the request.",
+      "html": "<div class=\"ds-composer\" dir=\"rtl\" lang=\"he\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/></svg><input aria-label=\"בקשת עיצוב\" placeholder=\"תארו מודל או צרפו תמונה או סרטון\"><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-file\" aria-label=\"צירוף תמונה או סרטון\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/></svg></button><button type=\"button\" dir=\"rtl\" lang=\"he\" class=\"ds-send\" aria-label=\"שליחת בקשה\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button></div>",
+      "css": ".ds-composer button{font:550 15px Heebo,Arial,sans-serif; font-variant-numeric:tabular-nums;transition:color .16s,background-color .16s,border-color .16s;display:inline-flex;justify-content:center;align-items:center;gap:9px;cursor:pointer;border:0;padding:0;}.ds-composer button svg{width:19px;height:19px;flex:none}.ds-composer button:focus-visible{outline:2px solid var(--orange,#ff8b4a);outline-offset:3px}.ds-composer button:active{transform:translateY(1px)}.ds-composer button:disabled{opacity:.48;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-composer button{transition:none}}.ds-composer{display:flex;align-items:center;gap:12px;max-width:660px;background:#292b31;border:1px solid #4a4c53;padding:8px 15px 8px 9px;border-radius:16px;box-shadow:0 6px 14px #06081147;font:15px Heebo,Arial,sans-serif;color:var(--text,#f3f3f5)}.ds-composer:focus-within{border-color:#d78a5f}.ds-composer>svg{width:21px;height:21px;color:var(--orange,#ff8b4a);flex:none}.ds-composer input{flex:1;min-width:0;outline:0;background:none;border:0;color:inherit;caret-color:var(--orange,#ff8b4a);font:inherit}.ds-composer input::placeholder{color:#a6a9b3;opacity:1}.ds-composer button{width:37px;height:37px;border-radius:10px}.ds-file{color:#c2c4ce;background:none}.ds-file:hover{color:white}.ds-send{background:var(--orange,#ff8b4a);color:#21150e}.ds-send:hover{background:#ffa066}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The photographer’s turntable",
+    "overview": "The model occupies the brightest part of a graphite stage. A fading grid and a soft contact shadow make its orientation easy to read.\n\nCompact Hebrew controls sit around the edges. The shelf shows the same geometry under the same lighting so a silhouette stays recognizable at thumbnail size.",
+    "keyCharacteristics": [
+      "A shaded model against a quiet grid",
+      "Orange controls with distinct selection marks",
+      "Right-to-left labels alongside left-to-right measurements"
+    ],
+    "rules": [
+      {
+        "name": "The Selection Rule",
+        "body": "Pair color with a visible mark for the current tab, model or swatch.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measurement Rule",
+        "body": "Keep dimensions, units and slider direction left to right inside the Hebrew interface.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do preserve the camera angle when adjusting a dimension.",
+      "Do show printer connection state in words alongside the dot."
+    ],
+    "donts": [
+      "Don't let a preview color change the interface accent.",
+      "Don't mirror metric readouts when arranging Hebrew labels."
+    ]
+  }
+}

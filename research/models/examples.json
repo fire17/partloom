@@ -1,0 +1,86 @@
+[
+  {
+    "id": "gingerbread-bookmark",
+    "name": "סימנייה בצורת איש זנגביל",
+    "url": "https://github.com/openscad/openscad-advent-calendar-2025/tree/main/GingerBreadManBookmark",
+    "author": "Torsten Paul",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "category": "home",
+    "description": "סימנייה שטוחה. אפשר להתחיל מקובץ 3MF או לשנות את האורך והרוחב ב־OpenSCAD.",
+    "formats": ["3MF", "SCAD"],
+    "sourceUrl": "https://github.com/openscad/openscad-advent-calendar-2025#17-gingerbreadmanbookmark-torsten-paul--cc0"
+  },
+  {
+    "id": "hexvahl",
+    "name": "אגרטל משושה לעפרונות",
+    "url": "https://github.com/acme/hexvahl",
+    "author": "Leon Brocard",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "category": "home",
+    "description": "כלי שולחני עם פינות מעוגלות להדפסה במצב אגרטל. אטימות למים לא נבדקה.",
+    "formats": ["STL", "SCAD"],
+    "sourceUrl": "https://github.com/acme/hexvahl#license"
+  },
+  {
+    "id": "plant-pot-insert",
+    "name": "מכל פנימי לעציץ",
+    "url": "https://github.com/k0nze/plant_pot_insert_generator",
+    "author": "k0nze",
+    "license": "CC-BY-SA-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "category": "garden",
+    "description": "מחולל פרמטרי להתאמת מכל שתילה לעציץ קיים. צריך לייצא מודל לפני החיתוך.",
+    "formats": ["SCAD"],
+    "sourceUrl": "https://github.com/k0nze/plant_pot_insert_generator"
+  },
+  {
+    "id": "penguin",
+    "name": "פסלון פינגווין",
+    "url": "https://github.com/openscad/openscad-advent-calendar-2025/tree/main/Penguin",
+    "author": "Scopeuk",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "category": "figurines",
+    "description": "עיצוב ב־OpenSCAD. יש לבדוק את הגאומטריה, קנה המידה והתמיכות אחרי הייצוא.",
+    "formats": ["SCAD"],
+    "sourceUrl": "https://github.com/openscad/openscad-advent-calendar-2025#22-penguin-scopeuk--cc0"
+  },
+  {
+    "id": "gift-box",
+    "name": "קופסת מתנה עם מכסה",
+    "url": "https://github.com/openscad/openscad-advent-calendar-2025/tree/main/GiftBox",
+    "author": "Torsten Paul",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "category": "home",
+    "description": "קופסה קטנה במצב אגרטל עם רדיוס, גובה ופסיעת הברגה שניתנים לשינוי.",
+    "formats": ["3MF", "SCAD"],
+    "sourceUrl": "https://github.com/openscad/openscad-advent-calendar-2025#19-giftbox-torsten-paul--cc0"
+  },
+  {
+    "id": "model3-cup-holder",
+    "name": "מתאם למחזיק כוסות ב־Tesla Model 3",
+    "url": "https://github.com/thelleha/TeslaModel3CupHolder",
+    "author": "thelleha",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/thelleha/TeslaModel3CupHolder/blob/main/LICENSE",
+    "category": "automotive",
+    "description": "תכנון קהילתי של אביזר לתא הנוסעים. שנתון, גרסת קונסולה, התאמה ומידות לא אומתו. הרישיון המוצג הוא של המאגר.",
+    "formats": ["SCAD", "STL"],
+    "sourceUrl": "https://github.com/thelleha/TeslaModel3CupHolder/blob/main/LICENSE"
+  },
+  {
+    "id": "framework-touchpad",
+    "name": "תושבת למשטח המגע של Framework Laptop 16",
+    "url": "https://github.com/FrameworkComputer/Framework-Laptop-16/tree/main/Touchpad",
+    "author": "Framework Computer Inc © 2025",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "category": "repair",
+    "description": "יצרן המחשב פרסם שלוש גרסאות לפי מיקום משטח המגע. יש לבדוק את ממדי החלק מול שטח ההדפסה.",
+    "formats": ["STL"],
+    "sourceUrl": "https://github.com/FrameworkComputer/Framework-Laptop-16/blob/main/Touchpad/README.md"
+  }
+]

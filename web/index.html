@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#17181c" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <title>Partloom · סטודיו להדפסת תלת־ממד</title>
+  </head>
+  <body>
+    <header>
+      <button class="brand" data-page="studio">
+        <img src="/icon.svg" alt="" width="33" height="33" /><span>Partloom</span>
+      </button>
+      <nav aria-label="ניווט ראשי">
+        <button data-page="studio" class="selected"><i data-i="Box"></i>סטודיו</button>
+        <button data-page="catalog"><i data-i="LayoutGrid"></i>קטלוג</button>
+        <button data-page="requests">
+          <i data-i="MessagesSquare"></i>בקשות<span id="unread" hidden></span>
+        </button>
+        <button data-page="queue"><i data-i="Layers"></i>תור הדפסה</button>
+      </nav>
+      <div class="tools">
+        <button class="outline" id="upload"><i data-i="Upload"></i>ייבוא STL</button>
+        <button class="square" id="help" title="עזרה וחיבור מכשירים" aria-label="עזרה וחיבור מכשירים">
+          <i data-i="CircleHelp"></i>
+        </button>
+      </div>
+    </header>
+    <main id="studio">
+      <div class="workspace">
+        <section class="stage" aria-label="משטח עבודה">
+          <div class="title">
+            <div>
+              <h1 id="modelName">אגרטל ספירלי</h1>
+              <button id="rename" aria-label="שינוי שם" title="שינוי שם"><i data-i="Pencil"></i></button>
+            </div>
+            <span id="dims" dir="ltr"></span>
+          </div>
+          <div class="views">
+            <button class="square" id="expand" aria-label="הגדלת משטח העבודה" title="הגדלת משטח העבודה">
+              <i data-i="Maximize"></i>
+            </button>
+            <label class="camera"
+              ><i data-i="Box"></i
+              ><select id="camera" aria-label="זווית מצלמה">
+                <option>איזומטרי</option>
+                <option>מבט קדמי</option>
+                <option>מבט על</option>
+                <option>מבט צד</option>
+                <option disabled>זווית חופשית</option></select
+              ><i data-i="ChevronDown"></i
+            ></label>
+          </div>
+          <div class="scene">
+            <canvas
+              id="model"
+              tabindex="0"
+              aria-label="תצוגה תלת־ממדית. לסיבוב גררו או השתמשו בחצים. לקירוב וריחוק השתמשו בפלוס ובמינוס."
+            ></canvas>
+          </div>
+          <div class="rail">
+            <button id="closer" aria-label="התקרבות" title="התקרבות"><i data-i="Plus"></i></button>
+            <button id="farther" aria-label="התרחקות" title="התרחקות"><i data-i="Minus"></i></button>
+            <button id="fit" aria-label="איפוס מצלמה" title="איפוס מצלמה"><i data-i="Scan"></i></button>
+            <hr />
+            <button id="grid" aria-label="רשת" title="רשת" aria-pressed="true">
+              <i data-i="Grid3x3"></i>
+            </button>
+            <button id="wire" aria-label="קווי מתאר" title="רשת משולשים" aria-pressed="false">
+              <i data-i="Pentagon"></i>
+            </button>
+          </div>
+          <svg id="axes" viewBox="0 0 82 82" aria-hidden="true"></svg>
+          <form id="composer">
+            <div id="attachment" hidden></div>
+            <i data-i="Sparkles"></i>
+            <input
+              id="idea"
+              placeholder="מה תרצו ליצור? תארו מודל או צרפו תמונה או סרטון"
+              maxlength="2500"
+              aria-label="בקשת עיצוב"
+            />
+            <button
+              type="button"
+              id="attach"
+              title="צירוף תמונה או סרטון"
+              aria-label="צירוף תמונה או סרטון"
+            >
+              <i data-i="Paperclip"></i>
+            </button>
+            <button type="submit" class="send" aria-label="שליחת בקשה" title="שליחת בקשה">
+              <i data-i="ArrowUp"></i>
+            </button>
+          </form>
+        </section>
+        <section class="shelf">
+          <div class="sectionTitle">
+            <h2>מודלים להתחלה</h2>
+            <button data-page="catalog">לכל המודלים<i data-i="ArrowLeft"></i></button>
+          </div>
+          <div id="strip"></div>
+        </section>
+      </div>
+      <aside>
+        <div class="controls">
+          <div class="sectionTitle">
+            <h2><i data-i="SlidersHorizontal"></i>הגדרות המודל</h2>
+            <button id="reset" title="איפוס הגדרות" aria-label="איפוס הגדרות">
+              <i data-i="RotateCcw"></i>איפוס
+            </button>
+          </div>
+          <div id="params"></div>
+          <div class="finish">
+            <label for="material">חומר הדפסה</label>
+            <label class="material"
+              ><i data-i="Disc3"></i
+              ><select id="material" aria-label="חומר הדפסה">
+                <option>PLA</option>
+                <option>PETG</option>
+                <option>ABS</option>
+                <option>ASA</option>
+                <option>TPU</option></select
+              ><i data-i="ChevronDown"></i
+            ></label>
+            <p>צבע תצוגה</p>
+            <div id="swatches"></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="printer" data-page="queue">
+            <i data-i="Printer"></i><span dir="ltr">Bambu Lab P2S</span
+            ><small class="connection">גשר מנותק</small>
+          </button>
+          <p id="warning" hidden></p>
+          <button id="enqueue" class="primary"><i data-i="Send"></i>הוספה לתור ההדפסה</button>
+          <button id="download" class="outline"><i data-i="Download"></i>הורדת STL</button>
+        </div>
+      </aside>
+    </main>
+    <main id="catalog" class="page" hidden>
+      <div class="heading">
+        <h1>קטלוג</h1>
+        <button class="outline" id="importAgain"><i data-i="Upload"></i>ייבוא STL</button>
+      </div>
+      <div class="tabs">
+        <button data-group="models" class="selected">מודלים</button
+        ><button data-group="vehicles">כלי רכב</button><button data-group="parts">חלקי חילוף</button
+        ><button data-group="online">חיפוש ברשת</button>
+      </div>
+      <label class="search"
+        ><i data-i="Search"></i
+        ><input
+          id="query"
+          type="search"
+          placeholder="חיפוש לפי שם או קטגוריה"
+          aria-label="חיפוש בקטלוג"
+          maxlength="100"
+      /></label>
+      <div id="results"></div>
+    </main>
+    <main id="requests" class="page" hidden>
+      <div class="heading">
+        <h1>בקשות עיצוב</h1>
+        <button class="outline" data-page="studio"><i data-i="Plus"></i>בקשה חדשה</button>
+      </div>
+      <p>בקשות וקבצים משותפים לכל מי שמחובר לסדנה. אפשר להשיב ולצרף את המודל הפתוח בסטודיו.</p>
+      <div id="messages"></div>
+    </main>
+    <main id="queue" class="page" hidden>
+      <div class="heading">
+        <h1>תור הדפסה</h1>
+        <button class="outline" id="test"><i data-i="CircleDot"></i>פתיחת דיסק בדיקה</button>
+      </div>
+      <div class="bridge">
+        <i data-i="Printer"></i><strong dir="ltr">Bambu Lab P2S</strong
+        ><small class="connection">גשר מנותק</small>
+      </div>
+      <p>
+        הגשר מעביר קובצי STL למחשב שליד המדפסת. שם בוחרים חומר ופרופיל, בודקים את החיתוך ומאשרים הדפסה
+        ב־Bambu Studio.
+      </p>
+      <div id="jobs"></div>
+    </main>
+    <dialog id="dialog">
+      <div class="heading">
+        <h2 id="dialogTitle"></h2>
+        <button class="square" id="close" aria-label="סגירה"><i data-i="X"></i></button>
+      </div>
+      <div id="dialogBody"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <input type="file" id="stl" accept=".stl" hidden />
+    <input
+      type="file"
+      id="media"
+      accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
+      hidden
+    />
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

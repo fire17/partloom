@@ -1,0 +1,82 @@
+[
+  {
+    "id": "printables",
+    "name": "Printables",
+    "url": "https://www.printables.com/",
+    "searchUrl": "https://www.printables.com/search/models?q={query}",
+    "description": "דגמי קהילה ויצרנים, כולל חלקי חילוף, אביזרים לגינה ופריטי נוי.",
+    "categories": ["automotive", "home", "garden", "figurines", "repair"],
+    "access": "חיפוש באתר",
+    "license": "כל יוצר בוחר רישיון לדגם. יש לבדוק גם הרשאה למכירת תדפיסים."
+  },
+  {
+    "id": "makerworld",
+    "name": "MakerWorld",
+    "url": "https://makerworld.com/",
+    "searchUrl": "https://makerworld.com/en/search/models?keyword={query}",
+    "description": "מודלים ופרופילי הדפסה ל־Bambu Studio ול־Bambu Handy. יש לוודא התאמה למדפסת, לדיזה, למשטח ולחומר.",
+    "categories": ["automotive", "home", "garden", "figurines", "repair"],
+    "access": "חיפוש באתר",
+    "license": "תלוי בדגם. חלק מהיוצרים מציעים מנוי למכירת הדפסות פיזיות."
+  },
+  {
+    "id": "thingiverse",
+    "name": "Thingiverse",
+    "url": "https://www.thingiverse.com/",
+    "searchUrl": "https://www.thingiverse.com/search?q={query}",
+    "description": "ספריית קהילה לעיצובים, תיקונים ופרויקטים לבנייה עצמית.",
+    "categories": ["automotive", "home", "garden", "figurines", "repair", "parametric"],
+    "access": "חיפוש באתר",
+    "license": "הרישיון נקבע לכל דגם בנפרד. יש לבדוק גם מקורות של גרסאות מעובדות."
+  },
+  {
+    "id": "carcad",
+    "name": "CarCad Index",
+    "url": "https://carcadindex.com/search",
+    "searchUrl": "https://carcadindex.com/search?q={query}",
+    "description": "אינדקס קישורים לאביזרים ולחלקי רכב ממספר אתרי מודלים. אפשר לחפש דגם, שם חלק או מק״ט.",
+    "categories": ["automotive", "repair"],
+    "access": "חיפוש באינדקס ומעבר למקור",
+    "license": "יש לבדוק את הרישיון אצל היוצר. פרסום באינדקס אינו אישור התאמה לרכב."
+  },
+  {
+    "id": "github-openscad",
+    "name": "GitHub · OpenSCAD",
+    "url": "https://github.com/topics/openscad",
+    "searchUrl": "https://github.com/search?q={query}%20language%3AOpenSCAD&type=repositories",
+    "description": "חיפוש מאגרי תכנון פרמטרי שאפשר להתאים לפי מידות. לעיתים יש גם STL או 3MF.",
+    "categories": ["parametric", "repair", "automotive", "home", "garden", "figurines"],
+    "access": "חיפוש מאגרים באתר או דרך GitHub REST API",
+    "license": "בודקים רישיון בקובץ, בתיקייה ובמאגר. רישיון קוד עשוי להיות שונה מרישיון הדגם."
+  },
+  {
+    "id": "skoda",
+    "name": "Škoda · Printly Clever",
+    "url": "https://www.printables.com/@Skoda",
+    "searchUrl": null,
+    "description": "אביזרים רשמיים לדגמים נוכחיים ולחלק מהדגמים שייצורם הופסק, כולל מחזיקי כוסות ומארגנים.",
+    "categories": ["automotive"],
+    "access": "פרופיל היצרן ב־Printables",
+    "license": "יש לבדוק את תנאי הדגם לפני מכירה, עריכה או הפצת קבצים."
+  },
+  {
+    "id": "framework",
+    "name": "Framework Laptop 16",
+    "url": "https://github.com/FrameworkComputer/Framework-Laptop-16",
+    "searchUrl": null,
+    "description": "קובצי CAD רשמיים, תושבת חלופית למשטח המגע ומארז לשימוש חוזר בלוח האם.",
+    "categories": ["repair", "electronics"],
+    "access": "מאגר היצרן ב־GitHub",
+    "license": "CC BY 4.0 לפי תיעוד היצרן. יש לציין ייחוס, קישור לרישיון ושינויים שבוצעו."
+  },
+  {
+    "id": "bosl2",
+    "name": "BOSL2",
+    "url": "https://github.com/BelfrySCAD/BOSL2",
+    "searchUrl": null,
+    "description": "ספריית OpenSCAD לתכנון חלקים חדשים בעזרת גופים גאומטריים, חיבורים ועיבוד קצוות.",
+    "categories": ["parametric"],
+    "access": "ספריית קוד ב־GitHub",
+    "license": "BSD-2-Clause לספרייה. בודקים בנפרד את זכויות השימוש בדגמים ובתלויות."
+  }
+]

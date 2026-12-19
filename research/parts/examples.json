@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "purpose": "research_only",
+  "parts": [
+    {
+      "id": "toyota-a70-front-trim-rh",
+      "nameHe": "כיסוי דקורטיבי לתושבת המסגרת התחתונה בדלת הקדמית הימנית",
+      "vehicle": { "make": "Toyota", "model": "Supra", "generation": "A70", "market": null },
+      "side": "RH",
+      "originalOeNumber": "67491-14111",
+      "reissueOeNumber": "67491-14H01",
+      "supplier": null,
+      "sourceId": "toyota-gr",
+      "sourceLocator": "2025-04-01 / p.2 / item 32",
+      "noteHe": "טויוטה מציינת שהגרסה המחודשת הודפסה בתלת־ממד ושמראהּ שונה מעט מהמקור.",
+      "dimensionsMm": null,
+      "fitmentStatus": "catalogue_only",
+      "modelFile": null,
+      "commercialPrintApproved": false,
+      "printReady": false
+    },
+    {
+      "id": "toyota-a70-front-trim-lh",
+      "nameHe": "כיסוי דקורטיבי לתושבת המסגרת התחתונה בדלת הקדמית השמאלית",
+      "vehicle": { "make": "Toyota", "model": "Supra", "generation": "A70", "market": null },
+      "side": "LH",
+      "originalOeNumber": "67492-14111",
+      "reissueOeNumber": "67492-14H01",
+      "supplier": null,
+      "sourceId": "toyota-gr",
+      "sourceLocator": "2025-04-01 / p.2 / item 33",
+      "noteHe": "טויוטה מציינת ייצור בהדפסה לגרסה המחודשת. יש למדוד את הצד השמאלי בפני עצמו לפני הסקת סימטריה.",
+      "dimensionsMm": null,
+      "fitmentStatus": "catalogue_only",
+      "modelFile": null,
+      "commercialPrintApproved": false,
+      "printReady": false
+    },
+    {
+      "id": "toyota-a70-climate-knob",
+      "nameHe": "כפתור סיבובי לכיוון הטמפרטורה או עוצמת המאוורר",
+      "vehicle": { "make": "Toyota", "model": "Supra", "generation": "A70", "market": ["JPN", "EUR"] },
+      "side": null,
+      "originalOeNumber": "55905-14190",
+      "reissueOeNumber": "55905-14190",
+      "supplier": null,
+      "sourceId": "toyota-gr",
+      "sourceLocator": "2025-04-01 / p.2 / item 25",
+      "noteHe": "המספר נשמר בגרסה המחודשת. יש לבדוק את צורת הציר, עומק השקע, כיוון הסימון ומרווח הסיבוב.",
+      "dimensionsMm": null,
+      "fitmentStatus": "catalogue_only",
+      "modelFile": null,
+      "commercialPrintApproved": false,
+      "printReady": false
+    },
+    {
+      "id": "auveco-19552-retainer",
+      "nameHe": "תפסן חלופי עם בורג לדיפון תא המטען",
+      "vehicle": { "make": "Toyota", "model": null, "generation": null, "market": null },
+      "side": null,
+      "originalOeNumber": "90467-07146",
+      "reissueOeNumber": null,
+      "supplier": { "name": "Auveco", "sku": "19552" },
+      "sourceId": "auveco",
+      "sourceLocator": "SKU 19552 / Specifications / OEM Numbers",
+      "noteHe": "הספק מפנה למספר טויוטה. המידות מתייחסות לתחליף בלבד. חסרים פרופיל נעילה, גמישות, עובי הפנל וטווחי סטייה. אין כאן שיוך לדגם רכב מסוים.",
+      "dimensionsMm": {
+        "basis": "aftermarket_supplier_partial",
+        "headDiameter": 16,
+        "stemLength": 9,
+        "holeSize": 7
+      },
+      "fitmentStatus": "supplier_cross_reference_only",
+      "modelFile": null,
+      "commercialPrintApproved": false,
+      "printReady": false
+    }
+  ]
+}

@@ -1,0 +1,456 @@
+import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
+import { models, modelById, defaults, colors, checkParams } from '../shared/models.js'
+import { generate, fit } from '../shared/geometry.js'
+import { render, home } from './render.js'
+import { initCatalog } from './catalog.js'
+import { initRequests } from './requests.js'
+
+$$('[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)))
+$('#close').onclick = close
+let detail
+let page = 'studio',
+  model,
+  p,
+  color,
+  mesh,
+  source,
+  name,
+  view = home(),
+  raf = 0,
+  settle,
+  invalid
+const canvas = $('#model'),
+  mobile = matchMedia('(max-width:860px)')
+function resizeCopy() {
+  $('#idea').placeholder = mobile.matches
+    ? 'תארו מודל או צרפו תמונה או סרטון'
+    : 'מה תרצו ליצור? תארו מודל או צרפו תמונה או סרטון'
+}
+resizeCopy()
+mobile.onchange = resizeCopy
+function navigate(next) {
+  page = next
+  $$('main').forEach((el) => (el.hidden = el.id !== page))
+  $$('nav button').forEach((el) => el.classList.toggle('selected', el.dataset.page === page))
+  if (page === 'studio') draw()
+  if (page === 'catalog') catalog.show()
+  if (page === 'requests') $('#unread').hidden = true
+  window.scrollTo(0, 0)
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-page]')
+  if (btn) navigate(btn.dataset.page)
+})
+function axes() {
+  const { yaw: a, tilt: b } = view,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    t = Math.sin(b)
+  $('#axes').innerHTML =
+    [
+      [c, -s * t, '#ff796e', 'X'],
+      [-s, -c * t, '#75d49e', 'Y'],
+      [0, -Math.cos(b), '#79adff', 'Z'],
+    ]
+      .map(([x, y, col, label], i) => {
+        const X = 41 + 27 * x,
+          Y = 49 + 27 * y
+        return (
+          '<path stroke="' +
+          col +
+          '" stroke-width="1.8" d="M41 49L' +
+          X +
+          ' ' +
+          Y +
+          '"/><circle cx="' +
+          X +
+          '" cy="' +
+          Y +
+          '" r="3" fill="' +
+          col +
+          '"/><text x="' +
+          (X + (i === 2 ? 0 : Math.sign(x) * 9)) +
+          '" y="' +
+          (Y + (i === 2 ? -6 : 4)) +
+          '" text-anchor="middle" fill="' +
+          col +
+          '" font-size="11" font-weight="600">' +
+          label +
+          '</text>'
+        )
+      })
+      .join('') + '<circle cx="41" cy="49" r="3.5" fill="#c8cbd4"/>'
+}
+function draw(fast = false) {
+  if (page !== 'studio') return
+  cancelAnimationFrame(raf)
+  clearTimeout(settle)
+  raf = requestAnimationFrame(() => {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    if (!w || !h || !mesh) return
+    const dpr = fast
+      ? Math.min(1, 740 / w)
+      : Math.min(Math.max(1.5, devicePixelRatio), 2, 2048 / w, 1500 / h)
+    const width = Math.round(w * dpr),
+      height = Math.round(h * dpr)
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
+    if (!fast && mesh.fluted && !invalid) detail ??= generate(model.id, p, 'detail')
+    render(canvas, fast ? mesh : detail || mesh, colors[color], view, false, fast)
+    axes()
+  })
+  if (fast) settle = setTimeout(() => draw(), 135)
+}
+new ResizeObserver(() => draw()).observe(canvas)
+const clamp = (n, l, h) => Math.min(h, Math.max(l, n))
+const pointers = new Map()
+function move(dx, dy) {
+  view.yaw += dx * 0.009
+  view.tilt = clamp(view.tilt + dy * 0.008, -1.565, 1.57)
+  $('#camera').selectedIndex = 4
+  draw(true)
+}
+function zoom(f) {
+  view.zoom = clamp(view.zoom * f, 0.35, 4)
+  draw(true)
+}
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId)
+  pointers.set(e.pointerId, e)
+}
+canvas.onpointermove = (e) => {
+  const old = pointers.get(e.pointerId)
+  if (!old) return
+  const second = [...pointers.values()].find((v) => v !== old)
+  if (second) {
+    const dist = (ev) =>
+      Math.max(1, Math.hypot(ev.clientX - second.clientX, ev.clientY - second.clientY))
+    zoom(dist(e) / dist(old))
+  } else if (e.shiftKey || e.buttons === 2) {
+    view.x = clamp(view.x + (e.clientX - old.clientX) / canvas.clientWidth, -0.45, 0.45)
+    view.y = clamp(view.y + (e.clientY - old.clientY) / canvas.clientHeight, -0.45, 0.45)
+    draw(true)
+  } else move(e.clientX - old.clientX, e.clientY - old.clientY)
+  pointers.set(e.pointerId, e)
+}
+canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId)
+canvas.oncontextmenu = (e) => e.preventDefault()
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault()
+    zoom(Math.exp(-0.001 * e.deltaY))
+  },
+  { passive: false }
+)
+canvas.onkeydown = (e) => {
+  const action = {
+    ArrowLeft: () => move(-10, 0),
+    ArrowRight: () => move(10, 0),
+    ArrowUp: () => move(0, -12),
+    ArrowDown: () => move(0, 12),
+    '+': () => zoom(1.1),
+    '-': () => zoom(0.9),
+    Home: resetCamera,
+  }[e.key]
+  if (action) {
+    e.preventDefault()
+    action()
+  }
+}
+function resetCamera() {
+  view = { ...home(), grid: view.grid, wire: view.wire }
+  $('#camera').selectedIndex = 0
+  draw()
+}
+$('#camera').onchange = (e) => {
+  const i = e.target.selectedIndex
+  const [yaw, tilt] = [
+    [0.54, 0.34],
+    [0, 0],
+    [0, Math.PI / 2],
+    [Math.PI / 2, 0],
+  ][i]
+  Object.assign(view, { yaw, tilt, x: 0, y: 0, zoom: 1 })
+  draw()
+}
+$('#fit').onclick = canvas.ondblclick = resetCamera
+$('#closer').onclick = () => zoom(1.22)
+$('#farther').onclick = () => zoom(0.82)
+for (const k of ['grid', 'wire'])
+  $('#' + k).onclick = (e) => {
+    view[k] = !view[k]
+    e.currentTarget.setAttribute('aria-pressed', String(view[k]))
+    draw()
+  }
+$('#expand').onclick = () => {
+  $('#studio').classList.toggle('big')
+  draw()
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') $('#studio').classList.remove('big')
+})
+function selectColor(i) {
+  color = i
+  $$('#swatches button').forEach((b, j) => {
+    b.setAttribute('aria-pressed', String(i === j))
+    b.innerHTML = i === j ? icon('Check') : ''
+  })
+  draw()
+}
+colors.forEach((c, i) => {
+  const b = document.createElement('button')
+  b.style.setProperty('--swatch', c)
+  b.title = ['כתום', 'לבן', 'אפור', 'סגול', 'כחול', 'ירוק', 'ורוד'][i]
+  b.ariaLabel = b.title
+  b.onclick = () => selectColor(i)
+  $('#swatches').append(b)
+})
+const thumbs = new Map()
+function tiles(el, list) {
+  el.replaceChildren()
+  for (const m of list) {
+    const b = document.createElement('button'),
+      img = document.createElement('canvas')
+    img.width = 270
+    img.height = 206
+    b.className = 'tile'
+    b.dataset.id = m.id
+    b.classList.toggle('active', model?.id === m.id)
+    b.append(img, document.createTextNode(m.name))
+    b.onclick = () => select(m)
+    el.append(b)
+    const renderTile = () => {
+      if (!thumbs.has(m.id)) {
+        const angle = ['gear', 'dish', 'test'].includes(m.id) ? 0.69 : 0.36
+        render(img, generate(m.id, defaults(m), true), colors[m.color], { ...home(), tilt: angle }, true)
+        thumbs.set(m.id, img)
+      } else img.getContext('2d').drawImage(thumbs.get(m.id), 0, 0)
+    }
+    requestAnimationFrame(renderTile)
+  }
+}
+function update(fast = false) {
+  invalid = ''
+  detail = null
+  try {
+    if (model.id === 'import') {
+      const size = source.size.map((v) => (v * p.scale) / 100)
+      mesh = fit(source, size)
+      if (size.some((n) => n > 256.001)) invalid = 'המודל גדול מדי ל־P2S. הקטינו אותו לפני השליחה.'
+    } else {
+      checkParams(model, p)
+      mesh = generate(model.id, p, true)
+    }
+    $('#dims').textContent = mm(mesh.size)
+    draw(fast)
+  } catch (e) {
+    invalid = e.message
+  }
+  $('#warning').textContent = invalid
+  $('#warning').hidden = !invalid
+  $('#enqueue').disabled = Boolean(invalid)
+  $('#download').disabled = Boolean(invalid) && !source
+}
+function fields() {
+  $('#params').innerHTML = Object.entries(model.params)
+    .map(
+      ([k, [label, min, max, , unit]]) =>
+        '<div class="param"><div class="field"><label for="num-' +
+        k +
+        '">' +
+        label +
+        '</label><div class="value"><input type="number" id="num-' +
+        k +
+        '" min="' +
+        min +
+        '" max="' +
+        max +
+        '" value="' +
+        p[k] +
+        '"><small>' +
+        unit +
+        '</small></div></div><input type="range" aria-label="' +
+        label +
+        '" id="range-' +
+        k +
+        '" min="' +
+        min +
+        '" max="' +
+        max +
+        '" value="' +
+        p[k] +
+        '"></div>'
+    )
+    .join('')
+  for (const [k, [, min, max, , unit]] of Object.entries(model.params)) {
+    const num = $('#num-' + k),
+      range = $('#range-' + k)
+    const factor = unit === 'mm' ? 100 : 1
+    num.step = range.step = String(1 / factor)
+    const progress = () => range.style.setProperty('--v', (100 * (p[k] - min)) / (max - min) + '%')
+    progress()
+    const set = (n, editing = false) => {
+      p[k] = n
+      range.value = n
+      if (!editing) num.value = n
+      progress()
+      update(true)
+    }
+    range.oninput = () => set(+range.value)
+    num.oninput = () => {
+      if (num.value && num.validity.valid) set(+num.value, true)
+    }
+    num.onchange = () => set(clamp(Math.round(Number(num.value || p[k]) * factor) / factor, min, max))
+    num.onkeydown = (e) => {
+      if (e.key === 'Enter') num.blur()
+    }
+  }
+}
+function select(m, draft = null, file = null) {
+  model = m
+  source = file
+  p = draft?.p || defaults(m)
+  name = m.name
+  $('#modelName').textContent = name
+  selectColor(draft?.color ?? m.color)
+  fields()
+  resetCamera()
+  update()
+  navigate('studio')
+  $$('.tile').forEach((b) => b.classList.toggle('active', b.dataset.id === m.id))
+  $('aside').scrollTop = 0
+}
+$('#reset').onclick = () => select(model, null, source)
+$('#rename').onclick = () => {
+  modal(
+    'שינוי שם המודל',
+    '<form id="renameForm"><input class="editor" required maxlength="75" aria-label="שם" value="' +
+      esc(name) +
+      '"><button class="primary">שמירה</button></form>'
+  )
+  $('#renameForm').onsubmit = (e) => {
+    e.preventDefault()
+    name = e.target.elements[0].value.trim() || model.name
+    $('#modelName').textContent = name
+    close()
+  }
+}
+function openFile(file) {
+  if (!file || file.size > 15 * 1024 ** 2 || !file.name.toLowerCase().endsWith('.stl'))
+    return toast('בחרו קובץ STL עד 15MB')
+  const worker = new Worker('/importer.js', { type: 'module' })
+  worker.onmessage = ({ data }) => {
+    worker.terminate()
+    if (data.error) return toast(data.error)
+    select(
+      {
+        id: 'import',
+        name: file.name.slice(0, 75),
+        params: { scale: ['קנה מידה', 1, 300, 100, '%'] },
+        color: 1,
+      },
+      null,
+      data
+    )
+    toast('הקובץ נטען במילימטרים. ודאו את קנה המידה לפני הדפסה.')
+  }
+  worker.onerror = () => {
+    worker.terminate()
+    toast('טעינת הקובץ נכשלה')
+  }
+  file.arrayBuffer().then((buf) => worker.postMessage(buf, [buf]))
+}
+$('#stl').onchange = (e) => {
+  openFile(e.target.files[0])
+  e.target.value = ''
+}
+$('#upload').onclick = $('#importAgain').onclick = () => $('#stl').click()
+document.ondragover = (e) => e.preventDefault()
+document.ondrop = (e) => {
+  e.preventDefault()
+  const f = e.dataTransfer.files[0]
+  if (f) openFile(f)
+}
+function draft() {
+  if (source || invalid) return null
+  return { id: model.id, p: { ...p }, color }
+}
+async function prepare(action) {
+  const material = $('#material').value
+  let body = { id: model.id, name, p, material, color: colors[color] }
+  if (source) {
+    const { stl } = await import('../shared/geometry.js')
+    body = new FormData()
+    body.set('file', new Blob([stl(mesh)]), name)
+    body.set('material', material)
+    body.set('color', colors[color])
+  }
+  return api(action, body, action === 'export')
+}
+$('#download').onclick = async (e) => {
+  const button = e.currentTarget
+  button.disabled = true
+  const label = source ? 'import' : model.id
+  try {
+    const url = URL.createObjectURL(await prepare('export'))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'partloom-' + label + '.stl'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 15000)
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    button.disabled = false
+  }
+}
+$('#enqueue').onclick = () => {
+  modal(
+    'הוספה לתור ההדפסה',
+    '<h3>' +
+      esc(name) +
+      '</h3><p dir="ltr">' +
+      mm(mesh.size) +
+      ' · ' +
+      $('#material').value +
+      '</p><p>הגשר יעביר את הקובץ למחשב שליד ה־P2S כשיתחבר. צריך לבדוק את הפרופיל והחיתוך ולאשר הדפסה ב־Bambu Studio.</p><p>המידות הן של המודל בלבד. אין להשתמש בטיוטה לחלק בטיחותי, נושא עומס או נתון ללחץ.</p><button class="primary" id="confirmQueue">אישור והוספה לתור</button>'
+  )
+  $('#confirmQueue').onclick = async (e) => {
+    e.target.disabled = true
+    try {
+      await prepare('jobs')
+      close()
+      await sync()
+      navigate('queue')
+      toast('הקובץ נוסף לתור')
+    } catch (err) {
+      close()
+      toast(err.message)
+    }
+  }
+}
+$('#test').onclick = () => select(modelById('test'))
+$('#help').onclick = () => {
+  modal(
+    'עבודה בסטודיו',
+    '<h3>עיצוב לפי מידות</h3><p>גררו לסיבוב וצבטו לקירוב. במחשב אפשר להזיז עם Shift וגרירה. לחיצה כפולה מאפסת את המצלמה.</p><p>נסו לכתוב ״אגרטל בגובה 120 בקוטר 85 בצבע כחול״. מנגנון מקומי מציע אחת מתשע תבניות. בדקו את הערכים שהתקבלו.</p><h3>שחזור חלק</h3><p>צלמו מלפנים, מהצד ומאחור עם סרגל במישור החלק. כתבו את המרחקים בין מרכזי החורים ואת עובי הדופן. סרטון נשמר לבדיקת הסדנה. אין שחזור אוטומטי של מידות מדויקות.</p><h3>חיבור למדפסת</h3><p>הוראות החיבור למחשב השני נמצאות בקובץ README של הפרויקט. כשמפעילים שם את הגשר, מצב החיבור מתעדכן בתור. הבדיקה הפיזית נעשית ב־Bambu Studio.</p><button id="helpTest" class="primary">פתיחת דיסק בדיקה</button>'
+  )
+  $('#helpTest').onclick = () => {
+    close()
+    $('#test').click()
+  }
+}
+const catalog = initCatalog(tiles, navigate)
+const { sync } = initRequests(
+  navigate,
+  () => page,
+  draft,
+  (d) => select(modelById(d.id), structuredClone(d)),
+  openFile
+)
+select(models[0])
+tiles($('#strip'), models.slice(0, 6))

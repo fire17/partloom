@@ -1,0 +1,446 @@
+import { createServer } from 'node:http'
+import { DatabaseSync } from 'node:sqlite'
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
+import { mkdirSync, existsSync, writeFileSync, readFileSync, statSync, createReadStream } from 'node:fs'
+import { extname, join } from 'node:path'
+import { Worker } from 'node:worker_threads'
+import { interpret } from '../shared/models.js'
+import { suggest, aiEnabled } from './ai.js'
+
+const dir = process.env.PARTLOOM_DATA || '.data',
+  port = Number(process.env.PORT || 4317)
+mkdirSync(dir, { recursive: true, mode: 0o700 })
+function secret(name) {
+  const path = join(dir, name + '.key')
+  if (!existsSync(path))
+    writeFileSync(path, randomBytes(24).toString('hex'), { mode: 0o600, flag: 'wx' })
+  return readFileSync(path, 'utf8').trim()
+}
+const keys = { studio: secret('studio'), bridge: secret('bridge') }
+const equal = (a, b) =>
+  typeof a === 'string' &&
+  a.length === 48 &&
+  /^[a-f0-9]+$/.test(a) &&
+  timingSafeEqual(Buffer.from(a), Buffer.from(b))
+const configuredOrigin = process.env.PARTLOOM_ORIGIN
+if (
+  configuredOrigin &&
+  (!configuredOrigin.startsWith('https://') || configuredOrigin !== new URL(configuredOrigin).origin)
+)
+  throw Error('PARTLOOM_ORIGIN must be an exact HTTPS origin')
+const db = new DatabaseSync(join(dir, 'workspace.sqlite'))
+db.exec(`PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, name TEXT, created INTEGER, status TEXT, size TEXT, material TEXT, color TEXT,
+ hash TEXT, file BLOB, lease TEXT, until INTEGER);
+CREATE TABLE IF NOT EXISTS results(id TEXT PRIMARY KEY, file BLOB);
+CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, created INTEGER, body TEXT, reply TEXT, draft TEXT, mime TEXT, media BLOB);`)
+const sql = (q) => db.prepare(q)
+const worker = new Worker(new URL('./compute.js', import.meta.url))
+const waiting = new Map()
+worker.on('message', ({ id, result, error }) => {
+  const p = waiting.get(id)
+  waiting.delete(id)
+  if (error) p.reject(problem(422, error))
+  else p.resolve(result)
+})
+const compute = (op, data) =>
+  new Promise((resolve, reject) => {
+    if (waiting.size >= 10) return reject(problem(429, 'השרת עסוק, נסו שוב'))
+    const id = randomUUID()
+    waiting.set(id, { resolve, reject })
+    worker.postMessage({ id, op, data })
+  })
+const problem = (status, message) => Object.assign(new Error(message), { status })
+function ensure(ok, message = 'בקשה שגויה', status = 400) {
+  if (!ok) throw problem(status, message)
+}
+const streams = new Set()
+function broadcast() {
+  for (const res of streams) res.write('data: updated\n\n')
+}
+let lastSeen = 0
+setInterval(() => {
+  for (const res of streams) res.write(': heartbeat\n\n')
+}, 15000).unref()
+async function read(req, max = 16384) {
+  let size = 0
+  const chunks = []
+  for await (const chunk of req) {
+    size += chunk.length
+    ensure(size <= max, 'קובץ גדול מדי', 413)
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+async function json(req) {
+  try {
+    return JSON.parse(await read(req))
+  } catch {
+    throw problem(400, 'בקשת JSON לא תקינה')
+  }
+}
+async function form(req, max) {
+  const body = await read(req, max)
+  try {
+    return await new Request('http://localhost/', {
+      method: 'POST',
+      headers: { 'content-type': req.headers['content-type'] },
+      body,
+    }).formData()
+  } catch {
+    throw problem(400, 'העלאה לא תקינה')
+  }
+}
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
+}
+const imageTypes = ['image/jpeg', 'image/webp', 'image/png']
+const mediaTypes = [...imageTypes, 'video/mp4', 'video/quicktime', 'video/webm']
+const hash = (data) => createHash('sha256').update(data).digest('hex')
+function state() {
+  const jobs = sql(
+    'SELECT id,name,status,size,material,color,created FROM jobs ORDER BY created DESC LIMIT 100'
+  )
+    .all()
+    .map((j) => ({ ...j, size: JSON.parse(j.size) }))
+  const messages = sql(
+    'SELECT id,created,body,reply,draft,mime,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
+  )
+    .all()
+    .map((m) => ({ ...m, draft: JSON.parse(m.draft) }))
+  return { jobs, messages, bridge: Date.now() - lastSeen < 18000, ai: aiEnabled() }
+}
+async function design(req) {
+  const type = req.headers['content-type'] || ''
+  let data, material, color, name
+  if (type.startsWith('multipart/form-data')) {
+    const f = await form(req, 16 * 1024 ** 2)
+    const file = f.get('file')
+    ensure(file instanceof File)
+    data = new Uint8Array(await file.arrayBuffer())
+    material = f.get('material')
+    color = f.get('color')
+    name = file.name
+  } else {
+    data = await json(req)
+    material = data.material
+    color = data.color
+    name = data.name
+  }
+  const part = await compute('stl', data)
+  if (typeof name === 'string' && name.trim()) part.name = name.trim().slice(0, 80)
+  return {
+    ...part,
+    material: ['PLA', 'PETG', 'ABS', 'ASA', 'TPU'].includes(material) ? material : 'PLA',
+    color: /^#[0-9a-f]{6}$/i.test(color) ? color : null,
+  }
+}
+async function handle(req, res) {
+  const { method, headers: h } = req,
+    host = h.host
+  const local =
+    [`localhost:${port}`, `127.0.0.1:${port}`].includes(host) &&
+    !h.forwarded &&
+    !h['x-forwarded-for'] &&
+    !h['x-forwarded-host'] &&
+    !h['tailscale-user-login']
+  let remote = configuredOrigin
+  if (!local && !remote) {
+    try {
+      remote = readFileSync(join(dir, 'share-origin'), 'utf8').trim()
+    } catch {}
+  }
+  ensure(local || (remote && 'https://' + host === remote), 'כתובת שרת לא מורשית', 403)
+  const origin = local ? 'http://' + host : remote
+  ensure(!h.origin || h.origin === origin, 'מקור לא מורשה', 403)
+  ensure(
+    !h['sec-fetch-site'] || ['same-origin', 'none'].includes(h['sec-fetch-site']),
+    'מקור לא מורשה',
+    403
+  )
+  const url = new URL(req.url, origin),
+    path = url.pathname
+  const post = method === 'POST'
+  ensure(post || method === 'GET' || method === 'HEAD', 'שיטה לא מורשית', 405)
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:"
+  )
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  const send = (value) => {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+    res.end(JSON.stringify(value))
+  }
+  const file = (bytes, filename, more = {}) => {
+    res.writeHead(200, {
+      'content-type': 'model/stl',
+      'Content-Disposition': 'attachment; filename="' + filename + '.stl"',
+      ...more,
+    })
+    res.end(bytes)
+  }
+  if (!path.startsWith('/api/')) {
+    const asset = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
+    ensure(
+      !post && /^[A-Za-z0-9._-]+$/.test(asset) && types[extname(asset)] && existsSync('dist/' + asset),
+      'לא נמצא',
+      404
+    )
+    const compressed = /\bgzip\b/.test(h['accept-encoding'] || '') && existsSync('dist/' + asset + '.gz')
+    const assetPath = 'dist/' + asset + (compressed ? '.gz' : '')
+    const stat = statSync(assetPath)
+    const tag = 'W/"' + stat.size + '-' + stat.mtimeMs + '"'
+    res.setHeader('Cache-Control', 'private, no-cache')
+    res.setHeader('ETag', tag)
+    res.setHeader('Vary', 'Accept-Encoding')
+    if (h['if-none-match'] === tag) {
+      res.writeHead(304)
+      return res.end()
+    }
+    res.writeHead(200, {
+      'Content-Type': types[extname(asset)],
+      'Content-Length': stat.size,
+      ...(compressed ? { 'Content-Encoding': 'gzip' } : {}),
+    })
+    return createReadStream(assetPath).pipe(res)
+  }
+  if (post) ensure(h['x-partloom'] === '1', 'נדרש לקוח מורשה', 403)
+  const bearer = h.authorization?.replace(/^Bearer /, '')
+  if (path.startsWith('/api/bridge/')) {
+    ensure(post && equal(bearer, keys.bridge), 'מפתח גשר שגוי', 401)
+    const now = Date.now(),
+      wasOffline = now - lastSeen >= 18000
+    lastSeen = now
+    if (wasOffline) broadcast()
+    if (path === '/api/bridge/next') {
+      const job = sql(
+        "SELECT * FROM jobs WHERE status='queued' OR (status='sending' AND until<?) ORDER BY created LIMIT 1"
+      ).get(now)
+      if (!job) {
+        res.writeHead(204)
+        return res.end()
+      }
+      const lease = randomUUID()
+      sql("UPDATE jobs SET status='sending',lease=?,until=? WHERE id=?").run(lease, now + 120000, job.id)
+      broadcast()
+      return file(job.file, job.id, {
+        'x-job': job.id,
+        'x-lease': lease,
+        'x-sha256': job.hash,
+        'x-material': job.material,
+        'x-color': job.color || '',
+      })
+    }
+    if (path === '/api/bridge/ack') {
+      const { id, lease, sha } = await json(req)
+      const changed = sql(
+        "UPDATE jobs SET status='delivered',lease=NULL WHERE id=? AND lease=? AND hash=? AND status='sending'"
+      ).run(id, lease, sha)
+      ensure(changed.changes === 1, 'אישור מסירה שגוי', 409)
+      broadcast()
+      return send({ ok: true })
+    }
+    throw problem(404, 'לא נמצא')
+  }
+  if (path === '/api/login' && post) {
+    ensure(equal((await json(req)).key, keys.studio), 'מפתח שגוי', 401)
+    res.setHeader(
+      'Set-Cookie',
+      '__Host-partloom=' + keys.studio + '; HttpOnly; Secure; Path=/; SameSite=Strict'
+    )
+    return send({ ok: true })
+  }
+  const cookie = h.cookie?.match(/(?:^|; )__Host-partloom=([a-f0-9]{48})(?:;|$)/)?.[1]
+  ensure(local || equal(cookie, keys.studio) || equal(bearer, keys.studio), 'נדרש מפתח לסדנה', 401)
+  if (!post && path === '/api/state') return send(state())
+  if (!post && path === '/api/events') {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'X-Accel-Buffering': 'no' })
+    res.write('retry: 3000\n\n')
+    streams.add(res)
+    res.on('close', () => streams.delete(res))
+    return
+  }
+  if (!post && path === '/api/vehicles')
+    return send(await compute('cars', (url.searchParams.get('q') || '').slice(0, 100)))
+  if (!post && path === '/api/sources') {
+    const load = (dir, name) =>
+      JSON.parse(readFileSync('research/' + dir + '/' + name + '.json', 'utf8'))
+    return send({
+      models: load('models', 'sources'),
+      examples: load('models', 'examples'),
+      parts: load('parts', 'sources'),
+      references: load('parts', 'examples'),
+    })
+  }
+  if (post && ['/api/export', '/api/jobs'].includes(path)) {
+    const { bytes, size, name, material, color } = await design(req)
+    if (path === '/api/export') return file(bytes, 'partloom')
+    ensure(
+      size.every((v) => v <= 256.001),
+      'המודל חורג מנפח ההדפסה',
+      422
+    )
+    const id = randomUUID()
+    sql('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?,NULL,NULL)').run(
+      id,
+      name,
+      Date.now(),
+      'queued',
+      JSON.stringify(size),
+      material,
+      color,
+      hash(bytes),
+      bytes
+    )
+    broadcast()
+    return send({ id, size })
+  }
+  const match = path.match(
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result)$/
+  )
+  if (match) {
+    const [, kind, id, action] = match
+    if (kind === 'jobs' && action === 'cancel' && post) {
+      ensure(
+        sql("UPDATE jobs SET status='cancelled',file=NULL WHERE id=? AND status='queued'").run(id)
+          .changes,
+        'העבודה כבר נמסרה או בטיפול',
+        409
+      )
+      broadcast()
+      return send({ ok: true })
+    }
+    if (kind === 'jobs' && action === 'file' && !post) {
+      const job = sql('SELECT file FROM jobs WHERE id=?').get(id)
+      ensure(job?.file, 'קובץ לא זמין', 404)
+      return file(job.file, id)
+    }
+    if (kind === 'messages' && action === 'media' && !post) {
+      const row = sql('SELECT media,mime FROM messages WHERE id=?').get(id)
+      ensure(row?.media, 'קובץ לא זמין', 404)
+      const range = h.range?.match(/^bytes=(\d+)-(\d*)$/),
+        len = row.media.length
+      let start = 0,
+        end = len - 1
+      if (range) {
+        start = Number(range[1])
+        end = range[2] ? Math.min(end, Number(range[2])) : end
+        ensure(start <= end, 'טווח שגוי', 416)
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${len}`)
+      }
+      res.writeHead(range ? 206 : 200, {
+        'Content-Type': row.mime,
+        'Content-Length': end - start + 1,
+        'Accept-Ranges': 'bytes',
+      })
+      return res.end(row.media.subarray(start, end + 1))
+    }
+    if (kind === 'messages' && action === 'result') {
+      if (!post) {
+        const result = sql('SELECT file FROM results WHERE id=?').get(id)
+        ensure(result, 'אין קובץ לתגובה זו', 404)
+        return file(result.file, 'design-' + id)
+      }
+      const formData = await form(req, 16 * 1024 ** 2)
+      const upload = formData.get('file'),
+        reply = String(formData.get('reply') || '').trim()
+      ensure(upload instanceof File && reply && reply.length <= 2500)
+      const { bytes } = await compute('stl', new Uint8Array(await upload.arrayBuffer()))
+      ensure(sql('SELECT 1 FROM messages WHERE id=?').get(id), 'בקשה חסרה', 404)
+      sql('INSERT OR REPLACE INTO results VALUES(?,?)').run(id, bytes)
+      sql('UPDATE messages SET reply=?,draft=NULL WHERE id=?').run(reply, id)
+      broadcast()
+      return send({ ok: true })
+    }
+    if (kind === 'messages' && action === 'reply' && post) {
+      const { reply, draft } = await json(req)
+      ensure(typeof reply === 'string' && reply.trim() && reply.length <= 2500)
+      if (draft) await compute('stl', draft)
+      ensure(
+        sql('UPDATE messages SET reply=?,draft=COALESCE(?,draft) WHERE id=?').run(
+          reply,
+          draft ? JSON.stringify(draft) : null,
+          id
+        ).changes,
+        'בקשה חסרה',
+        404
+      )
+      broadcast()
+      return send({ ok: true })
+    }
+    if (kind === 'messages' && action === 'remove' && post) {
+      sql('DELETE FROM results WHERE id=?').run(id)
+      sql('DELETE FROM messages WHERE id=?').run(id)
+      broadcast()
+      return send({ ok: true })
+    }
+  }
+  if (post && path === '/api/messages') {
+    const f = await form(req, 48 * 1024 ** 2)
+    const body = String(f.get('body') || '').trim(),
+      media = f.get('media'),
+      useAI = f.get('ai') === 'yes'
+    ensure(body.length <= 2500 && (body || media), 'צריך להוסיף טקסט או קובץ')
+    ensure(
+      !media ||
+        (media instanceof File && mediaTypes.includes(media.type) && media.size <= 40 * 1024 ** 2),
+      'נדרשים תמונה או סרטון עד 40MB'
+    )
+    ensure(!useAI || aiEnabled(), 'ניתוח חיצוני לא הוגדר')
+    const id = randomUUID(),
+      draft = interpret(body),
+      bytes = media ? Buffer.from(await media.arrayBuffer()) : null
+    const images = []
+    if (useAI && media) {
+      if (imageTypes.includes(media.type)) images.push({ mime: media.type, data: bytes })
+      else
+        for (const frame of f.getAll('frame').slice(0, 4)) {
+          ensure(frame instanceof File && frame.type === 'image/jpeg' && frame.size <= 2 * 1024 ** 2)
+          images.push({ mime: frame.type, data: Buffer.from(await frame.arrayBuffer()) })
+        }
+      ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
+    }
+    sql('INSERT INTO messages VALUES(?,?,?,?,?,?,?)').run(
+      id,
+      Date.now(),
+      body,
+      useAI ? 'בניתוח חיצוני…' : '',
+      JSON.stringify(draft),
+      media?.type || null,
+      bytes
+    )
+    broadcast()
+    send({ id, draft })
+    if (useAI) {
+      const answer = await suggest(body || 'נא לבדוק את התמונה', images).catch(() => ({
+        message: 'הניתוח לא הושלם. הבקשה נשמרה לבדיקה ידנית.',
+        draft,
+      }))
+      sql('UPDATE messages SET reply=?,draft=? WHERE id=? AND reply=?').run(
+        answer.message,
+        JSON.stringify(answer.draft),
+        id,
+        'בניתוח חיצוני…'
+      )
+      broadcast()
+    }
+    return
+  }
+  throw problem(404, 'לא נמצא')
+}
+const server = createServer((req, res) =>
+  handle(req, res).catch((error) => {
+    if (!error.status) console.error(error.message)
+    if (res.headersSent) return
+    res.writeHead(error.status || 500, { 'content-type': 'application/json; charset=utf-8' })
+    res.end(JSON.stringify({ error: error.status ? error.message : 'שגיאה בשרת' }))
+  })
+)
+server.listen(port, '127.0.0.1', () => console.log('Partloom http://127.0.0.1:' + port))
