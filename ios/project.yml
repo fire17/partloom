@@ -1,0 +1,60 @@
+name: Partloom
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  Partloom:
+    type: application
+    platform: iOS
+    sources:
+      - path: Studio
+      - path: Assets.xcassets
+      - path: Studio.html
+        buildPhase: resources
+      - path: sample.stl
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.akeyo.partloom.studio
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Partloom
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.0"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: STL model
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Default
+            LSItemContentTypes:
+              - public.standard-tesselated-geometry-format
+              - io.akeyo.partloom.stl
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: io.akeyo.partloom.stl
+            UTTypeDescription: STL model
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [stl]
+              public.mime-type: [model/stl, application/sla]
+schemes:
+  Partloom:
+    build:
+      targets:
+        Partloom: all
+    run:
+      config: Debug

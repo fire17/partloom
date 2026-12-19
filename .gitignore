@@ -21,3 +21,6 @@ __pycache__/
 *.pyc
 *.key
 .venv/
+ios/Studio.html
+ios/**/xcuserdata/
+ios/build/
