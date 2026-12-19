@@ -179,9 +179,14 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     active.set(id, ctrl)
     const signal = ctrl.signal
     const timeout = setTimeout(() => ctrl.abort('timeout'), mode === 'thread' ? 3600000 : 480000)
+    // A dense model can still be making progress at the original deadline.
+    // Only a real geometry or review milestone earns more time.
+    const hardLimit = mode === 'design' ? setTimeout(() => ctrl.abort('timeout'), 960000) : null
     const emit = (event) => {
       if (!signal.aborted) {
         const { title, engine, ...progress } = event
+        if (hardLimit && ['building', 'checking', 'reviewing', 'refining'].includes(event.stage))
+          timeout.refresh()
         if (engine) ctrl.engine = engine
         if (title) ctrl.title = title
         update(id, progress)
@@ -291,13 +296,15 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
           {
             stage: 'error',
             label:
-              e.geometry && /[א-ת]/.test(e.message)
-                ? e.message.slice(0, 180)
-                : e.message === 'Astra 6.3 unavailable'
-                  ? 'Astra 6.3 אינו זמין. הבקשה נעצרה.'
-                  : mode === 'thread'
-                    ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
-                    : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
+              signal.reason === 'timeout' && mode === 'design'
+                ? 'תם זמן העיבוד. אפשר לנסות שוב או לפצל את השינוי.'
+                : e.geometry && /[א-ת]/.test(e.message)
+                  ? e.message.slice(0, 180)
+                  : e.message === 'Astra 6.3 unavailable'
+                    ? 'Astra 6.3 אינו זמין. הבקשה נעצרה.'
+                    : mode === 'thread'
+                      ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
+                      : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
           },
           true
         )
@@ -305,6 +312,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     } finally {
       active.delete(id)
       clearTimeout(timeout)
+      clearTimeout(hardLimit)
       queueMicrotask(dispatch)
     }
   }
