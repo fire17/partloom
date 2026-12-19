@@ -423,11 +423,14 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
                 '">' +
                 icon('Reply') +
                 'תגובה</button>') +
-            '<button class="square" aria-label="מחיקת הבקשה" data-delete="' +
-            m.id +
-            '">' +
-            icon('Trash2') +
-            '</button></div></article>'
+            (m.canDelete === false
+              ? ''
+              : '<button class="square" aria-label="מחיקת הבקשה" data-delete="' +
+                m.id +
+                '">' +
+                icon('Trash2') +
+                '</button>') +
+            '</div></article>'
           )
         })
         .join('') ||
@@ -639,7 +642,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         (b.onclick = () => {
           modal(
             'מחיקת בקשה',
-            '<p>הבקשה, התגובה והקובץ המצורף יוסרו מכל המכשירים בסדנה.</p><button id="remove" class="primary">מחיקה</button>'
+            '<p>מחיקה תסיר לצמיתות את הבקשה, הקבצים וכל היסטוריית הבנייה של גרסה זו מספריית הסדנה בכל המכשירים.</p><button id="remove" class="primary">מחיקה</button>'
           )
           $('#remove').onclick = async () => {
             close()
@@ -667,6 +670,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       if (id !== version) return
       ai = s.ai
       showStatus(s)
+      studio.shelf.sync(s)
       online = !!s.genie?.enabled
       code.available(online)
       void outbound.refresh(online)
@@ -846,5 +850,5 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync()
   })
-  return { sync }
+  return { sync, reviewVersion, restoreCode: code.restore }
 }

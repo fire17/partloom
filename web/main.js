@@ -1,3 +1,5 @@
+import { library } from './library.js'
+import { inspectSection } from './section.js'
 import { initInstall, installGuide } from './install.js'
 import { isSTL } from './incoming.js'
 import { $, $$, esc, icon, api, toast, modal, close, mm } from './ui.js'
@@ -37,6 +39,7 @@ function resizeCopy() {
 resizeCopy()
 mobile.onchange = resizeCopy
 function navigate(next) {
+  if (page === 'library' && next !== 'library') shelf.leave()
   page = next
   $$('main').forEach((el) => (el.hidden = el.id !== page))
   $$('nav button').forEach((el) => el.classList.toggle('selected', el.dataset.page === page))
@@ -44,6 +47,7 @@ function navigate(next) {
     draw()
     window.dispatchEvent(new Event('studio-visible'))
   }
+  if (page === 'library') shelf.show()
   if (page === 'catalog') catalog.show()
   if (page === 'requests') $('#unread').hidden = true
   window.scrollTo(0, 0)
@@ -181,7 +185,7 @@ canvas.onkeydown = (e) => {
   }
 }
 function resetCamera() {
-  view = { ...home(), grid: view.grid, wire: view.wire }
+  view = { ...home(), grid: view.grid, wire: view.wire, xray: view.xray, opacity: view.opacity }
   $('#camera').selectedIndex = 0
   draw()
 }
@@ -199,9 +203,19 @@ $('#camera').onchange = (e) => {
 $('#fit').onclick = canvas.ondblclick = resetCamera
 $('#closer').onclick = () => zoom(1.22)
 $('#farther').onclick = () => zoom(0.82)
-for (const k of ['grid', 'wire'])
+$('#slicer').onclick = $('#inspectModel').onclick = () => {
+  if (editingCode && !codeMesh) return toast('ממתינים לגאומטריה')
+  if (!source && !preview && !codeMesh && !invalid) detail = generate(model.id, p, 'detail')
+  inspectSection(preview || codeMesh || detail || mesh)
+}
+$('#opacity').oninput = (e) => {
+  view.opacity = Number(e.target.value) / 100
+  draw(true)
+}
+for (const k of ['grid', 'wire', 'xray'])
   $('#' + k).onclick = (e) => {
     view[k] = !view[k]
+    if (k === 'xray') $('#xrayTools').hidden = !view.xray
     e.currentTarget.setAttribute('aria-pressed', String(view[k]))
     draw()
   }
@@ -225,7 +239,10 @@ colors.forEach((c, i) => {
   b.style.setProperty('--swatch', c)
   b.title = ['כתום', 'לבן', 'אפור', 'סגול', 'כחול', 'ירוק', 'ורוד'][i]
   b.ariaLabel = b.title
-  b.onclick = () => selectColor(i)
+  b.onclick = () => {
+    selectColor(i)
+    remember('שינוי צבע')
+  }
   $('#swatches').append(b)
 })
 const thumbs = new Map()
@@ -318,6 +335,7 @@ function fields() {
       if (!editing) num.value = n
       progress()
       update(true)
+      remember(model.params[k][0] + ' · ' + n + ' ' + unit)
       window.dispatchEvent(new Event('studio-changed'))
     }
     range.oninput = () => set(+range.value)
@@ -356,7 +374,11 @@ function showPreview(data, title) {
   lockActions()
   draw(!!preview)
 }
-function select(m, draft = null, file = null, preserveView = false) {
+function remember(label) {
+  if ((!invalid || source) && !temporaryView())
+    shelf.change({ model, p, title: name, color, mesh, source, label })
+}
+function select(m, draft = null, file = null, preserveView = false, reset = false, restored = null) {
   if (model) {
     selectedByUser = true
     window.dispatchEvent(new Event('studio-select'))
@@ -366,20 +388,25 @@ function select(m, draft = null, file = null, preserveView = false) {
   model = m
   source = file
   p = draft?.p || defaults(m)
-  name = m.name
+  name = restored?.title || m.name
   $('#modelName').textContent = name
   selectColor(preserveView ? color : (draft?.color ?? m.color))
   fields()
   $('#review').hidden = true
   if (m.review) m.review($('#review'))
+  if (!reset) shelf.begin($('#review').hidden ? undefined : $('#review').dataset.version)
   if (!preserveView) resetCamera()
   update()
   if (!retain) navigate('studio')
   $$('.tile').forEach((b) => b.classList.toggle('active', b.dataset.id === m.id))
   if (!retain) $('aside').scrollTop = 0
+  if (restored) shelf.resume(restored)
+  else if (reset) remember('איפוס')
+  else if (file && !m.review) remember('ייבוא STL')
+  else if (draft && !file) remember('עיצוב מתבנית')
   window.dispatchEvent(new Event('studio-loaded'))
 }
-$('#reset').onclick = () => select(model, null, source)
+$('#reset').onclick = () => select(model, null, source, false, true)
 $('#rename').onclick = () => {
   const editTitle = renameCode
   const currentTitle = $('#modelName').textContent
@@ -395,12 +422,13 @@ $('#rename').onclick = () => {
     if (editTitle) editTitle(next || currentTitle)
     else {
       name = next || model.name
+      remember('שינוי שם')
       $('#modelName').textContent = name
     }
     close()
   }
 }
-function showMesh(data, title, review, preserveView = true) {
+function showMesh(data, title, review, preserveView = true, restored = null) {
   select(
     {
       id: 'import',
@@ -409,9 +437,11 @@ function showMesh(data, title, review, preserveView = true) {
       params: { scale: ['קנה מידה', 1, 300, 100, '%'] },
       color: 1,
     },
-    null,
+    restored,
     data,
-    preserveView
+    preserveView,
+    false,
+    restored
   )
 }
 function openFile(file, review, preserveView = false) {
@@ -528,13 +558,30 @@ $('#help').onclick = () => {
   }
 }
 const catalog = initCatalog(tiles, navigate)
-const { sync } = initRequests(
+const shelf = library({
+  navigate,
+  inspect: inspectSection,
+  restore({ x, step, mesh: data, source: original }) {
+    if (!x.local) {
+      if (step.final) showMesh(data, x.label, (el) => reviewVersion(x.id, el), false)
+      else showMesh(data, step.label, undefined, false)
+    } else if (step.kind === 'code') {
+      restoreCode(step)
+    } else if (step.kind === 'import') {
+      showMesh(original, step.title, undefined, false, structuredClone(step))
+    } else {
+      select(modelById(step.kind), structuredClone(step), null, false, false, step)
+    }
+  },
+})
+const { sync, reviewVersion, restoreCode } = initRequests(
   navigate,
   () => page,
   draft,
   (d) => select(modelById(d.id), structuredClone(d)),
   openFile,
   {
+    shelf,
     showPreview,
     showMesh,
     codeView,

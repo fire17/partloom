@@ -38,7 +38,7 @@ if (
 )
   throw Error('PARTLOOM_ORIGIN must be an exact HTTPS origin')
 const db = new DatabaseSync(join(dir, 'workspace.sqlite'))
-db.exec(`PRAGMA journal_mode=WAL;
+db.exec(`PRAGMA journal_mode=WAL; PRAGMA journal_size_limit=4194304;
 CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, name TEXT, created INTEGER, status TEXT, size TEXT, material TEXT, color TEXT,
  hash TEXT, file BLOB, lease TEXT, until INTEGER);
 CREATE TABLE IF NOT EXISTS frames(id TEXT,idx INTEGER,mime TEXT,data BLOB,PRIMARY KEY(id,idx));
@@ -115,6 +115,12 @@ const types = {
 const imageTypes = ['image/jpeg', 'image/webp', 'image/png']
 const mediaTypes = [...imageTypes, 'video/mp4', 'video/quicktime', 'video/webm']
 const hash = (data) => createHash('sha256').update(data).digest('hex')
+function canDelete(id, owner, sender) {
+  if (owner || sql('SELECT 1 FROM receipts WHERE id=? AND device=?').get(id, sender)) return true
+  return !sql(
+    'SELECT 1 FROM results WHERE id=? UNION ALL SELECT 1 FROM build_frames WHERE id=? LIMIT 1'
+  ).get(id, id)
+}
 function state(owner, sender) {
   const jobs = sql(
     'SELECT id,name,status,size,material,color,created FROM jobs ORDER BY created DESC LIMIT 100'
@@ -125,7 +131,12 @@ function state(owner, sender) {
     'SELECT id,created,body,reply,draft,mime,(SELECT COUNT(*) FROM frames WHERE frames.id=messages.id) AS frameCount,(SELECT key FROM receipts WHERE receipts.id=messages.id AND device=?) AS submission,(SELECT author FROM receipts WHERE receipts.id=messages.id) AS author,EXISTS(SELECT 1 FROM results WHERE results.id=messages.id) AS hasFile FROM messages ORDER BY created DESC LIMIT 100'
   )
     .all(sender)
-    .map((m) => ({ ...m, draft: JSON.parse(m.draft), task: genie.task(m.id, sender) }))
+    .map((m) => ({
+      ...m,
+      canDelete: canDelete(m.id, owner, sender),
+      draft: JSON.parse(m.draft),
+      task: genie.task(m.id, sender),
+    }))
     .filter((m) => owner || m.task?.mode !== 'thread')
   return {
     jobs,
@@ -306,6 +317,8 @@ async function handle(req, res) {
     ensure(['owner', 'studio', 'reset'].includes(role))
     return send(genie.local(role))
   }
+  if (!post && /^\/api\/library(?:\/[0-9]{1,7})?$/.test(path))
+    return send(genie.archive.list(Number(path.split('/')[3] || 0)))
   if (!post && path === '/api/state')
     return send({ ...state(owner, sender), hostOnly, room: genie.room.status(device, owner) })
   if (!post && path === '/api/events') {
@@ -396,7 +409,7 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|program|origin|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|frames\/[0-7]|views\/[1-3])$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|frames\/[0-7]|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
@@ -408,6 +421,24 @@ async function handle(req, res) {
         if (action === 'pick') return send({ ok: genie.pick(id, item) })
         ensure(genie.assets.vote(id, item, sender, value), 'הפריט לא נמצא')
         return send({ ok: true })
+      }
+      if (!post && action === 'cover') {
+        const sheet = sql('SELECT png FROM sheets WHERE id=? ORDER BY pass DESC LIMIT 1').get(id)
+        ensure(sheet, 'תצוגה לא זמינה', 404)
+        const bytes = await compute('cover', sheet.png)
+        res.writeHead(200, { 'content-type': 'image/png' })
+        return res.end(bytes)
+      }
+      if (!post && action === 'history') {
+        const timeline = genie.archive.detail(id)
+        ensure(timeline, 'היסטוריה לא נמצאה', 404)
+        return send(timeline)
+      }
+      if (!post && action.startsWith('history/')) {
+        const data = genie.archive.get(id, Number(action.split('/')[1]))
+        ensure(data, 'השלב לא נמצא', 404)
+        res.writeHead(200, { 'content-type': 'application/gzip' })
+        return res.end(data)
       }
       if (!post && action === 'origin') {
         const base = genie.assets.input(id)
@@ -535,6 +566,7 @@ async function handle(req, res) {
       return send({ ok: true })
     }
     if (kind === 'messages' && action === 'remove' && post) {
+      ensure(canDelete(id, owner, sender), 'רק יוצר הבקשה או בעל הסדנה יכולים למחוק אותה', 403)
       genie.cancel(id)
       genie.assets.forget(id)
       sql('DELETE FROM conversation WHERE job=?').run(id)

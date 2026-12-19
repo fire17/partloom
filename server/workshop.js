@@ -1,3 +1,4 @@
+import { designHistory } from './history.js'
 import { createRoom } from './room.js'
 import { serialize, deserialize } from 'node:v8'
 import { DatabaseSync } from 'node:sqlite'
@@ -24,6 +25,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     CREATE TABLE IF NOT EXISTS conversation(job TEXT PRIMARY KEY,prior TEXT);
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
+  const archive = designHistory(db)
   const link = new DatabaseSync(join(dir, 'genie.sqlite'))
   link.exec(`PRAGMA busy_timeout=2000;
   CREATE TABLE IF NOT EXISTS invites(hash TEXT PRIMARY KEY,expires INTEGER,role TEXT);
@@ -73,11 +75,20 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     return Boolean(query("SELECT 1 FROM tasks WHERE id=? AND mode='thread'").get(id))
   }
   function update(id, event, finish = false) {
-    const old = task(id)?.progress
+    const current = task(id)
+    const old = current?.progress
     if (!old) return
     const history = old.history || []
     const item = { ...event, time: Date.now() }
     if (old.stage === event.stage && old.label === event.label && old.done === event.done) return
+    if (current.mode === 'design') {
+      try {
+        archive.event(id, item)
+      } catch {
+        item.historyIncomplete = true
+      }
+      if (active.get(id)?.historyIncomplete || old.historyIncomplete) item.historyIncomplete = true
+    }
     history.push(item)
     query('UPDATE tasks SET progress=?,active=? WHERE id=?').run(
       JSON.stringify({ ...item, history: history.slice(-110) }),
@@ -142,6 +153,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
       (prev?.revision || 0) + 1,
       JSON.stringify({ ...queued, history: [queued] })
     )
+    if (mode === 'design') archive.event(id, queued)
     if (options.turn && options.turn !== parent)
       query('INSERT INTO conversation VALUES(?,?)').run(id, options.turn)
     query('INSERT INTO waiting VALUES(?,?,?)').run(
@@ -195,8 +207,15 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     try {
       emit({ stage: 'opening', label: body.slice(0, 120) || 'תמונת ייחוס' })
       if (mode === 'thread') return await route(id, body, signal)
-      const preview = (bytes) => {
+      const preview = (bytes, progress, archiveOnly = false) => {
         if (signal.aborted) return
+        try {
+          archive.append(id, bytes, progress || { ...task(id).progress, time: Date.now() })
+        } catch {
+          // A full disk must not replace a successful build with an unhandled IPC error.
+          ctrl.historyIncomplete = true
+        }
+        if (archiveOnly) return
         ctrl.bytes = bytes
         ctrl.frame = (ctrl.frame || 0) + 1
       }
@@ -318,6 +337,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   }
   return {
     room,
+    archive,
     assets,
     pick: (job, item) => Boolean(active.get(job)?.pick?.(item)),
     enqueue,

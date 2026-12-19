@@ -96,7 +96,7 @@ export async function readMesh(file, compressed) {
 }
 
 // Follow one submission in this tab. Only the newest snapshot matters if the link is slow.
-export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
+export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync) {
   const key = 'partloom.follow'
   let target,
     messages = [],
@@ -105,6 +105,7 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
   function follow(token) {
     if (token) window.dispatchEvent(new CustomEvent('studio-follow', { detail: token }))
     if (shown) showPreview(null)
+    shelf?.live(null)
     shown = undefined
     $('#watch').hidden = true
     target = token
@@ -162,6 +163,7 @@ export function liveStudio({ showPreview, showMesh }, reviewVersion, sync) {
           toast(p.stage === 'draft' ? 'טיוטה לבדיקה · יש הערות מ־Genie' : 'המודל מוכן בסטודיו')
       } else if (running(current().task)) {
         shown = seq
+        shelf?.live(m.id)
         $('#watch').hidden = false
         showPreview(data, m.task.title || m.body || 'טיוטת Genie')
       }

@@ -232,6 +232,9 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       ? ctx.getImageData(L, T, width, height)
       : { data: new Uint8ClampedArray(width * height * 4) },
     data = image.data
+  // Order-independent radiograph. Every surface contributes, including
+  // internal walls and rear faces. Grazing rays brighten the silhouette.
+  const density = view.xray ? new Float32Array(width * height) : null
   const depth = new Float32Array(width * height).fill(-Infinity)
   const light = new Float32Array((pos.length / 3) * 2)
   function shade(x, y, z, j) {
@@ -270,7 +273,7 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       ex = cx - ax,
       ey = cy - ay
     const det = dx * ey - dy * ex
-    if ((!imported && det >= 0) || Math.abs(det) < 0.00001) continue
+    if ((!density && !imported && det >= 0) || Math.abs(det) < 0.00001) continue
     const l = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)),
       r = Math.min(width - 1, Math.floor(Math.max(ax, bx, cx) - 0.5))
     const t = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)),
@@ -282,6 +285,13 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       az = pts[a + 2],
       dz = pts[b + 2] - az,
       ez = pts[d + 2] - az
+    let weight = 0
+    if (density) {
+      const nx = (dy * ez - dz * ey) * scale,
+        ny = (dz * ex - dx * ez) * scale
+      const cos = Math.abs(det) / Math.hypot(nx, ny, det)
+      weight = 0.24 + 1.85 * (1 - cos) ** 3
+    }
     const ia = 2 * faces[i],
       ib = 2 * faces[i + 1],
       ic = 2 * faces[i + 2]
@@ -354,6 +364,10 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       }
       for (let x = start, j = y * width + start; x <= end; x++, j++, p += du, q += dv) {
         if (p < -0.00001 || q < -0.00001 || p + q > 1.00001) continue
+        if (density) {
+          density[j] += weight + (view.wire && (p < wa || q < wb || 1 - p - q < wc) ? 1.45 : 0)
+          continue
+        }
         const z = az + dz * p + ez * q
         if (z < depth[j]) continue
         depth[j] = z
@@ -379,7 +393,23 @@ export function render(canvas, mesh, hex, view = home(), thumb = false, fast = f
       }
     }
   }
-  if (!fast && imported && !view.wire) {
+  if (density) {
+    const strength = (view.opacity ?? 0.45) * 1.6
+    for (let i = 0; i < density.length; i++) {
+      const value = density[i]
+      if (!value) continue
+      const grad = Math.min(
+        1,
+        Math.abs(value - (i % width ? density[i - 1] : 0)) + Math.abs(value - (density[i - width] || 0))
+      )
+      const light = 1 - Math.exp(-strength * (value + grad * 1.7))
+      const k = i * 4
+      data[k] = 49 + 185 * light ** 2
+      data[k + 1] = 170 + 84 * light
+      data[k + 2] = 215 + 40 * light
+      data[k + 3] = 255 * light
+    }
+  } else if (!fast && imported && !view.wire) {
     // Opposing samples cancel the slope of planar faces. Only a step or a
     // recess casts a contact shadow. This pass is skipped during camera moves.
     // Depth is in mm. Translate the pixel radius to the same scale so a tiny

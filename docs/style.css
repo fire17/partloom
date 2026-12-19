@@ -3447,3 +3447,499 @@ dialog form label input {
   line-height: 1.45;
   margin-block: 0.5rem;
 }
+
+nav {
+  gap: clamp(14px, 1.8vw, 32px);
+}
+#saved {
+  padding: 2px 0;
+  color: #9ce0cc;
+  font-size: 0.84rem;
+  gap: 5px;
+  align-self: flex-start;
+}
+#saved:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#saved:hover {
+  text-decoration: underline;
+}
+#inspectModel {
+  width: 100%;
+  margin: 4px 0 10px;
+  min-height: 38px;
+  font-size: 0.95rem;
+}
+.libraryControls,
+.versionBar,
+.versionActions,
+#related {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.libraryControls {
+  margin-block: 22px;
+  color: var(--soft);
+  justify-content: space-between;
+}
+#librarySearch {
+  max-width: min(400px, 72%);
+  margin: 0;
+}
+#libraryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(225px, 100%), 1fr));
+  gap: 18px;
+}
+.designCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: stretch;
+  gap: 5px;
+  text-align: start;
+  padding: 9px 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.designCard:hover {
+  border-color: var(--orange);
+  background: #25262c;
+}
+.designCard b,
+.designCard small,
+.designCard bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-inline: 5px;
+}
+.designCard bdi {
+  font-size: 0.83rem;
+  text-align: right;
+  color: #d8dce5;
+}
+.designCard small {
+  font-weight: 400;
+  color: var(--soft);
+  font-size: 0.87rem;
+}
+.designThumb {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.36;
+  background: #232323;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  color: #51565e;
+}
+.designThumb svg {
+  width: 32px;
+  height: 32px;
+}
+.designThumb span {
+  position: absolute;
+  inset: 9px 9px auto auto;
+  font-size: 0.77rem;
+  color: #ddede8;
+  background: #162524db;
+  border: 1px solid #39534b;
+  border-radius: 6px;
+  padding: 3px 7px;
+  z-index: 1;
+}
+.designThumb img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #232323;
+}
+.designThumb img:not([src]) {
+  opacity: 0;
+}
+.designThumb img.sheetCover {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#timeMachine {
+  max-width: 910px;
+  margin: auto;
+}
+#timeMachine h1 {
+  font-size: clamp(1.24rem, 3vw, 1.7rem);
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+#versionContent {
+  border: 1px solid #363940;
+  background: #1a1b20;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.playArea {
+  position: relative;
+  background: radial-gradient(ellipse at center, #30353e, #17191e);
+}
+#versionCanvas {
+  display: block;
+  width: 100%;
+  height: clamp(245px, 45svh, 520px);
+  touch-action: none;
+  cursor: grab;
+}
+#versionCaption {
+  position: absolute;
+  inset: auto auto 8px 10px;
+  color: #dde3ec;
+  font-size: 0.85rem;
+  background: #171a21be;
+  padding: 4px 9px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.versionBar {
+  padding: 12px 16px;
+  gap: 8px;
+}
+.versionBar button {
+  flex-shrink: 0;
+}
+.versionBar input {
+  flex: 1;
+  min-width: 35px;
+  direction: ltr;
+  margin: 0;
+  height: 27px;
+  cursor: pointer;
+  appearance: auto;
+  background: transparent;
+}
+#versionCounter {
+  font-variant-numeric: tabular-nums;
+  color: #c9d2db;
+}
+#versionSteps {
+  width: calc(100% - 32px);
+  margin-inline: 16px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: var(--text);
+  border: 1px solid #41434a;
+  background: #262830;
+  text-overflow: ellipsis;
+}
+.versionActions,
+#related {
+  flex-wrap: wrap;
+  padding: 14px 16px;
+}
+#related:empty {
+  padding: 6px;
+}
+#versionLog summary {
+  cursor: pointer;
+  padding: 10px;
+  font-weight: 600;
+}
+#versionLog button {
+  width: 100%;
+  text-align: start;
+  justify-content: flex-start;
+  border-top: 1px solid var(--line);
+  padding: 11px 8px;
+  overflow-wrap: anywhere;
+}
+#versionLog button:not(:disabled):hover {
+  color: var(--orange);
+}
+#xrayTools {
+  position: absolute;
+  left: 76px;
+  top: 77px;
+  background: #1b232bed;
+  border: 1px solid #33525b;
+  color: #92e6df;
+  font-size: 0.84rem;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+#xrayTools input {
+  width: 86px;
+  appearance: auto;
+  margin: 0;
+  accent-color: #74dece;
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  header {
+    gap: 16px;
+    padding-inline: 16px;
+  }
+  nav {
+    gap: 14px;
+  }
+  nav button {
+    gap: 5px;
+  }
+  nav button svg {
+    display: none;
+  }
+}
+@media (min-width: 861px) and (max-width: 985px) {
+  header .brand span {
+    display: none;
+  }
+  header nav {
+    gap: 10px;
+  }
+  header nav button {
+    font-size: 0.91rem;
+  }
+}
+@media (max-width: 860px) {
+  nav {
+    gap: 5px;
+  }
+  #xrayTools {
+    left: 52px;
+    top: 65px;
+  }
+  #libraryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .designCard {
+    padding: 6px 6px 10px;
+  }
+  .designCard bdi {
+    font-size: 0.76rem;
+  }
+  .designCard small {
+    font-size: 0.78rem;
+  }
+  .versionActions {
+    gap: 7px;
+  }
+  .versionActions button {
+    font-size: 0.9rem;
+    flex: 1;
+    padding-inline: 5px;
+    white-space: normal;
+  }
+  .versionBar {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  #versionSteps {
+    margin-inline: 8px;
+    width: calc(100% - 16px);
+  }
+}
+@media (max-width: 475px) {
+  nav button svg {
+    display: none;
+  }
+  .designThumb span {
+    font-size: 0.7rem;
+    inset: 4px 4px auto auto;
+    padding: 1px 5px;
+  }
+  .title {
+    max-width: 47%;
+  }
+  #versionCaption {
+    font-size: 0.74rem;
+  }
+  #xrayTools {
+    font-size: 0;
+    gap: 0;
+  }
+  #xrayTools input {
+    width: 66px;
+  }
+}
+@media (max-height: 740px) and (min-width: 861px) {
+  .rail button {
+    height: 30px;
+  }
+  .rail {
+    max-height: calc(100% - 145px);
+    overflow-y: auto;
+    top: 50%;
+  }
+}
+@media (max-width: 860px) {
+  .rail {
+    top: 46%;
+  }
+  .rail button {
+    height: 31px;
+  }
+  .previewing .rail,
+  .editingCode .rail {
+    max-height: calc(100% - 135px);
+    overflow-y: auto;
+  }
+}
+
+dialog:has(#sectionView) {
+  width: min(1050px, 96vw);
+  max-height: 96dvh;
+  padding: 19px;
+}
+.sectionGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  gap: 18px;
+  direction: ltr;
+}
+.sliceStage {
+  position: relative;
+  overflow: hidden;
+  background: #14191f;
+  border: 1px solid #343e47;
+  border-radius: 12px;
+}
+#sliceCanvas {
+  display: block;
+  width: 100%;
+  height: clamp(384px, 62dvh, 690px);
+  touch-action: none;
+  cursor: crosshair;
+}
+#planeReadout {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: #12171ddb;
+  color: #bff9ed;
+  font: 500 14px Heebo;
+  pointer-events: none;
+}
+.sliceZoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 3px;
+}
+.sliceZoom button {
+  background: #1e212ae6;
+}
+.slicePanel {
+  direction: rtl;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 11px;
+  min-width: 0;
+}
+.sliceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sliceRow select,
+.sliceRow input[type='number'],
+.axesPick {
+  background: #17191f;
+  color: #f3f4f7;
+  border: 1px solid #414952;
+  border-radius: 8px;
+  padding: 6px;
+}
+.sliceRow input[type='number'] {
+  width: 75px;
+  text-align: center;
+}
+.sliceRow #layerSeek {
+  width: 100%;
+  min-width: 10px;
+  appearance: auto;
+  height: 24px;
+  background: none;
+  margin: 0;
+}
+.axesPick {
+  padding: 3px;
+  display: flex;
+}
+.axesPick button {
+  width: 37px;
+  height: 30px;
+  border-radius: 5px;
+}
+.axesPick [aria-pressed='true'] {
+  background: #23524e;
+  color: #9ff6e8;
+}
+#sliceMeasure {
+  display: block;
+  font-size: 1.17rem;
+  background: #392b24;
+  color: #ffc393;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+#sliceHelp {
+  min-height: 3em;
+  color: #c3c8d1;
+  font-size: 0.92rem;
+}
+#sectionView .sliceNote {
+  font-size: 0.86rem;
+  max-width: 100%;
+  margin: 14px 0 0;
+  color: #aeb3bd;
+}
+@media (max-width: 730px) {
+  dialog:has(#sectionView) {
+    padding: 12px;
+  }
+  dialog:has(#sectionView) .heading {
+    margin-bottom: 9px;
+  }
+  .sectionGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #sliceCanvas {
+    height: clamp(215px, 35dvh, 400px);
+  }
+  .slicePanel {
+    gap: 7px;
+  }
+  .sliceRow {
+    font-size: 0.93rem;
+  }
+  #sliceMeasure {
+    padding: 6px 12px;
+  }
+  #sliceHelp {
+    min-height: 0;
+  }
+  .sliceZoom .square {
+    width: 32px;
+    height: 32px;
+  }
+}

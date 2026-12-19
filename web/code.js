@@ -143,10 +143,17 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     body = panel.querySelector('.codeBody')
   const inspections = inspectionTools(body)
   const drafts = new Map()
-  let session, parent
+  let session, parent, recovered
+  function flush(s) {
+    if (!s?.dirty) return
+    s.dirty = false
+    studio.shelf.code(s, null)
+  }
+  window.addEventListener('pagehide', () => flush(session))
   function leave() {
     if (panel.hidden) return
     clearTimeout(session?.timer)
+    flush(session)
     session = null
     panel.hidden = label.hidden = true
     studio.codeView(null)
@@ -347,6 +354,9 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     if (!s?.program || s.saving) return
     clearTimeout(s.timer)
     const seq = ++s.seq
+    clearTimeout(s.flushTimer)
+    s.dirty = true
+    s.flushTimer = setTimeout(() => flush(s), Math.max(1000, delay + 800))
     showOverrides()
     const changed = JSON.stringify(s.program) !== s.initial
     if (changed) drafts.set(s.key, structuredClone(s.program))
@@ -384,6 +394,8 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       if (s !== session || seq !== s.seq) return
       const { mesh, params, probes, triangles, elapsed } = result
       s.preview = mesh
+      s.dirty = false
+      if (!s.reopen || s.seq > 1) studio.shelf.code(s, mesh)
       s.probes = probes
       if (!s.baseline && JSON.stringify(s.program) === s.initial) {
         s.baseline = mesh
@@ -393,7 +405,7 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       paint()
       const changed = JSON.stringify(s.program) !== s.initial
       compare.disabled = !changed
-      save.disabled = !!s.parent && !changed
+      save.disabled = !!s.parent && !changed && picker.value !== 'recovered'
       s.stats = Number(triangles).toLocaleString('en-US') + ' משולשים · ⁦' + elapsed + ' ms⁩'
       status('ready', s.stats)
     } catch (e) {
@@ -408,15 +420,18 @@ export function initCodeMode(studio, sendDesign, detach, current) {
 
   async function choose(resetDraft = false) {
     clearTimeout(session?.timer)
+    flush(session)
+    const restored = picker.value === 'recovered' ? recovered : null
     const model = picker.value === 'model' ? parent : null
     const example = model ? null : examples[Number(picker.value)]
-    const key = model?.id || 'sample-' + picker.value
-    const title = model?.task.progress.label || example?.title || 'Code Mode'
+    const key = restored?.codeKey || model?.id || 'sample-' + picker.value
+    const title = restored?.title || model?.task.progress.label || example?.title || 'Code Mode'
     if (resetDraft) drafts.delete(key)
     const s = (session = {
       key,
+      reopen: !!restored,
       title,
-      parent: model?.id,
+      parent: restored?.parent || model?.id,
       seq: 0,
       baseline: model ? studio.originalMesh() : null,
       baselineProbes: model?.task.progress.metrics?.probes,
@@ -433,11 +448,12 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     tab(false)
     status('busy', 'טוען את הנוסחאות…')
     try {
-      const data = model ? await api('messages/' + model.id + '/program') : example
+      const data =
+        restored?.program || (model ? await api('messages/' + model.id + '/program') : example)
       if (s !== session) return
       const clean = { ...programOf(data), title: data.title || title }
       s.initial = JSON.stringify(clean)
-      s.program = structuredClone(drafts.get(key) || clean)
+      s.program = structuredClone(restored ? clean : drafts.get(key) || clean)
       s.title = s.program.title
       paint()
       renderParams(data.params || [])
@@ -503,6 +519,18 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     }
   }
   return {
+    restore(step) {
+      detach()
+      recovered = step
+      parent = null
+      picker.replaceChildren(
+        new Option(step.title, 'recovered'),
+        ...examples.map(({ title }, i) => new Option(title, String(i)))
+      )
+      panel.hidden = label.hidden = false
+      $('aside').scrollTop = 0
+      void choose()
+    },
     available(yes) {
       $('#openCode').hidden = !yes
       if (!yes) {

@@ -34,6 +34,13 @@ import {
   Reply,
   Car,
   ChevronLeft,
+  Library,
+  Play,
+  Pause,
+  ChevronRight,
+  RefreshCw,
+  Blend,
+  ScanLine,
 } from 'lucide'
 const icons = {
   Box,
@@ -70,6 +77,13 @@ const icons = {
   Reply,
   Car,
   ChevronLeft,
+  Library,
+  Play,
+  Pause,
+  ChevronRight,
+  RefreshCw,
+  Blend,
+  ScanLine,
 }
 export const $ = (selector) => document.querySelector(selector)
 export const $$ = (selector) => [...document.querySelectorAll(selector)]

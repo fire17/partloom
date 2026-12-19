@@ -171,7 +171,7 @@ export async function design({
           const path = join(cwd, 'proportions.png')
           await writeFile(path, shape.sheet, { mode: 0o600 })
           sketch = { path, mm: shape.size.map((d) => +d.toFixed(2)), title: temp.title }
-          preview(gzipSync(shape.bytes, { level: 1 }))
+          preview(gzipSync(shape.bytes, { level: 1 }), { stage: 'sketching', label: temp.title })
         }
       } catch {
         signal.throwIfAborted()
@@ -232,8 +232,11 @@ export async function design({
             baseBytes && job !== stream ? { ...plan, baseBytes } : plan,
             true
           )
-          if (built.triangles <= 80000) preview(gzipSync(built.bytes, { level: 1 }))
-          else if (baseBytes) preview(await compressMesh(built.bytes, { level: 1 }))
+          if (built.triangles <= 80000 || baseBytes)
+            preview(await compressMesh(built.bytes, { level: 1 }), {
+              stage: 'reviewing',
+              label: plan.title + ' · ' + pass,
+            })
           return built
         },
         review: async (data, built) => {
@@ -298,7 +301,7 @@ function builder(signal, update, preview) {
     child.on('message', (msg) => {
       if (signal.aborted || ended) return
       if (msg.progress) {
-        if (msg.preview) preview(msg.preview)
+        if (msg.preview && preview) preview(msg.preview, msg.progress, msg.archiveOnly)
         update(msg.progress)
       } else {
         ended = true
@@ -323,7 +326,7 @@ function builder(signal, update, preview) {
     async finish(plan, inspect) {
       const timer = setTimeout(() => child.kill(), 26000)
       try {
-        if (!ended && child.connected) child.send({ plan, inspect })
+        if (!ended && child.connected) child.send({ plan, inspect, snapshots: !!preview && inspect })
         return await result
       } finally {
         clearTimeout(timer)

@@ -1,6 +1,6 @@
 // Same orthographic rasterizer and triangle soup as an STL opened in the studio.
 // Write a small RGB PNG without a browser, GPU or native canvas dependency.
-import { crc32, deflateSync } from 'node:zlib'
+import { crc32, deflateSync, inflateSync } from 'node:zlib'
 import { parseSTL } from '../shared/geometry.js'
 import { home, render } from '../web/render.js'
 
@@ -81,6 +81,30 @@ function raster(mesh, shots, width, columns) {
       }
     }
   }
+  return encode(raw, side, height)
+}
+
+// Only the local renderer writes the fixed, unfiltered RGB review sheets.
+// Downsample the first camera without sending a six-view sheet to every phone.
+export function sheetCover(data) {
+  const png = Buffer.from(data)
+  const w = png.readUInt32BE(16),
+    h = png.readUInt32BE(20)
+  if (w !== 768 || ![768, 1152].includes(h) || png.toString('ascii', 37, 41) !== 'IDAT')
+    throw Error('Unknown sheet')
+  const stride = w * 3 + 1
+  const rgb = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)), { maxOutputLength: stride * h })
+  const out = Buffer.alloc(192 * (192 * 3 + 1))
+  for (let y = 0; y < 192; y++)
+    for (let x = 0; x < 192; x++) {
+      let p = 2 * y * stride + 1 + x * 6
+      let q = y * 577 + 1 + x * 3
+      for (let k = 0; k < 3; k++, q++, p++)
+        out[q] = (rgb[p] + rgb[p + 3] + rgb[p + stride] + rgb[p + stride + 3] + 2) >> 2
+    }
+  return encode(out, 192, 192)
+}
+function encode(raw, side, height) {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(side)
   header.writeUInt32BE(height, 4)

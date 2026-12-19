@@ -17,7 +17,11 @@ writeFileSync(
     '\n' +
     readFileSync('web/discovery.css', 'utf8') +
     '\n' +
-    readFileSync('web/conversation.css', 'utf8')
+    readFileSync('web/conversation.css', 'utf8') +
+    '\n' +
+    readFileSync('web/library.css', 'utf8') +
+    '\n' +
+    readFileSync('web/section.css', 'utf8')
 )
 for (const subset of ['latin', 'hebrew'])
   copyFileSync(

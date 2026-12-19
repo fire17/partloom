@@ -1,7 +1,8 @@
 import ManifoldModule from 'manifold-3d'
 import { gzipSync } from 'node:zlib'
 import { views } from './views.js'
-import { fit, stl } from '../shared/geometry.js'
+import { packSTL } from '../shared/packed.js'
+import { MAX_FACES, fit, stl } from '../shared/geometry.js'
 import { interpreter } from './cad.js'
 import { construct, measure } from './shapes.js'
 import { describeBase, readBase } from './base-mesh.js'
@@ -20,30 +21,40 @@ function meshOf(solid) {
   const mesh = solid.getMesh()
   return fit({ pos: mesh.vertProperties, faces: mesh.triVerts })
 }
-function apply(op, n, streaming) {
+function apply(op, n, streaming, snapshots = false) {
   const i = built.length
   if (i >= 48) throw Error('Invalid operation count')
   const label = op.label.slice(0, 120)
-  if (!streaming) process.send({ progress: { stage: 'building', label, done: n + i, total: 2 * n + 1 } })
+  if (!streaming && !snapshots)
+    process.send({ progress: { stage: 'building', label, done: n + i, total: 2 * n + 1 } })
   const batch = typeof op.code === 'string' ? vm.run(op.code) : { steps: [op], params }
   params = batch.params
   checks = batch.checks || []
   cameras = batch.cameras || []
   model = solid.apply(batch.steps)
   built.push(op)
-  if (streaming) {
+  if (streaming || snapshots) {
     const progress = {
       stage: 'building',
       label,
       instances: solid.instances,
-      done: 2 * built.length,
+      done: streaming ? 2 * built.length : n + i,
       total: n >= built.length && n <= 48 ? n * 2 + 1 : 0,
     }
-    const preview =
-      model && batch.steps.length && model.numTri() <= 80000
-        ? gzipSync(stl(meshOf(model)), { level: 1 })
-        : null
-    process.send({ progress, preview })
+    const triangles = model && batch.steps.length ? model.numTri() : 0
+    const archiveOnly = triangles > 80000
+    let preview
+    if (triangles && triangles <= MAX_FACES) {
+      try {
+        const bytes = stl(meshOf(model))
+        preview = gzipSync(archiveOnly ? packSTL(bytes) : bytes, { level: 1 })
+      } catch {
+        // A degenerate intermediate may be repaired by the next operation.
+        progress.historyIncomplete = true
+      }
+    }
+    if (triangles > MAX_FACES) progress.historyIncomplete = true
+    process.send({ progress, preview, archiveOnly })
   }
 }
 // Serialize incoming chunks while the guest is initialized. No host APIs are
@@ -52,7 +63,7 @@ let pending = Promise.resolve()
 process.on('message', (msg) => {
   pending = pending.then(() => handle(msg))
 })
-async function handle({ op, count, plan, inspect, importBytes, allowAssembly, baseBytes }) {
+async function handle({ op, count, plan, inspect, snapshots, importBytes, allowAssembly, baseBytes }) {
   if (ended) return
   try {
     if (importBytes !== undefined) {
@@ -75,7 +86,7 @@ async function handle({ op, count, plan, inspect, importBytes, allowAssembly, ba
     if (!n || n > 48) throw Error('Invalid operation count')
     if (JSON.stringify(built) !== JSON.stringify(plan.operations.slice(0, built.length)))
       throw Error('Inconsistent operation stream')
-    for (const op of plan.operations.slice(built.length)) apply(op, n, false)
+    for (const op of plan.operations.slice(built.length)) apply(op, n, false, snapshots)
     vm?.close()
     if (source && !solid.hasBase)
       throw Error('Missing base: שמרו את המודל המקורי בתוכנית באמצעות add(base())')

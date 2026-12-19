@@ -1,0 +1,146 @@
+dialog:has(#sectionView) {
+  width: min(1050px, 96vw);
+  max-height: 96dvh;
+  padding: 19px;
+}
+.sectionGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  gap: 18px;
+  direction: ltr;
+}
+.sliceStage {
+  position: relative;
+  overflow: hidden;
+  background: #14191f;
+  border: 1px solid #343e47;
+  border-radius: 12px;
+}
+#sliceCanvas {
+  display: block;
+  width: 100%;
+  height: clamp(384px, 62dvh, 690px);
+  touch-action: none;
+  cursor: crosshair;
+}
+#planeReadout {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: #12171ddb;
+  color: #bff9ed;
+  font: 500 14px Heebo;
+  pointer-events: none;
+}
+.sliceZoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 3px;
+}
+.sliceZoom button {
+  background: #1e212ae6;
+}
+.slicePanel {
+  direction: rtl;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 11px;
+  min-width: 0;
+}
+.sliceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sliceRow select,
+.sliceRow input[type='number'],
+.axesPick {
+  background: #17191f;
+  color: #f3f4f7;
+  border: 1px solid #414952;
+  border-radius: 8px;
+  padding: 6px;
+}
+.sliceRow input[type='number'] {
+  width: 75px;
+  text-align: center;
+}
+.sliceRow #layerSeek {
+  width: 100%;
+  min-width: 10px;
+  appearance: auto;
+  height: 24px;
+  background: none;
+  margin: 0;
+}
+.axesPick {
+  padding: 3px;
+  display: flex;
+}
+.axesPick button {
+  width: 37px;
+  height: 30px;
+  border-radius: 5px;
+}
+.axesPick [aria-pressed='true'] {
+  background: #23524e;
+  color: #9ff6e8;
+}
+#sliceMeasure {
+  display: block;
+  font-size: 1.17rem;
+  background: #392b24;
+  color: #ffc393;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+#sliceHelp {
+  min-height: 3em;
+  color: #c3c8d1;
+  font-size: 0.92rem;
+}
+#sectionView .sliceNote {
+  font-size: 0.86rem;
+  max-width: 100%;
+  margin: 14px 0 0;
+  color: #aeb3bd;
+}
+@media (max-width: 730px) {
+  dialog:has(#sectionView) {
+    padding: 12px;
+  }
+  dialog:has(#sectionView) .heading {
+    margin-bottom: 9px;
+  }
+  .sectionGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #sliceCanvas {
+    height: clamp(215px, 35dvh, 400px);
+  }
+  .slicePanel {
+    gap: 7px;
+  }
+  .sliceRow {
+    font-size: 0.93rem;
+  }
+  #sliceMeasure {
+    padding: 6px 12px;
+  }
+  #sliceHelp {
+    min-height: 0;
+  }
+  .sliceZoom .square {
+    width: 32px;
+    height: 32px;
+  }
+}

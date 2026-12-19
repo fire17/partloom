@@ -1,3 +1,4 @@
+import { sheetCover } from './views.js'
 import { packSTL } from '../shared/packed.js'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { parentPort } from 'node:worker_threads'
@@ -44,6 +45,7 @@ function cars(query) {
 }
 parentPort.on('message', ({ id, op, data }) => {
   try {
+    if (op === 'cover') return parentPort.postMessage({ id, result: sheetCover(data) })
     if (op === 'cars') return parentPort.postMessage({ id, result: cars(data) })
     // The browser negotiates a more compact representation of generated
     // solids. Leave external files, full STL downloads and old clients intact.
