@@ -1,0 +1,25 @@
+name: Printer companion on Windows
+on:
+  push:
+    paths: ['bridge/desktop/**', 'scripts/printer-build.js', 'docs/Partloom-Printer-Windows.exe', 'test/printer-windows.mjs', '.github/workflows/printer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  receiver:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: npm ci
+      - run: node scripts/printer-build.js --assets
+      - run: go test -v ./...
+        working-directory: bridge/desktop
+      - run: node test/printer-windows.mjs

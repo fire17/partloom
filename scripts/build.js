@@ -27,7 +27,9 @@ writeFileSync(
     '\n' +
     readFileSync('web/sessions.css', 'utf8') +
     '\n' +
-    readFileSync('web/studio.css', 'utf8')
+    readFileSync('web/studio.css', 'utf8') +
+    '\n' +
+    readFileSync('web/printer.css', 'utf8')
 )
 for (const subset of ['latin', 'hebrew'])
   copyFileSync(

@@ -1,0 +1,296 @@
+#printerConnect {
+  position: relative;
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 600;
+  border-radius: 10px;
+  border: 1px solid #805134;
+  background: #342a25;
+  padding: 0 11px;
+  min-height: 37px;
+}
+#printerConnect svg {
+  color: var(--orange);
+  width: 19px;
+  height: 19px;
+}
+#printerConnect:hover {
+  background: #4a3326;
+}
+#printerConnect.live {
+  background: #15332e;
+  border-color: #326c5e;
+}
+#printerConnect.live svg {
+  color: #75e2bd;
+}
+#printerConnect.live:after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  background: #73e5b6;
+  border-radius: 50%;
+  border: 2px solid #1c2328;
+}
+#dialog:has(#pr-panel) {
+  width: min(94vw, 510px);
+  background: #1a1f25;
+  padding: 21px;
+  max-height: 92dvh;
+}
+#dialog:has(#pr-panel) .heading {
+  margin-bottom: 12px;
+}
+.pr-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 15px;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 86% 78%, #38434d, #252d35 60%, #252b32);
+  border: 1px solid #39434b;
+}
+.pr-hero > div {
+  flex: 1;
+  min-width: 0;
+}
+.pr-hero h3 {
+  font-size: 1.32rem;
+  font-weight: 690;
+  line-height: 1.35;
+  margin: 2px 0 5px;
+  letter-spacing: -0.02em;
+}
+.pr-hero small {
+  color: #b7c7d4;
+  display: inline-block;
+  font-weight: 520;
+  font-size: 0.88rem;
+}
+.pr-art {
+  height: auto;
+  aspect-ratio: 118/108;
+  width: 99px;
+  flex-shrink: 0;
+}
+.pr-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: #ced8e0;
+}
+.pr-meter progress {
+  flex: 1;
+  min-width: 0;
+  width: 50px;
+  height: 6px;
+  appearance: none;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #48535f;
+  accent-color: #75e2bd;
+}
+.pr-meter progress::-webkit-progress-bar {
+  background: #48535f;
+}
+.pr-meter progress::-webkit-progress-value {
+  background: #75e2bd;
+  border-radius: 12px;
+  transition: width 0.35s;
+}
+.pr-steps {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 17px 3px;
+}
+.pr-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.35;
+}
+.pr-steps li > span {
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  color: #c4cdd7;
+  border: 1px solid #485563;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 3px;
+}
+.pr-steps li b {
+  font-weight: 610;
+  font-size: 0.98rem;
+}
+.pr-steps li small,
+.pr-detail {
+  display: block;
+  color: #b6c2cd;
+  font-size: 0.88rem;
+  line-height: 1.48;
+}
+.pr-steps .good > span {
+  color: #8cebc3;
+  background: #1e4238;
+  border-color: #265a4c;
+}
+.pr-steps .attention > span,
+.pr-steps .running > span {
+  background: #48301e;
+  color: #ffb07d;
+  border-color: #7f4b2d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pr-steps .running > span {
+    animation: pr-wave 1.7s infinite;
+  }
+  @keyframes pr-wave {
+    50% {
+      box-shadow: 0 0 0 5px #ff97501f;
+    }
+  }
+}
+.pr-alert,
+#pr-panel .pr-alert {
+  color: #ffc48c;
+  font-size: 0.92rem;
+}
+#pr-panel .pr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+#pr-panel .pr-actions button {
+  flex: auto;
+  white-space: nowrap;
+  min-height: 40px;
+}
+#pr-panel .pr-link {
+  font-size: 0.9rem;
+  text-decoration: underline;
+  color: #d4dbe4;
+  margin: 3px auto;
+  padding: 6px;
+}
+#pr-panel .pr-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#pr-panel .pr-hero h3 {
+  color: white;
+}
+#pr-panel p {
+  font-size: 0.98rem;
+  line-height: 1.55;
+  margin: 13px 0;
+}
+#pr-panel a.primary {
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: #191614;
+  padding: 10px 15px;
+  border-radius: 11px;
+  min-height: 45px;
+  font-weight: 660;
+}
+#pr-panel select {
+  max-width: 100%;
+  width: 100%;
+  margin-bottom: 12px;
+}
+#pr-panel .pr-note {
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #14191e;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+#pr-panel .pr-note b {
+  color: var(--text);
+}
+#pr-queue {
+  margin-inline-start: auto;
+}
+@media (max-width: 1200px) {
+  #printerConnect span {
+    display: none;
+  }
+  #printerConnect {
+    padding: 0;
+    width: 37px;
+    justify-content: center;
+  }
+  header {
+    gap: 16px;
+  }
+}
+@media (min-width: 861px) and (max-width: 1050px) {
+  header .brand span,
+  nav button svg {
+    display: none;
+  }
+  nav {
+    gap: 12px;
+  }
+}
+@media (max-width: 860px) {
+  header {
+    gap: 5px;
+  }
+  #printerConnect {
+    width: 36px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 500px) {
+  header .brand span {
+    display: none;
+  }
+  header .tools {
+    gap: 6px;
+  }
+}
+@media (max-width: 385px) {
+  header .tools {
+    gap: 3px;
+  }
+  header .tools #link {
+    margin-inline-end: 2px;
+    font-size: 0.78rem;
+  }
+  #dialog:has(#pr-panel) {
+    padding: 14px;
+  }
+  .pr-art {
+    width: 74px;
+  }
+  .pr-hero {
+    padding: 8px;
+    gap: 6px;
+  }
+  .pr-hero h3 {
+    font-size: 1.1rem;
+  }
+  .pr-hero small {
+    font-size: 0.8rem;
+  }
+}

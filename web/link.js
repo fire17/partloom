@@ -28,6 +28,7 @@ export async function standalone(path, body) {
   throw Error('כדי לעבוד עם הסדנה הפרטית צריך לחבר את Genie Link')
 }
 
+const printerSession = document.documentElement.hasAttribute('data-printer-session')
 const storage = 'partloom.device.v1'
 const utf8 = new TextEncoder(),
   decode = new TextDecoder()
@@ -81,7 +82,7 @@ const label = () =>
             : 'Browser'
 if (hosted) {
   try {
-    saved = JSON.parse(localStorage.getItem(storage))
+    if (!printerSession) saved = JSON.parse(localStorage.getItem(storage))
   } catch {}
   if (!valid(saved?.secret) || !valid(saved?.peer)) saved = null
   peer = saved?.peer
@@ -226,6 +227,7 @@ async function exchange(s, meta, bytes) {
   return (await Promise.all([response, send(s.conn, meta, bytes)]))[0]
 }
 function remember(joined) {
+  if (printerSession) return
   saved.joined = joined
   try {
     localStorage.setItem(storage, JSON.stringify(saved))
@@ -275,6 +277,7 @@ async function connect() {
         invite,
         pass,
         discover: true,
+        printer: printerSession,
         push: true,
         label:
           label() +
@@ -302,6 +305,7 @@ async function connect() {
     )
     const hello = await deadline(receive(conn), 6000)
     if (hello.status === 403) revoked()
+    if (printerSession && hello.scope !== 'printer') throw Error('Update host')
     if (hello.status !== 200) throw Error('Unavailable')
     invite = pass = undefined
     waiting = hello.scope === 'waiting'
@@ -413,7 +417,8 @@ export async function remote(path, body, file) {
   if (path === 'export' || path === 'sources') return standalone(path, body)
   await discover()
   if (!linked() || (waiting && path !== 'state')) return standalone(path, body)
-  if (!navigator.locks || typeof BroadcastChannel === 'undefined') return serialized(path, body, file)
+  if (printerSession || !navigator.locks || typeof BroadcastChannel === 'undefined')
+    return serialized(path, body, file)
   pool ??= sharedLink(peer, {
     invoke: serialized,
     changed: change,
@@ -437,7 +442,7 @@ function reloadIdentity() {
     if (record?.peer === peer && valid(record.secret) && valid(record.client)) saved = record
   } catch {}
 }
-function leaveBrowser() {
+export function leaveBrowser() {
   pool?.dispose()
   pool = null
   resetTransport()

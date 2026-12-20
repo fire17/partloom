@@ -1,3 +1,4 @@
+import { setupPrinter } from './printer.js'
 import { sessions } from './sessions.js'
 import { conversation } from './conversation.js'
 import { liveStudio, seeViews } from './live.js'
@@ -27,7 +28,12 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     last,
     events,
     version = 0
-  const showStatus = setupLink(sync)
+  const showLink = setupLink(sync),
+    showPrinter = setupPrinter(sync)
+  function showStatus(state) {
+    showLink(state)
+    showPrinter(state)
+  }
   const outbound = outbox(sync)
   const refs = initReferences()
   initCommons(refs)

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="he" dir="rtl" data-hosted data-printer-session>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#14191e" />
+    <title>Partloom · חיבור מדפסת</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/printer.css" />
+    <link rel="stylesheet" href="/station.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <img src="/icon.svg" width="32" height="32" alt="" /><b>Partloom</b><span>מחשב הדפסה</span>
+      </div>
+      <button id="stop">ניתוק</button>
+    </header>
+    <main>
+      <div class="top">
+        <h1>חיבור למדפסת</h1>
+        <div id="signal" role="status">מתחבר לסדנה…</div>
+      </div>
+      <div class="columns">
+        <section class="card" aria-label="בדיקות">
+          <div id="status" aria-live="polite">בודק את המחשב…</div>
+          <button id="check">בדיקה מחדש</button>
+        </section>
+        <div>
+          <section class="card guide">
+            <div class="eyebrow" id="label">השלב הבא</div>
+            <div id="next"></div>
+            <div id="event" role="status"></div>
+            <button id="assist" hidden>בקשת עזרה בזמן אמת בצ׳אט של הסדנה</button>
+            <div role="status" id="support"></div>
+          </section>
+          <section class="card">
+            <h2>תור הדפסה</h2>
+            <div id="jobs">ממתין לחיבור לסדנה</div>
+            <div id="arrival"></div>
+            <button class="subtle" id="folder">תיקיית הקבצים</button>
+          </section>
+        </div>
+      </div>
+      <footer>
+        התוצאות משותפות עם הסדנה כל עוד חלון זה פתוח. בעל הסדנה יכול לבקש בדיקה נוספת, להכין דיסק בדיקה
+        ולנתק את הגשר. סיום החיבור אינו עוצר הדפסה שכבר התחילה.
+      </footer>
+    </main>
+    <script type="module" src="/station.js"></script>
+  </body>
+</html>

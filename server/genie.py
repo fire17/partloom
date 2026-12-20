@@ -57,10 +57,13 @@ def role(peer):
 def call(header, payload, scope, peer):
     verb = header["method"]
     path = header["path"]
-    if verb == "GET":
+    if scope == "printer":
+        allow = (r"printer/(?:report|end|claim|ack|release|help)" if verb == "POST"
+                 else r"jobs/[0-9a-f-]{36}/file" if verb == "GET" else r"(?!)")
+    elif verb == "GET":
         allow = r"(?:state|sessions/[0-9]{1,7}|library(?:/[0-9]{1,7})?|sources|vehicles\?q=[%a-zA-Z0-9._~!()*'+-]{0,1500}|messages/[\da-f-]{36}/(?:media|result|preview|cover|history(?:/[0-9]{1,6})?|program|origin|lineage|(?:original|asset|candidate)/[\da-f-]{36}|frames/[0-7]|views/[1-3])|jobs/[\da-f-]{36}/file)"
     elif verb == "POST":
-        allow = r"(?:room|messages|cad|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop|vote|pick))"
+        allow = r"(?:room|printer/control|messages|cad|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop|vote|pick))"
     else:
         raise ValueError()
     if not re.fullmatch(allow, path):
@@ -96,7 +99,7 @@ def call(header, payload, scope, peer):
             meta["etag"] = digest
         # Resolve access and the current representation before acknowledging
         # any cache hit. An expired membership never gets a file from this path.
-        if verb == "GET" and path.startswith("messages/"):
+        if verb == "GET" and (path.startswith("messages/") or scope == "printer"):
             return transfer(
                 meta, value, header.get("reuse"),
                 cad=header.get("cadGzip") is True and "/original/" in path,
@@ -177,6 +180,35 @@ async def serve(incoming):
                 await transmit(header, data)
 
         auth = await recv(10)
+        if auth.get("printer") is True:
+            # Ephemeral channel. Never enroll a helper as a browser.
+            def admitted():
+                return db.execute(
+                    "SELECT 1 FROM admission WHERE id=1 AND enabled=1"
+                ).fetchone() and not db.execute(
+                    "SELECT 1 FROM visitors WHERE id=? AND blocked=1", (peer,)
+                ).fetchone()
+
+            if not admitted():
+                await send({"status": 403})
+                return
+            await send({"status": 200, "scope": "printer"})
+            while True:
+                header = await recv(90)
+                length = header.get("length", 0)
+                if not isinstance(length, int) or not 0 <= length <= 2048:
+                    return
+                data = await asyncio.wait_for(read(length), 6) if length else b""
+                if not admitted():
+                    await send({"status": 403}, b'{"error":"Room closed"}')
+                    return
+                try:
+                    meta, response = await asyncio.to_thread(call, header, data, "printer", peer)
+                except Exception:
+                    meta, response = {"status": 503}, b'{"error":"Bridge unavailable"}'
+                await send(meta, response)
+                if header["path"] == "printer/end":
+                    return
         if auth.get("invite"):
             pair(peer, auth["invite"])
         discover = auth.get("discover") is True

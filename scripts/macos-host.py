@@ -72,7 +72,9 @@ def release(node, python, codex):
             shutil.copytree(
                 ROOT / folder,
                 stage / folder,
-                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+                ignore=shutil.ignore_patterns(
+                    "__pycache__", "*.pyc", "android", "Partloom-Printer*"
+                ),
             )
         shutil.copy2(ROOT / "package.json", stage)
         (stage / "scripts").mkdir()

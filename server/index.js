@@ -1,3 +1,4 @@
+import { printers } from './printers.js'
 import { strategies } from './intent.js'
 import { MAX_BASE_BYTES } from './base.js'
 import { validatedProgram } from './program.js'
@@ -70,6 +71,45 @@ function broadcast() {
   for (const res of streams) res.write('data: updated\n\n')
 }
 const genie = workshop(db, dir, broadcast)
+// The physical operator can signal this chat once, within a window explicitly
+// opened by the local host. Only the host chooses the message and target.
+const assistance = genie.info(true).direct
+  ? {
+      start(station) {
+        ensure(!genie.busy(), 'תור העבודה מלא', 429)
+        const id = randomUUID()
+        const body =
+          'המפעיל ליד המדפסת ביקש עזרה בחיבור. מזהה התחנה בסדנה הוא ' +
+          station +
+          '. בדוק עכשיו את מצב התחנה הזו באמצעות npm run printer מתוך פרויקט Partloom. אפשר לבקש בדיקה חוזרת או הכנת דיסק בדיקה באמצעות check או prepare עם מזהה התחנה. דווח כאן מה הצליח ומה עדיין דורש פעולה ליד המדפסת. אין להתחיל הדפסה או לבצע פעולות אחרות במחשב המרוחק.'
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          sql('INSERT INTO messages(id,created,body,reply,draft) VALUES(?,?,?,?,?)').run(
+            id,
+            Date.now(),
+            body,
+            '',
+            'null'
+          )
+          genie.enqueue({ id, mode: 'thread', body })
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          throw error
+        }
+        broadcast()
+        return id
+      },
+      status(id) {
+        const stage = genie.task(id)?.progress.stage
+        if (stage === 'answered' || stage === 'ready') return 'answered'
+        if (stage === 'working') return 'working'
+        return ['queued', 'opening', 'inbox', 'routing', 'starting'].includes(stage) ? 'queued' : 'error'
+      },
+    }
+  : undefined
+const stations = printers(sql, broadcast, Date.now, assistance)
+setInterval(stations.sweep, 5000).unref()
 let lastSeen = 0
 setInterval(() => {
   for (const res of streams) res.write(': heartbeat\n\n')
@@ -193,7 +233,8 @@ function state(owner, sender) {
     jobs,
     messages,
     genie: genie.info(owner),
-    bridge: Date.now() - lastSeen < 18000,
+    bridge: Date.now() - lastSeen < 18000 || stations.list().length > 0,
+    printers: stations.list(),
     ai: aiEnabled(),
   }
 }
@@ -352,6 +393,19 @@ async function handle(req, res) {
   const owner = hostOnly || (local && h['x-genie-role'] === 'owner')
   const device = local && h['x-genie-role'] ? h['x-genie-device'] : undefined
   const sender = device || (hostOnly ? 'host' : 'studio')
+  if (local && h['x-genie-role'] === 'printer') {
+    const download = /^\/api\/jobs\/([0-9a-f-]{36})\/file$/.exec(path)
+    if (!post && download) return file(stations.file(device, download[1]), download[1])
+    ensure(post && path.startsWith('/api/printer/'), 'Printer action required', 403)
+    return send(stations.perform(device, path.slice('/api/printer/'.length), await json(req, 2048)))
+  }
+  if (path === '/api/printer/arm' && post) {
+    ensure(hostOnly, 'Local service only', 403)
+    return send(stations.arm((await json(req, 128)).enabled))
+  }
+  if (path === '/api/printer/status' && !post) return send({ printers: stations.list() })
+  if (path === '/api/printer/control' && post)
+    return send(stations.control(await json(req, 1024), owner))
   if (post && path === '/api/arrival') {
     ensure(hostOnly, 'Local service only', 403)
     const { id, label, pass } = await json(req)

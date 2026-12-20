@@ -25,3 +25,4 @@ __pycache__/
 ios/Studio.html
 ios/**/xcuserdata/
 ios/build/
+bridge/desktop/assets/

@@ -29,6 +29,14 @@
         <button data-page="queue"><i data-i="Layers"></i>תור הדפסה</button>
       </nav>
       <div class="tools">
+        <button
+          id="printerConnect"
+          title="חיבור למדפסת תלת־ממד"
+          aria-label="חיבור למדפסת תלת־ממד"
+          aria-haspopup="dialog"
+        >
+          <i data-i="Printer"></i><span>חיבור מדפסת</span>
+        </button>
         <button id="link" dir="ltr"><span></span>Genie Link<b id="people" hidden></b></button
         ><button class="outline" id="upload" aria-label="ייבוא STL">
           <i data-i="Upload"></i>ייבוא STL
@@ -559,6 +567,7 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
       <div class="bridge">
         <i data-i="Printer"></i><strong dir="ltr">Bambu Lab P2S</strong
         ><small class="connection">גשר מנותק</small>
+        <button id="pr-queue" class="outline">חיבור ובדיקה</button>
       </div>
       <p>
         הגשר מעביר קובצי STL למחשב שליד המדפסת. שם בוחרים חומר ופרופיל, בודקים את החיתוך ומאשרים הדפסה
