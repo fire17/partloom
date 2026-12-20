@@ -57,10 +57,12 @@ async function setup(t, local = false, selection = items) {
   const { workshop } = await import('../server/workshop.js')
   const runs = [],
     scans = []
+  const started = Promise.withResolvers()
   const worker = (args) =>
     new Promise((resolve, reject) => {
       const done = () => resolve({ plan: { title: 'done', reply: 'done', operations: [] } })
       runs.push({ ...args, done, fail: () => reject(Error('intentional')) })
+      started.resolve()
       args.signal.addEventListener('abort', () => reject(args.signal.reason), { once: true })
     })
   const w = workshop(db, dir, () => {}, worker, {
@@ -87,7 +89,17 @@ async function setup(t, local = false, selection = items) {
     w.videos.record('first', job.video)
   } else job.youtube = { id: video.youtube, start: 0, prompt: '' }
   w.enqueue(job)
-  await tick()
+  // The upload path awaits statfs before scanning. A single setImmediate can
+  // run first on a busy host, before the rows have even been inserted.
+  const timeout = setTimeout(
+    () => started.reject(Error('Worker did not start: ' + w.task(job.id)?.progress.stage)),
+    5000
+  )
+  try {
+    await started.promise
+  } finally {
+    clearTimeout(timeout)
+  }
   const group = () =>
     db
       .prepare('SELECT job FROM video_series ORDER BY position')
