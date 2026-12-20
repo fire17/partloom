@@ -11,7 +11,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=afff97f21c13" />
+    <link rel="stylesheet" href="/style.css?v=aa41d5fdbc3c" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   <link rel="modulepreload" href="/link/irohman_web.js"><link rel="preload" href="/link/irohman_web_bg.wasm" as="fetch" crossorigin></head>
   <body>
@@ -227,6 +227,17 @@
           </button>
           <form id="composer">
             <div id="conversation" hidden>
+              <button
+                id="scultaToggle"
+                type="button"
+                data-kernel-switch
+                role="switch"
+                aria-checked="false"
+                aria-label="עם Sculta"
+                dir="ltr"
+              >
+                Sculta<span></span>
+              </button>
               <label
                 id="strategyBox"
                 title="בחיפוש נשלחות מילות נושא למאגרי רשת. ליצירה בלי חיפוש בחרו מאפס."
@@ -300,6 +311,17 @@
           <div class="codeHead">
             <div class="sectionTitle">
               <h2 id="codeTitle" dir="ltr">Code Mode</h2>
+              <button
+                id="codeKernel"
+                type="button"
+                data-kernel-switch
+                role="switch"
+                aria-checked="false"
+                aria-label="עם Sculta"
+                dir="ltr"
+              >
+                Sculta<span></span>
+              </button>
               <button id="codeBack">חזרה למודל<i data-i="X"></i></button>
             </div>
             <label class="codeSelect"
@@ -326,6 +348,15 @@
                 ></label>
                 <button id="codeAdd" class="square" title="הוספת קטע" aria-label="הוספת קטע">
                   <i data-i="Plus"></i>
+                </button>
+                <button
+                  id="codePipe"
+                  class="outline"
+                  dir="ltr"
+                  title="הוספת קטע Sculta-Pipe"
+                  aria-label="הוספת קטע Sculta-Pipe"
+                >
+                  + Pipe
                 </button>
                 <button id="codeRemove" class="square" title="הסרת קטע" aria-label="הסרת קטע">
                   <i data-i="Trash2"></i>
@@ -354,6 +385,24 @@
                 </button>
                 <span dir="ltr" id="codeUnits">JavaScript · mm</span>
               </div>
+              <details class="codeHelp">
+                <summary>Sculta · שפות, מעטפות וגלגלי שיניים</summary>
+                <p>
+                  לחצו על ‎+ Pipe כדי להדביק קוד Sculta ישירות. הקטע מוסיף גוף במילימטרים, במיקום שכתבתם.
+                  בחרו פלט יחיד והתחילו שמות עזר בקו תחתון.
+                </p>
+                <pre dir="ltr">
+box(48,32,18) | bevel(vertical,4,6)
+ | shell(2,open_top=true) | align_z0(0)</pre>
+                <p>
+                  בקטע JavaScript רגיל אפשר לשלב צורות של Sculta עם נוסחאות, מחוונים ופעולות חיתוך. הקוטר
+                  הפנימי בדוגמה הוא 6 מ״מ.
+                </p>
+                <pre dir="ltr">
+const n = param("teeth",24,16,36,1)
+add(sculta("gear("+n+",module=1.5,h=6,bore=3)"),[0,0,3])</pre>
+                <p>המתג קובע איך Genie ייצור תוספות חדשות. הרצת קוד מפורש תמיד שומרת את צורות המקור.</p>
+              </details>
               <details class="codeHelp">
                 <summary>נוסחאות וכלי בנייה</summary>
                 <p>
@@ -595,6 +644,6 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=195c4c4fedef"></script>
+    <script type="module" src="/main.js?v=9057cbf7df94"></script>
   </body>
 </html>

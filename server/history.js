@@ -36,6 +36,7 @@ export function designHistory(db) {
         t.active,json_extract(t.progress,'$.time') AS stamp,json_extract(t.progress,'$.stage') AS stage,
         json_extract(t.progress,'$.label') AS label,
         json_extract(t.progress,'$.size') AS size,
+        json_extract(t.progress,'$.metrics.sculta.instances') AS sculta,
         json_extract(t.progress,'$.historyIncomplete') AS incomplete,
         EXISTS(SELECT 1 FROM results WHERE id=m.id) AS final,
         (SELECT max(pass) FROM sheets WHERE id=m.id) AS sheet,

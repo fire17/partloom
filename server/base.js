@@ -38,7 +38,7 @@ function acquire(signal) {
 export async function inspectBase(
   bytes,
   signal,
-  { allowAssembly = false, format, referenceOnly = false } = {}
+  { allowAssembly = false, format, referenceOnly = false, exportFormat } = {}
 ) {
   signal?.throwIfAborted()
   if (format && (!allowAssembly || !['STEP', 'IGES'].includes(format)))
@@ -51,7 +51,7 @@ export async function inspectBase(
     child = fork(new URL('./solid.js', import.meta.url), [], {
       serialization: 'advanced',
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-      execArgv: ['--max-old-space-size=300'],
+      execArgv: ['--max-old-space-size=300', ...(exportFormat ? ['--wasm-max-mem-pages=4096'] : [])],
     })
     return await new Promise((resolve, reject) => {
       abort = () => reject(signal.reason)
@@ -65,6 +65,7 @@ export async function inspectBase(
       })
       child.send({
         importBytes: bytes,
+        exportFormat,
         allowAssembly: allowAssembly === true,
         format,
         referenceOnly: allowAssembly && referenceOnly,

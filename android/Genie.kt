@@ -64,11 +64,12 @@ class Genie(private val ctx: Context) {
         conn=null
     }
     fun request(path:String, text:String?=null, parent:String?=null, submission:String=UUID.randomUUID().toString(),
-                reply:(ByteArray?)->Unit) {
+                kernel:String="classic",reply:(ByteArray?)->Unit) {
         queue.execute {
             val boundary="Partloom"+UUID.randomUUID().toString().replace("-","")
             val data=text?.let {
                 val fields=linkedMapOf("genie" to "design","body" to it,"submission" to submission,"strategy" to "auto")
+                fields["kernel"]=kernel
                 if(parent!=null)fields["parent"]=parent
                 (fields.entries.joinToString("") { (key,value) -> "--$boundary\r\nContent-Disposition: form-data; name=\"$key\"\r\n\r\n$value\r\n" }+"--$boundary--\r\n").toByteArray()
             }

@@ -287,7 +287,10 @@ export function library({ navigate, restore, inspect }) {
     hint()
     const q = $('#librarySearch').value.trim().toLowerCase()
     const rows = allCards().filter((x) =>
-      [x.title, x.body, x.label, x.author].join(' ').toLowerCase().includes(q)
+      [x.title, x.body, x.label, x.author, x.sculta ? 'sculta sculpta' : '']
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
     )
     $('#libraryCount').textContent = rows.length + ' דגמים'
     $('#noDesigns').hidden = !!rows.length
@@ -306,6 +309,7 @@ export function library({ navigate, restore, inspect }) {
               ? 'גרסה ' + Number(x.revision)
               : x.author || 'בסדנה'
       const signature = JSON.stringify([
+        x.sculta,
         x.created,
         x.stamp,
         x.sheet,
@@ -345,6 +349,7 @@ export function library({ navigate, restore, inspect }) {
         '</span></div><b dir="auto">' +
         esc(title) +
         '</b><small>' +
+        (x.sculta ? 'Sculta · ' : '') +
         esc(when(x.created)) +
         ' · ' +
         (count === 1 ? 'שלב אחד' : count + ' שלבים') +

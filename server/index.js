@@ -3,7 +3,7 @@ import { maintainVideoRuntime } from './video-runtime.js'
 import { youtubeReference } from '../shared/youtube.js'
 import { printers } from './printers.js'
 import { strategies } from './intent.js'
-import { MAX_BASE_BYTES } from './base.js'
+import { MAX_BASE_BYTES, inspectBase } from './base.js'
 import { validatedProgram } from './program.js'
 import { buildModel } from './design.js'
 import { gzip } from 'node:zlib'
@@ -546,6 +546,28 @@ async function handle(req, res) {
       references: load('parts', 'examples'),
     })
   }
+  if (post && path === '/api/sculta-export') {
+    const data = await form(req, MAX_BASE_BYTES + 4096)
+    const upload = data.get('file'),
+      format = data.get('format')
+    ensure(upload instanceof File && ['3mf', 'glb', 'svg'].includes(format), 'קובץ או פורמט שגוי', 400)
+    const abort = new AbortController()
+    res.once('close', () => {
+      if (!res.writableFinished) abort.abort()
+    })
+    try {
+      const { bytes } = await inspectBase(new Uint8Array(await upload.arrayBuffer()), abort.signal, {
+        exportFormat: format,
+      })
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': 'attachment; filename="partloom.' + format + '"',
+      })
+      return res.end(bytes)
+    } catch (e) {
+      throw problem(422, String(e.message).slice(0, 220))
+    }
+  }
   if (post && path === '/api/cad') {
     ensure(genie.info(owner).enabled, 'Genie Link required', 409)
     const data = await json(req, 300000)
@@ -822,10 +844,12 @@ async function handle(req, res) {
       'נדרשים תמונה או סרטון עד 40MB'
     )
     const mode = f.get('genie'),
+      kernel = f.get('kernel') || undefined,
       parent = f.get('parent'),
       recheck = f.get('recheck') === 'yes',
       reasoning = f.get('reasoning') || 'high'
     ensure(['medium', 'high', 'max'].includes(reasoning), 'Invalid design effort')
+    ensure(!kernel || ['classic', 'sculta'].includes(kernel), 'Unknown CAD engine')
     if (mode) {
       ensure(!useAI && genie.info(owner).enabled, 'Genie Link is not enabled', 409)
       ensure(
@@ -1021,6 +1045,7 @@ async function handle(req, res) {
           program,
           context,
           reasoning,
+          kernel,
           priorImages,
           strategy,
           sourceTask,

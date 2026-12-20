@@ -2,10 +2,19 @@ import { $, api, esc, mm, toast } from './ui.js'
 import { readMesh } from './live.js'
 import { gauge } from '../shared/gauge.js'
 import { showcases } from '../shared/showcase.js'
+import { scultaExamples } from '../shared/sculta-examples.js'
+import { chooseKernel, kernel, pipeBlock, pipeText } from './kernel.js'
 
 const examples = [
   ...showcases,
   gauge,
+  ...scultaExamples,
+  {
+    title: 'Sculta · עורך Pipe',
+    operations: [
+      pipeBlock('box(48,32,18) | bevel(vertical,4,6)\n  | shell(2,open_top=true) | align_z0(0)'),
+    ],
+  },
   {
     title: 'מודל חדש',
     operations: [
@@ -39,6 +48,7 @@ async function build(program) {
     params: meta.params || [],
     probes: meta.metrics?.probes,
     mechanism: meta.metrics?.mechanism,
+    sculta: meta.metrics?.sculta,
     triangles: meta.triangles,
     elapsed,
   }
@@ -273,7 +283,7 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     const steps = session.program.operations
     block.replaceChildren(...steps.map(({ label }, i) => new Option(i + 1 + ' · ' + label, String(i))))
     block.selectedIndex = index
-    source.value = steps[index].code
+    showSource(steps[index])
     $('#codeRemove').disabled = steps.length <= 1
     $('#codeAdd').disabled = steps.length >= 48
     showOverrides()
@@ -287,11 +297,21 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     session.program.values = {}
     queue(0)
   }
-  block.onchange = () => {
-    source.value = session.program.operations[block.selectedIndex].code
+  function showSource(op) {
+    const pipe = pipeText(op)
+    const raw = pipe !== undefined
+    source.value = pipe ?? op.code
+    source.dataset.language = raw ? 'pipe' : 'js'
+    source.maxLength = raw ? 12000 : 24000
+    $('#codeUnits').textContent = raw ? 'Sculta-Pipe · mm' : 'JavaScript · mm'
+    source.placeholder = raw
+      ? 'box(48,32,18) | bevel(vertical,4,6)'
+      : 'add(box(30, 20, 4, 3), [0, 0, 2])'
   }
+  block.onchange = () => showSource(session.program.operations[block.selectedIndex])
   source.oninput = () => {
-    session.program.operations[block.selectedIndex].code = source.value
+    session.program.operations[block.selectedIndex].code =
+      source.dataset.language === 'pipe' ? pipeBlock(source.value).code : source.value
     queue(520)
   }
   source.onkeydown = (e) => {
@@ -301,6 +321,17 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     }
   }
   $('#codeRun').onclick = () => queue(0)
+  $('#codePipe').onclick = () => {
+    const steps = session.program.operations
+    if (steps.length >= 48) return
+    const empty = !steps[block.selectedIndex].code.trim()
+    const index = empty ? block.selectedIndex : steps.length
+    steps[index] = pipeBlock('')
+    chooseKernel('sculta')
+    renderCode(index)
+    source.focus()
+    queue(520)
+  }
   $('#codeAdd').onclick = () => {
     const steps = session.program.operations
     steps.push({ label: 'קטע חדש', code: '' })
@@ -378,7 +409,7 @@ export function initCodeMode(studio, sendDesign, detach, current) {
         return
       }
     }
-    if (s.program.operations.some((op) => !op.code.trim())) {
+    if (s.program.operations.some((op) => !(pipeText(op) ?? op.code).trim())) {
       status('error', 'כתבו קוד בקטע הריק או הסירו אותו.')
       return
     }
@@ -413,7 +444,12 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       const changed = JSON.stringify(s.program) !== s.initial
       compare.disabled = !changed
       save.disabled = !!s.parent && !changed && picker.value !== 'recovered'
-      s.stats = Number(triangles).toLocaleString('en-US') + ' משולשים · ⁦' + elapsed + ' ms⁩'
+      s.stats =
+        (result.sculta ? 'Sculta · ' + result.sculta.instances + ' מופעים · ' : '') +
+        Number(triangles).toLocaleString('en-US') +
+        ' משולשים · ⁦' +
+        elapsed +
+        ' ms⁩'
       status('ready', s.stats)
     } catch (e) {
       if (s === session && seq === s.seq) status('error', e.message)
@@ -461,11 +497,17 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       const clean = { ...programOf(data), title: data.title || title }
       s.initial = JSON.stringify(clean)
       s.program = structuredClone(restored ? clean : drafts.get(key) || clean)
+      if (!model && s.program.operations.some((o) => /\bsculta\s*\(/.test(o.code)))
+        chooseKernel('sculta')
       s.title = s.program.title
       paint()
       renderParams(data.params || [])
       renderCode()
-      tab((!!model && !data.params?.length) || example === examples.at(-1))
+      tab(
+        (!!model && !data.params?.length) ||
+          example === examples.at(-1) ||
+          pipeText(s.program.operations[0]) !== undefined
+      )
       body.inert = false
       $('#codeTune').disabled = $('#codeEdit').disabled = false
       if (model && !drafts.has(key))
@@ -490,6 +532,7 @@ export function initCodeMode(studio, sendDesign, detach, current) {
         new Option('גרסה ' + parent.task.revision + ' · ' + parent.task.progress.label, 'model')
       )
     picker.replaceChildren(...options)
+    if (!parent && kernel() === 'sculta') picker.value = String(examples.indexOf(scultaExamples[0]))
     panel.hidden = label.hidden = false
     $('aside').scrollTop = 0
     window.scrollTo(0, 0)

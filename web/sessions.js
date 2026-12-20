@@ -1,3 +1,4 @@
+import { chooseKernel, kernel } from './kernel.js'
 import { videoTime } from '../shared/youtube.js'
 import { $, api, close, esc, icon, modal, toast } from './ui.js'
 import { labels, running } from './genie.js'
@@ -80,6 +81,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
     const note = {
       text: idea.value,
       mode: $('#mode').value,
+      kernel: kernel(),
       strategy: $('#strategy').value,
       date: Date.now(),
       // Never apply the scale from a different model, even if it stays
@@ -98,6 +100,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
   }
   function restoreComposer(id) {
     const note = notes.get(id)
+    chooseKernel(note?.kernel || find(id)?.task?.progress?.kernel)
     idea.value = note?.text || ''
     refs.restore(files.get(id))
     $('#mode').value = ['design', 'medium', 'max'].includes(note?.mode) ? note.mode : 'design'
@@ -426,6 +429,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
       if (!m) throw Error('לא ניתן לפתוח את העבודה')
       current = m.id
       const note = notes.get(current)
+      chooseKernel(note?.kernel || m.task.progress.kernel)
       if (running(m.task)) live.follow(m.id)
       else {
         let model = m
@@ -458,6 +462,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
     render()
   })
   window.addEventListener('pagehide', stash)
+  window.addEventListener('kernel-change', stash)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stash()
   })
@@ -467,7 +472,10 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
     if (expected?.model === id) {
       current = expected.key
       studio.restoreView(expected.snapshot)
-    } else current = id
+    } else {
+      if (id && current !== id) chooseKernel(notes.get(id)?.kernel || find(id)?.task?.progress?.kernel)
+      current = id
+    }
     expected = null
     epoch++
     initial = null
@@ -487,7 +495,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
   return {
     select: switchTo,
     openSeries: showSeries,
-    submitted(id, body) {
+    submitted(id, body, chosen) {
       epoch++
       initial = expected = null
       if (current) {
@@ -496,7 +504,11 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
         else if (notes.has(current)) notes.get(current).text = ''
       }
       current = id
-      notes.set(id, { submitted: String(body || 'תמונת ייחוס').slice(0, 120), date: Date.now() })
+      notes.set(id, {
+        submitted: String(body || 'תמונת ייחוס').slice(0, 120),
+        date: Date.now(),
+        kernel: chosen,
+      })
       persist()
     },
     refresh(messages) {

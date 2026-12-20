@@ -596,7 +596,7 @@ class OpenSTL: Activity(){
         val list=workList?:return
         list.removeAllViews()
         val jobs=designs()
-        if(!online||jobs.isEmpty())list.add(label(if(online)t("No designs yet","אין עבודות עדיין") else t("Reconnecting to the Mac…","מתחבר מחדש למק…"),14,muted),-1,48)
+        if(!online||jobs.isEmpty())list.add(label(if(online)t("No designs yet","אין עבודות עדיין") else t("Reconnecting to the workshop…","מתחבר מחדש לסדנה…"),14,muted),-1,48)
         val prior=jobs.map{val task=it.getJSONObject("task");task.optString("prior",task.optString("parent"))}.toSet()
         for(m in jobs.filter{active(it)||!prior.contains(it.getString("id"))}.sortedBy{!active(it)}){
             val item=column().padded(14,10)
@@ -607,7 +607,8 @@ class OpenSTL: Activity(){
             val subtitle=if(active(m)) "●  "+p.optString("label") else
                 if(m.optInt("hasFile")==1) "STL   ·   "+m.getJSONObject("task").optInt("revision").let{"v$it"}+"   ·   "+m.optString("body")
                 else m.optString("reply").ifBlank{p.optString("label")}
-            item.add(label(subtitle,13,if(active(m))aqua else muted),-1,23)
+            val engine=if(p.optJSONObject("metrics")?.has("sculta")==true || active(m) && p.optString("kernel")=="sculta")"Sculta   ·   " else ""
+            item.add(label(engine+subtitle,13,if(active(m))aqua else muted),-1,23)
             item.setOnClickListener{
                 workDialog?.dismiss()
                 if(!online){notice(t("Genie Link is offline","Genie Link מנותק"));return@setOnClickListener}
@@ -636,16 +637,26 @@ class OpenSTL: Activity(){
             visibility=if(parent!=null)View.VISIBLE else View.GONE
         }
         box.add(edit)
+        val enhanced=CheckBox(this).apply{
+            text=t("With Sculta","עם Sculta")
+            isChecked=pending.getBoolean("sculta",false)
+        }
+        val previous=designs().firstOrNull{it.optString("id")==parent}?.let{step(it).optString("kernel")}
+        edit.setOnCheckedChangeListener{_,checked->
+            enhanced.isChecked=if(checked && !previous.isNullOrEmpty()) previous=="sculta" else pending.getBoolean("sculta",false)
+        }
+        box.add(enhanced)
         box.add(label(t("Only your prompt is sent to the workshop.","רק הטקסט יישלח לסדנה."),13,muted),-1,40)
         val dlg=AlertDialog.Builder(this).setTitle(t("New design","עבודה חדשה")).setView(box)
             .setNegativeButton(android.R.string.cancel,null).setPositiveButton(t("Send","שליחה"),null).create()
-        dlg.setOnDismissListener{pending.edit().putString("idea",input.text.toString()).apply()}
+        dlg.setOnDismissListener{pending.edit().putString("idea",input.text.toString()).putBoolean("sculta",enhanced.isChecked).apply()}
         dlg.show()
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
             val body=input.text.toString().trim()
             if(body.isEmpty())return@setOnClickListener
             val base=if(edit.isChecked)parent else null
-            val key=body+"|"+base
+            val kernel=if(enhanced.isChecked)"sculta" else "classic"
+            val key=body+"|"+base+if(enhanced.isChecked)"|sculta" else ""
             val submission=if(key==pending.getString("retry",null))pending.getString("submission",null) else null
             val token=submission?:UUID.randomUUID().toString()
             pending.edit().putString("retry",key).putString("submission",token).apply()
@@ -653,7 +664,7 @@ class OpenSTL: Activity(){
             val ticket=++generation
             detach();busy.visibility=View.INVISIBLE
             progress.text=t("Sending request…","שולח בקשה…")
-            link.request("messages",body,base,token){response->
+            link.request("messages",body,base,token,kernel){response->
                 val id=runCatching{JSONObject(String(response!!,Charsets.UTF_8)).getString("id")}.getOrNull()
                 main.post{
                     if(isDestroyed)return@post

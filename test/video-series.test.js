@@ -81,7 +81,14 @@ async function setup(t, local = false, selection = items) {
       return { items: selection }
     },
   })
-  const job = { id: 'first', body: 'request', mode: 'design', images: [], strategy: 'auto' }
+  const job = {
+    id: 'first',
+    body: 'request',
+    mode: 'design',
+    images: [],
+    strategy: 'auto',
+    kernel: 'sculta',
+  }
   if (local) {
     db.exec("UPDATE messages SET mime='video/mp4',media=X'04' WHERE id='first'")
     job.video = { times: [0] }
@@ -111,6 +118,7 @@ async function setup(t, local = false, selection = items) {
 test('seven designs on one source run serially, other sessions are concurrent, failed items retry in isolation', async (t) => {
   const { w, runs, scans, db, ids } = await setup(t)
   assert.equal(ids.length, 7)
+  assert(ids.every((id) => w.task(id).progress.kernel === 'sculta'))
   assert.equal(runs.length, 1)
   assert.equal(ids[0], 'first')
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM receipts WHERE author='אב'").get().n, 7)
@@ -119,6 +127,8 @@ test('seven designs on one source run serially, other sessions are concurrent, f
   w.enqueue({ id: 'other', mode: 'design', body: 'other', images: [] })
   await tick()
   assert.equal(runs[1].body, 'other')
+  assert.equal(runs[1].kernel, 'classic')
+  assert.equal(runs[0].kernel, 'sculta')
   runs[1].done()
   runs[0].fail()
   await tick()
@@ -131,6 +141,7 @@ test('seven designs on one source run serially, other sessions are concurrent, f
   runs[2].done()
   await tick()
   assert.equal(runs[3].video.focus.position, 1)
+  assert.equal(runs[3].kernel, 'sculta')
   assert.equal(w.cancel(ids[3]), true)
   for (const n of [1, 3, 5, 6, 7]) {
     const r = runs.at(-1)

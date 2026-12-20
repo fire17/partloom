@@ -1,4 +1,4 @@
-# Partloom STL 2.1 for Android
+# Partloom STL 2.2 for Android
 
 [Download the signed APK](https://3d.akeyo.io/Partloom-STL.apk) and open it on Android 8 or later. If you received the app in a ZIP, extract the APK first. It has its own launcher icon and uses Android views and OpenGL ES. It can upgrade the original Partloom STL file opener in place. No browser installation is required.
 
@@ -11,6 +11,8 @@
 - The app accepts up to 32 MiB per input and per expanded STL, 500,000 triangles and 512 entries per ZIP.
 
 ## Genie Link
+
+Choose **With Sculta** when sending a new design or revision. The engine runs on the workshop server. Sculta results open in the same native viewer with section planes and STL export. The switch is remembered on this device. A revision initially follows the original job’s engine.
 
 The app connects to the workshop in `docs/room.json` with its own device identity. **Work** lists active and finished designs. Select one to see progress and load available previews or the final STL. Tap **＋** for a separate request. Select **Continue this design** to edit a result from the workshop. A local STL stays on the device when you send a text request. Genie needs connectivity and a running workshop. Advanced CAD editing, motion checks and print preparation remain in [Studio](https://3d.akeyo.io/).
 

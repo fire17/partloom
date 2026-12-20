@@ -1,4 +1,6 @@
 import { $, api, icon, modal, toast } from './ui.js'
+import { stl } from '../shared/geometry.js'
+import { pipeBlock, pipeText } from './kernel.js'
 export function downloadFile(blob, title, ext) {
   const link = document.createElement('a')
   const url = URL.createObjectURL(blob)
@@ -27,6 +29,7 @@ export async function exportCad(meshes, title, format) {
   }
 }
 export function cadMenu({ mesh, title, id, program, restore }) {
+  const raw = program?.operations?.length === 1 ? pipeText(program.operations[0]) : undefined
   modal(
     'CAD · ייצוא ועריכה',
     `<section id="cadFiles">
@@ -34,12 +37,56 @@ export function cadMenu({ mesh, title, id, program, restore }) {
  <button class="outline" id="exportStep">${icon('Download')} STEP · משטחים מישוריים</button>
  <button class="outline" id="exportScad">${icon('Download')} OpenSCAD · רשת וקנה מידה</button>
  <p>שני הקבצים משמרים את הפאות והמידות. לעריכת הנוסחאות המקוריות השתמשו בקובץ הפרויקט.</p>
+ ${restore ? '<p>Sculta · המרה בשרת של הרשת המוצגת במילימטרים</p><div class="buttons scultaFormats" dir="ltr">' + ['3MF', 'GLB', 'SVG'].map((f) => '<button class="outline" id="export' + f + '" data-format="' + f.toLowerCase() + '">' + icon('Download') + ' ' + f + '</button>').join('') + '</div><p>3MF להדפסה · GLB לתצוגה · SVG לשרטוט עם מידות</p>' : ''}
+ ${raw !== undefined ? '<button class="outline" id="exportPipe">' + icon('Download') + ' Sculta-Pipe</button>' : ''}
  ${program || id ? '<button class="outline" id="exportProgram">' + icon('Download') + ' קוד המקור · Partloom JSON</button><p>הפרויקט כולל את הנוסחאות המקוריות לפני שינויי קנה מידה בסטודיו. עריכה על בסיס STL דורשת גישה למקור השמור בסדנה.</p>' : ''}
- ${restore ? '<button class="outline" id="importProgram">' + icon('Upload') + ' פתיחת פרויקט ב־Code Mode</button><input hidden type="file" id="programFile" accept=".json">' : ''}
- <output role="status" id="cadMessage"></output></section>`
+ ${restore ? '<button class="outline" id="importProgram">' + icon('Upload') + ' פתיחת פרויקט או קובץ Sculta-Pipe</button><input hidden type="file" id="programFile" accept=".json,.sculta,.pipe">' : ''}
+ <output role="status" id="cadMessage"></output><div id="drawingView" hidden><img alt="שרטוט Sculta עם מידות בשלושה מבטים ובמבט איזומטרי" /></div></section>`
   )
   const box = $('#cadFiles'),
     status = $('#cadMessage')
+  let blueprint
+  const drawing = $('#drawingView')
+  const diagram = drawing.querySelector('img')
+  diagram.onclick = () => drawing.classList.toggle('zoomed')
+  $('#dialog').addEventListener(
+    'close',
+    () => {
+      if (diagram.src) URL.revokeObjectURL(diagram.src)
+    },
+    { once: true }
+  )
+  if (raw !== undefined)
+    $('#exportPipe').onclick = () =>
+      downloadFile(new Blob([raw], { type: 'text/plain' }), title, 'sculta')
+  for (const button of box.querySelectorAll('[data-format]')) {
+    button.disabled = !mesh
+    button.onclick = async () => {
+      const format = button.dataset.format
+      if (format === 'svg' && blueprint) return downloadFile(blueprint, title, format)
+      box.inert = true
+      status.textContent = 'Sculta · ממיר את הרשת…'
+      try {
+        const form = new FormData()
+        form.set('format', format)
+        form.set('file', new Blob([stl(mesh)], { type: 'model/stl' }), 'part.stl')
+        const bytes = await api('sculta-export', form, true)
+        if (!box.isConnected || !$('#dialog').open) return
+        if (format === 'svg') {
+          blueprint = new Blob([bytes], { type: 'image/svg+xml' })
+          diagram.src = URL.createObjectURL(blueprint)
+          drawing.hidden = false
+          drawing.scrollIntoView({ block: 'nearest' })
+        }
+        downloadFile(bytes, title, format)
+        status.textContent = 'הקובץ מוכן'
+      } catch (e) {
+        status.textContent = 'לא ניתן לייצא · ' + e.message
+      } finally {
+        box.inert = false
+      }
+    }
+  }
   for (const format of ['step', 'scad', 'program']) {
     const b = $('#export' + format[0].toUpperCase() + format.slice(1))
     if (!b) continue
@@ -72,7 +119,10 @@ export function cadMenu({ mesh, title, id, program, restore }) {
       const f = input.files[0]
       if (!f) return
       if (f.size > 300000) throw Error()
-      const { operations, values, title, baseId } = JSON.parse(await f.text())
+      const text = await f.text()
+      const { operations, values, title, baseId } = /\.(sculta|pipe)$/i.test(f.name)
+        ? { operations: [pipeBlock(text)], title: f.name }
+        : JSON.parse(text)
       if (
         !Array.isArray(operations) ||
         !operations.length ||
@@ -87,7 +137,7 @@ export function cadMenu({ mesh, title, id, program, restore }) {
       $('#dialog').close()
       restore({ codeKey: crypto.randomUUID(), program, title: program.title })
     } catch {
-      toast('בחרו פרויקט Partloom עם קטעי קוד תקינים')
+      toast('בחרו פרויקט Partloom או קובץ Sculta-Pipe תקין')
     }
   }
 }

@@ -16,6 +16,12 @@ function vector(v, min, max, length = 3) {
 // Planar, star-shaped end caps can share a single fan center per end.
 function skin({ Manifold, Mesh }, rows) {
   if (!Array.isArray(rows) || !Array.isArray(rows[0])) throw Error('Missing rings')
+  if (rows[0].length < 3 || rows[0].length > 512)
+    throw Error(
+      'Ring has ' +
+        rows[0].length +
+        ' points. Use 3–512 points per ring, or use sculta("gear(...)") for involute teeth in Sculta mode.'
+    )
   const n = count(rows[0].length, 3, 512),
     layers = count(rows.length, 2, 1026)
   const vertices = layers * n,
@@ -109,7 +115,7 @@ export function construct(mod, source) {
     original = false,
     body
   const M = mod.Manifold
-  function apply(steps) {
+  function apply(steps, sculta) {
     instances += steps.length
     if (instances > 512) throw Error('Maximum 512 instances')
     let group = [],
@@ -141,7 +147,7 @@ export function construct(mod, source) {
       if (!op || !['add', 'cut', 'keep'].includes(op.op)) throw Error('Invalid primitive')
       if (kind !== op.op || kind === 'keep') flush()
       kind = op.op
-      const part = shapeOf(mod, op, source)
+      const part = op.shape === 'sculta' ? sculta.shape(op) : shapeOf(mod, op, source)
       total += part.numTri()
       if (source && total > 650000)
         throw Error('יותר מדי משולשים בתוכנית. הפחיתו את מספר עותקי הבסיס או את צפיפות הפרטים')

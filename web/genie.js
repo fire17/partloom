@@ -9,8 +9,10 @@ export function setupLink(sync) {
   const button = $('#link'),
     mode = $('#mode')
   function hint() {
-    $('#conversation').hidden = $('#modeBox').hidden || !['design', 'medium', 'max'].includes(mode.value)
+    $('#conversation').hidden =
+      $('#modeBox').hidden || !['design', 'medium', 'max', 'thread'].includes(mode.value)
     const thread = mode.value === 'thread'
+    $('#conversation').classList.toggle('private', thread)
     $('#findRefs').hidden = $('#attach').hidden = thread
     if (!$('#modeBox').hidden && matchMedia('(max-width: 860px)').matches) {
       $('#idea').placeholder = thread ? 'כתבו הודעה' : mode.value ? 'שאלו את Genie' : 'בחרו תבנית'
@@ -401,6 +403,7 @@ export function activity(m) {
         (engine
           ? ' · <bdi dir="ltr">' + esc(engine.model) + ' · ' + esc(engine.effort) + '</bdi>'
           : '')) +
+    (p.metrics?.sculta || (busy && p.kernel === 'sculta') ? ' · Sculta' : '') +
     '</span><span>' +
     (percent === null ? '' : percent + '%') +
     '</span></div>' +

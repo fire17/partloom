@@ -69,7 +69,7 @@ export function desktopConnector({ claimMs = 5000, pollMs = 18000, leaseMs = 600
 
 // Reuse only the private workshop conversation. Never import the Desktop
 // transcript, expose its socket to the host, or give the model a shell.
-export async function cloudAnswer({ body, history, signal, emit, worker, ask = decide }) {
+export async function cloudAnswer({ body, history, signal, emit, worker, kernel, ask = decide }) {
   const label = 'Astra 6.3 · Server 2'
   emit({ stage: 'working', label })
   const answer = await ask({
@@ -89,6 +89,7 @@ export async function cloudAnswer({ body, history, signal, emit, worker, ask = d
   if (answer.action !== 'build') throw Error('Unexpected assistant response')
   const { plan, built, reports } = await worker({
     body: answer.text.slice(0, 5000),
+    kernel,
     signal,
     update: emit,
   })

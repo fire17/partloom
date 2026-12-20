@@ -39,7 +39,11 @@ try {
   await page.route('**/*', async (route) => {
     const req = route.request()
     if (!req.url().startsWith(site)) return route.abort()
-    if (req.method() === 'GET' || req.url() === site + 'api/cad') return route.continue()
+    if (
+      req.method() === 'GET' ||
+      ['api/cad', 'api/sculta-export'].includes(req.url().slice(site.length))
+    )
+      return route.continue()
     if (req.url() !== site + 'api/messages' || req.method() !== 'POST') return route.abort()
     submission = await new Response(req.postDataBuffer(), {
       headers: { 'content-type': req.headers()['content-type'] },
@@ -49,6 +53,42 @@ try {
   const ready = () => page.waitForSelector('#codeStatus[data-state="ready"]')
   const size = () => page.textContent('#dims')
   await page.goto(site)
+  await page.waitForSelector('#scultaToggle')
+  const toggle = page.locator('#scultaToggle')
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await toggle.click()
+  await page.reload()
+  await page.waitForSelector('#scultaToggle[aria-checked="true"]')
+  await page.click('#openCode')
+  await ready()
+  assert.match(await page.textContent('#codeStatus'), /Sculta/)
+  assert.equal(await page.getAttribute('#codeKernel', 'aria-checked'), 'true')
+  await page.selectOption('#codeModel', { label: 'Sculta · עורך Pipe' })
+  await ready()
+  assert.equal(await page.getAttribute('#codeSource', 'data-language'), 'pipe')
+  await page.fill('#codeSource', 'box(40,20,8) | bevel(vertical,2,6) | cut(cyl(3,12))')
+  await page.press('#codeSource', 'Control+Enter')
+  await ready()
+  assert.equal(await size(), '40 × 20 × 8 mm')
+  await page.click('#codeCAD')
+  for (const [id, ext] of [
+    ['exportPipe', 'sculta'],
+    ['export3MF', '3mf'],
+    ['exportSVG', 'svg'],
+    ['exportGLB', 'glb'],
+  ]) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#' + id)])
+    assert(file.suggestedFilename().endsWith('.' + ext))
+    assert.equal(await file.failure(), null)
+  }
+  await page.keyboard.press('Escape')
+  await page.click('#codeSave')
+  await page.waitForSelector('#codeMode', { state: 'hidden' })
+  assert.equal(submission.get('kernel'), 'sculta')
+  assert.match(JSON.parse(submission.get('program')).operations[0].code, /add\(sculta\(/)
+  await toggle.click()
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  console.log('Sculta toggle, gear demo, Pipe editing, persistence, exports and review passed')
   await page.click('#openCode')
   await ready()
   await page.selectOption('#codeModel', { label: 'מודל חדש' })
@@ -111,6 +151,7 @@ detail("opening", 35, 40, 2, 0, -0.2)`
   await page.click('#codeSave')
   await page.waitForSelector('#codeMode', { state: 'hidden' })
   assert.equal(submission.get('genie'), 'design')
+  assert.equal(submission.get('kernel'), 'classic')
   assert(!submission.has('parent'))
   const saved = JSON.parse(submission.get('program'))
   assert.equal(saved.operations[0].code, program(4))

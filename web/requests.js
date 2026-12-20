@@ -1,6 +1,7 @@
 import { youtubeReference } from '../shared/youtube.js'
 import { setupPrinter } from './printer.js'
 import { sessions } from './sessions.js'
+import { initKernel, kernel } from './kernel.js'
 import { conversation } from './conversation.js'
 import { liveStudio, seeViews, readMesh } from './live.js'
 import { rememberLibrary, warmLibrary, forgetLibrary } from './cache.js'
@@ -67,6 +68,7 @@ export function initRequests(navigate, page, current, open, studio) {
   })
   let recent = [],
     archive = []
+  initKernel()
   const work = sessions({
     studio,
     live,
@@ -84,12 +86,13 @@ export function initRequests(navigate, page, current, open, studio) {
       : currentMessages.find((m) => m.id === $('#review').dataset.version && !readOnly(m))
   )
   async function sendDesign(form) {
+    if (!form.has('kernel')) form.set('kernel', kernel())
     const id = crypto.randomUUID()
     form.set('submission', id)
     const selected = $('#mode').value
     form.set('reasoning', ['medium', 'max'].includes(selected) ? selected : 'high')
     const result = await outbound.send(form)
-    work.submitted(id, form.get('body'))
+    work.submitted(id, form.get('body'), form.get('kernel'))
     live.follow(id)
     chat.reset()
     if (page() !== 'studio') navigate('studio')
@@ -229,7 +232,9 @@ export function initRequests(navigate, page, current, open, studio) {
       const engine = document.createElement('div')
       engine.className = 'designEngine'
       engine.dir = 'ltr'
-      engine.textContent = [p.engine.model, p.engine.effort].filter(Boolean).join(' · ')
+      engine.textContent = [p.engine.model, p.engine.effort, p.metrics?.sculta ? 'Sculta' : null]
+        .filter(Boolean)
+        .join(' · ')
       el.querySelector('.buttons').before(engine)
     }
     if (p.metrics) {
@@ -246,6 +251,20 @@ export function initRequests(navigate, page, current, open, studio) {
       const surface = document.createElement('p')
       surface.textContent = 'שטח פנים ' + (p.metrics.surfaceMm2 / 100).toFixed(2) + ' סמ״ר'
       checks.append(surface)
+      if (p.metrics.sculta) {
+        const { unique, instances, bores, strict } = p.metrics.sculta
+        const line = document.createElement('p')
+        line.textContent = 'Sculta · ' + instances + ' מופעים מתוך ' + unique + ' צורות שנבדקו'
+        if (strict) line.textContent += ' · הרשת הסופית עברה בדיקת תקינות'
+        checks.append(line)
+        if (bores?.length) {
+          const holes = document.createElement('p')
+          holes.textContent =
+            'קטרים שזוהו ברשת הסופית במ״מ · ' +
+            bores.map((b) => 'Ø' + Number(b.diameter.toFixed(2))).join(' · ')
+          checks.append(holes)
+        }
+      }
       if (p.metrics.staticGap) {
         const gap = document.createElement('p'),
           { mm, atLeast } = p.metrics.staticGap
@@ -929,7 +948,10 @@ export function initRequests(navigate, page, current, open, studio) {
     if (youtube && file) return toast('שלחו קישור YouTube או קובץ בכל פעם')
     if (mode === 'thread' && file) return toast('הצ׳אט מקבל טקסט בלבד. הסירו את הקובץ או בחרו Genie.')
     if (mode && !online && !member()) return toast('ממתין לחיבור ל־Genie Link')
-    if (mode) form.set('genie', mode)
+    if (mode) {
+      form.set('genie', mode)
+      form.set('kernel', kernel())
+    }
     form.set('body', body)
     $('.send').disabled = true
     try {

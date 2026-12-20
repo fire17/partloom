@@ -32,6 +32,7 @@
   "dependencies": {
     "manifold-3d": "4.0.0",
     "occt-import-js": "0.0.23",
-    "quickjs-emscripten": "0.32.0"
+    "quickjs-emscripten": "0.32.0",
+    "sculta-3d": "0.4.7"
   }
 }

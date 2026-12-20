@@ -113,7 +113,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     const old = current?.progress
     if (!old) return
     const history = old.history || []
-    const item = { ...event, time: Date.now() }
+    const item = { ...event, time: Date.now(), ...(old.kernel ? { kernel: old.kernel } : {}) }
     if (old.stage === event.stage && old.label === event.label && old.done === event.done) return
     if (current.mode === 'design') {
       try {
@@ -159,13 +159,19 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     const current = task(id)
     if (!['stopped', 'interrupted', 'error'].includes(current?.progress.stage)) return false
     const { body } = query('SELECT body FROM messages WHERE id=?').get(id)
-    const queued = { stage: 'queued', label: 'ניסיון נוסף · ' + current.series.title, time: Date.now() }
+    const kernel = current.progress.kernel
+    const queued = {
+      stage: 'queued',
+      label: 'ניסיון נוסף · ' + current.series.title,
+      time: Date.now(),
+      kernel,
+    }
     db.exec('BEGIN IMMEDIATE')
     try {
       query('INSERT INTO waiting VALUES(?,?,?)').run(
         id,
         'design',
-        serialize({ body, strategy: 'create', clip: true })
+        serialize({ body, strategy: 'create', clip: true, kernel })
       )
       query('UPDATE tasks SET active=2,progress=? WHERE id=?').run(
         JSON.stringify({
@@ -184,10 +190,15 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     queueMicrotask(dispatch)
     return true
   }
-  async function route(id, body, signal) {
+  async function route(id, body, signal, kernel) {
+    const desktopBody =
+      kernel === 'sculta'
+        ? body +
+          '\n\nFor 3D modeling requests, use Partloom’s sculta() geometry helper directly in the project. No MCP.'
+        : body
     if (desktop) {
       const emit = (event) => update(id, event)
-      let result = await desktop.offer(id, body, signal, emit)
+      let result = await desktop.offer(id, desktopBody, signal, emit)
       signal.throwIfAborted()
       if (!result) {
         const history = query(
@@ -195,7 +206,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
         )
           .all(id)
           .reverse()
-        result = await cloudAnswer({ body, signal, history, emit, worker })
+        result = await cloudAnswer({ body, signal, history, emit, worker, kernel })
       }
       signal.throwIfAborted()
       db.exec('BEGIN IMMEDIATE')
@@ -217,7 +228,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     })
     child.on('error', () => {})
     child.stdin.on('error', () => {})
-    child.stdin.end(JSON.stringify({ id, body }))
+    child.stdin.end(JSON.stringify({ id, body: desktopBody }))
     for await (const line of createInterface({ input: child.stdout })) {
       const { reply, stage, label } = JSON.parse(line)
       signal.throwIfAborted()
@@ -237,7 +248,13 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   function enqueue({ id, mode, parent, body, ...options }) {
     const prev = parent && query('SELECT * FROM tasks WHERE id=?').get(parent)
     const previous = prev?.plan ? JSON.parse(prev.plan) : null
-    const queued = { stage: 'queued', label: body.slice(0, 120) || 'תמונת ייחוס', time: Date.now() }
+    options.kernel ??= (prev && JSON.parse(prev.progress).kernel) || 'classic'
+    const queued = {
+      stage: 'queued',
+      label: body.slice(0, 120) || 'תמונת ייחוס',
+      time: Date.now(),
+      kernel: options.kernel,
+    }
     query('INSERT INTO tasks (id,mode,parent,revision,progress,active) VALUES(?,?,?,?,?,2)').run(
       id,
       mode,
@@ -302,7 +319,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     }
     try {
       emit({ stage: 'opening', label: body.slice(0, 120) || 'תמונת ייחוס' })
-      if (mode === 'thread') return await route(id, body, signal)
+      if (mode === 'thread') return await route(id, body, signal, options.kernel)
       const preview = (bytes, progress, archiveOnly = false) => {
         if (signal.aborted) return
         try {
@@ -370,6 +387,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
         resolved.result ||
         (await worker({
           ...resolved.args,
+          kernel: options.kernel,
           video: options.video,
           board: options.board,
           program,

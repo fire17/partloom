@@ -76,6 +76,7 @@ function __plBase(sx = 1, sy = sx, sz = sx) {
   return { shape: 'base', scale: [sx, sy, sz] }
 }
 const box = (x, y, z, r = 0) => ({ shape: 'box', size: [x, y, z], radius: r })
+const sculta = (pipe, part) => ({ shape: 'sculta', pipe, part })
 const cylinder = (r, h, top = r, sides = 96) => ({ shape: 'cylinder', size: [2 * r, 2 * top, h], sides })
 const ellipsoid = (x, y = x, z = x) => ({ shape: 'sphere', size: [2 * x, 2 * y, 2 * z] })
 const sphere = ellipsoid

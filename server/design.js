@@ -5,6 +5,8 @@ import { withAstra } from './astra.js'
 import { effort, reviewEffort, instructions, programOf, validatedProgram } from './program.js'
 import { checkTravel } from './travel.js'
 import { inspect, revise } from './inspect.js'
+import { scultaGuide, preserveSculta, contextGuide } from './sculta-guide.js'
+import { scultaExamples } from '../shared/sculta-examples.js'
 import { gzipSync, gzip } from 'node:zlib'
 import { promisify } from 'node:util'
 const compressMesh = promisify(gzip)
@@ -89,6 +91,7 @@ export async function design({
   baseBytes,
   origin,
   reference,
+  kernel = 'classic',
   reasoning = effort,
   recheck,
   program,
@@ -97,13 +100,24 @@ export async function design({
   update,
   preview = () => {},
 }) {
-  return withAstra({ signal, instructions }, async ({ session, threadId, cwd, turnFor }) => {
+  const enhanced = kernel === 'sculta'
+  const replay = [previous, program].some((p) =>
+    p?.operations?.some((op) => /\bsculta\s*\(/.test(op.code))
+  )
+  const guide = enhanced
+    ? scultaGuide + contextGuide(body, scultaExamples)
+    : replay
+      ? preserveSculta
+      : ''
+  const config = { signal, instructions: instructions + guide }
+  return withAstra(config, async ({ session, threadId, cwd, turnFor }) => {
     const engine = {
       model: session.model,
       provider: session.modelProvider,
       effort: recheck || program ? reviewEffort : reasoning,
       reviewEffort,
       session: threadId.slice(0, 8),
+      kernel,
     }
     previous = previous && programOf(previous)
     const input = [
@@ -249,6 +263,19 @@ export async function design({
             baseBytes && job !== stream ? { ...plan, baseBytes } : plan,
             true
           )
+          if (
+            enhanced &&
+            !program &&
+            !recheck &&
+            !built.metrics.sculta &&
+            (!previous || (plan.operations.length > previous.operations.length && !replay))
+          )
+            throw Object.assign(
+              Error(
+                'Sculta was selected. Implement the main shape or a meaningful added feature with add(sculta("...")) or cut(sculta("...")).'
+              ),
+              { geometry: true, index: 0 }
+            )
           if (built.triangles <= 80000 || baseBytes)
             preview(await compressMesh(built.bytes, { level: 1 }), {
               stage: 'reviewing',
@@ -322,12 +349,30 @@ function builder(signal, update, preview) {
     signal,
     serialization: 'advanced',
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    execArgv: ['--max-old-space-size=300'],
+    execArgv: ['--max-old-space-size=300', '--wasm-max-mem-pages=4096'],
   })
   let ended = false
+  let featureTimer
+  child.once('exit', () => clearTimeout(featureTimer))
   const result = new Promise((resolve, reject) => {
     child.on('message', (msg) => {
       if (signal.aborted || ended) return
+      if (msg.scultaStart !== undefined) {
+        featureTimer = setTimeout(() => {
+          reject(
+            Object.assign(Error('Sculta · split this feature into simpler Pipe expressions'), {
+              geometry: true,
+              index: msg.scultaStart,
+            })
+          )
+          child.kill('SIGKILL')
+        }, 8000)
+        return
+      }
+      if (msg.scultaDone) {
+        clearTimeout(featureTimer)
+        return
+      }
       if (msg.progress) {
         if (msg.preview && preview) preview(msg.preview, msg.progress, msg.archiveOnly)
         update(msg.progress)

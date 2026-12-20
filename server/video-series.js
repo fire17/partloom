@@ -114,7 +114,7 @@ export function videoSeries(db, enqueue, deps = {}) {
     return { images, board, video }
   }
 
-  function schedule(id, items, video, body, reasoning) {
+  function schedule(id, items, video, body, reasoning, kernel) {
     const original = sql(
       'SELECT mime,device,author FROM messages JOIN receipts USING(id) WHERE id=?'
     ).get(id)
@@ -170,7 +170,15 @@ export function videoSeries(db, enqueue, deps = {}) {
           )
           sql('INSERT INTO receipts VALUES(?,?,?,?)').run(job, original.device, job, original.author)
           sql('INSERT INTO video_refs VALUES(?,?,?,?,NULL)').run(job, source, item.start, meta)
-          enqueue({ id: job, mode: 'design', body: text, reasoning, strategy: 'create', clip: true })
+          enqueue({
+            id: job,
+            mode: 'design',
+            body: text,
+            reasoning,
+            strategy: 'create',
+            clip: true,
+            kernel,
+          })
         }
         sql('INSERT INTO video_series VALUES(?,?,?,?,?,?,?)').run(
           job,
@@ -213,7 +221,7 @@ export function videoSeries(db, enqueue, deps = {}) {
       const items = await scanDesigns({ ...overview, body, signal }, deps.scanDesigns)
       signal.throwIfAborted()
       if (!items.length) return body
-      schedule(id, items, overview.video, body, reasoning)
+      schedule(id, items, overview.video, body, reasoning, options.kernel)
       options.strategy = 'create'
     }
     const { focus, youtube } = JSON.parse(sql('SELECT meta FROM video_refs WHERE job=?').get(id).meta)

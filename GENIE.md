@@ -66,6 +66,24 @@ The [STL and CAD catalog](research/models/SOURCES.md) opens on the search tab. S
 - Continue in the normal composer, switch branches using the conversation button or start a new subject. Refreshing the same tab can restore the latest visible workshop version and its scale. Source files are shared by content hash in the host database. Delete a request to remove its votes and candidates. Files still referenced by another design survive.
 - A direct match can open without a model run. For ambiguous requests, visual ranking, new builds and edits, the signed-in host account is used. A design can require more than one model call.
 
+### Sculta geometry
+
+The workshop runs [Sculta](https://github.com/wrong-nebula/sculta) directly using the pinned `sculta-3d@0.4.7` WebAssembly library (GPL-3.0-or-later). The integration starts no MCP service and requires no separate Sculta account. Install it with the other server dependencies using `npm ci`. Browser clients and the Android app send `kernel=classic` or `kernel=sculta` with each request. Omission inherits the parent choice or defaults to Classic. Queue retries and video series children carry the original choice.
+
+In Code Mode, a JavaScript block can combine features with ordinary shapes and imported geometry.
+
+```js
+const bore = param("diameter", 6, 4, 8, 0.1)
+add(sculta("gear(24,module=1.5,h=6,bore=" + bore/2 + ")"), [0,0,3])
+probe("shaft", [0,0,-1], [0,0,7], 0)
+```
+
+Each distinct Pipe feature runs in a fresh in-memory scene in the disposable geometry worker. Use millimetres and one output per scene or supply a part name as the second argument. Partloom preserves local coordinates and checks the imported solid, then reopens the final STL in strict mode after all cuts and joins. The review receives geometry metrics and rendered views. For meshes up to 12,000 triangles it also receives up to twelve fitted cylindrical bores when available. This fit can include recesses and miss partial arcs. Use probes for critical dimensions. Motion checks sample five positions and cannot establish physical fit.
+
+The engine switch governs new AI work. Explicit Pipe code continues to run when replaying a mixed project in Classic. Search can return an existing model unchanged in either mode. The CAD menu exports the displayed mesh as 3MF, GLB or a dimensioned SVG drawing (up to 50,000 triangles). Save the project JSON for formulas. A single raw Pipe block can also be saved as a `.sculta` file.
+
+Run `node --test test/sculta.test.js` for geometry and export checks and `node test/code.mjs` with Playwright for editor and download coverage.
+
 ### Model and tools
 
 - **Genie**, **Fast** and **Max** start an isolated Codex session with `gpt-6.3-astra` on the host account. The default is high effort, Fast uses medium and Max uses max. Visual review uses high effort, including reviews of manual edits. Sessions check the selected provider and model and reject rerouting. The signed-in account's usage limits apply. A complex design can take several minutes before its first visible feature. Use Code Mode for direct manipulation without a model call.

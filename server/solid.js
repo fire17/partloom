@@ -9,6 +9,7 @@ import { describeBase, readBase } from './base-mesh.js'
 const mod = await ManifoldModule()
 mod.setup()
 let solid,
+  sculta,
   source,
   model,
   ended = false,
@@ -22,7 +23,7 @@ function meshOf(solid) {
   const mesh = solid.getMesh()
   return fit({ pos: mesh.vertProperties, faces: mesh.triVerts })
 }
-function apply(op, n, streaming, snapshots = false) {
+async function apply(op, n, streaming, snapshots = false) {
   const i = built.length
   if (i >= 48) throw Error('Invalid operation count')
   const label = op.label.slice(0, 120)
@@ -33,13 +34,20 @@ function apply(op, n, streaming, snapshots = false) {
   checks = batch.checks || []
   cameras = batch.cameras || []
   joint = batch.joint
-  model = solid.apply(batch.steps)
+  const pipe = batch.steps.some((step) => step?.shape === 'sculta')
+  if (pipe) {
+    process.send({ scultaStart: i })
+    sculta ??= (await import('./sculta.js')).scultaFeatures(mod)
+  }
+  model = solid.apply(batch.steps, sculta)
+  if (pipe) process.send({ scultaDone: true })
   built.push(op)
   if (streaming || snapshots) {
     const progress = {
       stage: 'building',
       label,
       instances: solid.instances,
+      ...(pipe ? { sculta: true } : {}),
       done: streaming ? 2 * built.length : n + i,
       total: n >= built.length && n <= 48 ? n * 2 + 1 : 0,
     }
@@ -72,6 +80,7 @@ async function handle({
   inspect,
   snapshots,
   importBytes,
+  exportFormat,
   allowAssembly,
   format,
   referenceOnly,
@@ -81,6 +90,12 @@ async function handle({
   try {
     if (importBytes !== undefined) {
       ended = true
+      if (exportFormat) {
+        const { scultaExport } = await import('./sculta.js')
+        const bytes = scultaExport(importBytes, exportFormat)
+        process.send({ bytes }, () => process.exit())
+        return
+      }
       let components
       if (format && allowAssembly) {
         const { tessellate } = await import('./cad-import.js')
@@ -102,13 +117,16 @@ async function handle({
     }
     if (!vm && (op?.code !== undefined || plan?.operations?.some((o) => o.code !== undefined)))
       vm = await interpreter(plan?.values, source?.size)
-    if (op) return apply(op, count, true)
+    if (op) {
+      await apply(op, count, true)
+      return
+    }
     ended = true
     const n = plan.operations.length
     if (!n || n > 48) throw Error('Invalid operation count')
     if (JSON.stringify(built) !== JSON.stringify(plan.operations.slice(0, built.length)))
       throw Error('Inconsistent operation stream')
-    for (const op of plan.operations.slice(built.length)) apply(op, n, false, snapshots)
+    for (const op of plan.operations.slice(built.length)) await apply(op, n, false, snapshots)
     vm?.close()
     if (source && !solid.hasBase)
       throw Error('Missing base: שמרו את המודל המקורי בתוכנית באמצעות add(base())')
@@ -175,6 +193,7 @@ async function handle({
       metrics.throughPaths = null
     }
     const bytes = stl(result)
+    if (sculta) metrics.sculta = sculta.report(bytes, t)
     process.send(
       {
         bytes,
