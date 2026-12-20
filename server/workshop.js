@@ -1,3 +1,4 @@
+import { videoSeries } from './video-series.js'
 import { videoStore } from './video-store.js'
 import { designHistory } from './history.js'
 import { createRoom } from './room.js'
@@ -33,6 +34,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
   const videos = videoStore(db, dir, deps.importYouTube)
+  const series = videoSeries(db, enqueue, deps)
   const archive = designHistory(db)
   const link = new DatabaseSync(join(dir, 'genie.sqlite'))
   link.exec(`PRAGMA busy_timeout=2000;
@@ -81,6 +83,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
       ? {
           ...t,
           video: videos.metadata(id) || undefined,
+          series: series.get(id),
           motionPair: query(
             'SELECT released,bridged FROM motion_pairs WHERE released=? OR bridged=?'
           ).get(id, id),
@@ -131,6 +134,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   function cancel(id) {
     if (query('DELETE FROM waiting WHERE id=?').run(id).changes) {
       update(id, { stage: 'stopped', label: 'הבקשה הוסרה מתור העבודה' }, true)
+      queueMicrotask(dispatch)
       return true
     }
     const ctrl = active.get(id)
@@ -139,6 +143,37 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
       update(id, { stage: 'stopped', label: 'העבודה נעצרה' }, true)
     }
     return Boolean(ctrl)
+  }
+  function retryPart(id) {
+    if (!available('design') || active.has(id) || !series.get(id) || !videos.metadata(id)?.focus)
+      return false
+    const current = task(id)
+    if (!['stopped', 'interrupted', 'error'].includes(current?.progress.stage)) return false
+    const { body } = query('SELECT body FROM messages WHERE id=?').get(id)
+    const queued = { stage: 'queued', label: 'ניסיון נוסף · ' + current.series.title, time: Date.now() }
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      query('INSERT INTO waiting VALUES(?,?,?)').run(
+        id,
+        'design',
+        serialize({ body, strategy: 'create', clip: true })
+      )
+      query('UPDATE tasks SET active=2,progress=? WHERE id=?').run(
+        JSON.stringify({
+          ...queued,
+          history: [...(current.progress.history || []).slice(-109), queued],
+        }),
+        id
+      )
+      archive.event(id, queued)
+      db.exec('COMMIT')
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    }
+    broadcast()
+    queueMicrotask(dispatch)
+    return true
   }
   async function route(id, body, signal) {
     const child = spawn(process.env.PARTLOOM_PYTHON || 'python3', ['server/thread.py'], {
@@ -191,7 +226,11 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
       const capacity = mode === 'design' ? 3 : 1
       const free = capacity - [...active.values()].filter((c) => c.mode === mode).length
       for (let i = 0; i < free; i++) {
-        const job = query('SELECT id,payload FROM waiting WHERE mode=? ORDER BY rowid LIMIT 1').get(mode)
+        const job = query(`SELECT w.id,w.payload FROM waiting w WHERE w.mode=? AND NOT EXISTS (
+          SELECT 1 FROM video_series mine JOIN video_series sibling ON sibling.group_id=mine.group_id
+          JOIN tasks t ON t.id=sibling.job
+          WHERE mine.job=w.id AND (t.active=1 OR (t.active=2 AND sibling.position<mine.position))
+        ) ORDER BY w.rowid LIMIT 1`).get(mode)
         if (!job) break
         db.exec('BEGIN IMMEDIATE')
         try {
@@ -246,6 +285,10 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
         Object.assign(options, await videos.attach(id, ref, signal, emit))
         signal.throwIfAborted()
         body = ref.prompt
+      }
+      if (options.clip || (options.video && !program && !recheck && options.strategy !== 'edit')) {
+        body = await series.prepare({ id, body, reasoning, options, signal, emit })
+        signal.throwIfAborted()
       }
       if (options.video && !body) {
         body =
@@ -386,6 +429,16 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     info,
     local,
     cancel,
+    retryPart,
+    stopSeries(id) {
+      const group = series.get(id)
+      if (!group) return false
+      for (const row of query(
+        'SELECT job FROM video_series WHERE group_id=? ORDER BY position DESC'
+      ).all(group.id))
+        cancel(row.job)
+      return true
+    },
     isPrivate,
     program(id) {
       const t = query("SELECT plan FROM tasks WHERE id=? AND mode='design'").get(id)

@@ -212,6 +212,45 @@ try {
   await page.click('#workList [data-work]')
   assert.equal(await page.inputValue('#idea'), 'a separate draft')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  const clip = [add('first clip'), add('middle clip'), add('last clip', 'queued')]
+  finish(clip[0], 'first model')
+  for (const [i, id] of clip.entries())
+    db.prepare('INSERT INTO video_series VALUES(?,?,?,?,?,?,?)').run(
+      id,
+      clip[0],
+      i + 1,
+      3,
+      'דגם ' + (i + 1),
+      i * 6,
+      i * 6 + 6
+    )
+  db.prepare('INSERT INTO video_refs VALUES(?,null,0,?,null)').run(
+    clip[0],
+    JSON.stringify({ youtube: 'a9-00000_Xa', times: [] })
+  )
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(url + '#design=' + clip[0])
+  await model(page, clip[0])
+  await page.click('#videoSeries')
+  assert.equal(await page.locator('.seriesItem').count(), 3)
+  assert.equal(await page.textContent('#videoSeries bdi'), '1/3')
+  finish(clip[1], 'second model')
+  await refresh(page)
+  await page.waitForFunction(() => document.querySelector('#videoSeries bdi')?.textContent === '2/3')
+  await page.click('.seriesItem[data-work="' + clip[1] + '"]')
+  await model(page, clip[1])
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.reload()
+  await model(page, clip[1])
+  await page.click('#videoSeries')
+  assert.equal(await page.locator('.seriesItem.complete').count(), 2)
+  await page.click('#close')
+  await page.click('#newWork')
+  await page.fill('#idea', 'https://youtube.com/shorts/a9-00000_Xa')
+  await page.click('#attachment .ref-open')
+  assert.equal(await page.locator('.seriesItem').count(), 3)
+  await page.click('#close')
+  assert.equal(await page.inputValue('#idea'), 'https://youtube.com/shorts/a9-00000_Xa')
   assert.deepEqual(errors, [])
   console.log(
     'Parallel jobs, isolated drafts, cross-tab selection, branches, archived history, camera and scale restored'

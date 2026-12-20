@@ -253,7 +253,11 @@ function gallery(count, get, options = {}) {
   if (options.youtube) {
     const a = document.createElement('a')
     a.href =
-      'https://www.youtube.com/watch?v=' + options.youtube.youtube + '&t=' + options.youtube.start + 's'
+      'https://www.youtube.com/watch?v=' +
+      options.youtube.youtube +
+      '&t=' +
+      Math.floor(options.youtube.start) +
+      's'
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
     a.textContent = 'צפייה במקור ב־YouTube'
@@ -344,7 +348,7 @@ export function showReferences(m) {
   )
 }
 
-export function initReferences() {
+export function initReferences(savedVideo = () => null) {
   const tray = $('#attachment'),
     picker = $('#media')
   picker.multiple = true
@@ -390,9 +394,15 @@ export function initReferences() {
       (ref.shorts ? 'YouTube Shorts' : 'YouTube') +
         (ref.start ? ' · ' + videoTime(ref.start) : '') +
         ' · ' +
-        (edit ? 'עריכה לפי הסרטון' : 'דגם חדש מהסרטון')
+        (edit ? 'עריכה לפי הסרטון' : 'זיהוי דגמים ובנייה לפי הסדר')
+    const saved = ref.id && !edit && !ref.error && savedVideo(ref.id)
+    tray.append(text)
+    if (saved) {
+      const label = 'פתיחת הסדרה שנשמרה'
+      text.textContent = 'YouTube · ' + saved.count + ' דגמים בסדנה'
+      tray.append(button(label, icon('Layers') + ' פתיחת הסדרה', saved.open, 'ref-open'))
+    }
     tray.append(
-      text,
       button(
         'הסרת הקישור',
         icon('X'),
@@ -585,6 +595,7 @@ export function initReferences() {
       void add(files)
     })
   return {
+    recognize,
     get file() {
       return pending?.file || movie || lead()?.file
     },

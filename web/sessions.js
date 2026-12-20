@@ -1,9 +1,15 @@
+import { videoTime } from '../shared/youtube.js'
 import { $, api, close, esc, icon, modal, toast } from './ui.js'
 import { labels, running } from './genie.js'
 
 const prior = (m) => m?.task?.prior || m?.task?.parent
 const design = (m) => m?.task?.mode === 'design'
-const title = (m) => (m.hasFile ? m.task.progress.label : m.task?.title || m.body || 'תמונת ייחוס')
+const title = (m) =>
+  m.task?.series
+    ? m.task.series.position + ' · ' + m.task.series.title
+    : m.hasFile
+      ? m.task.progress.label
+      : m.task?.title || m.body || 'תמונת ייחוס'
 const stamp = new Intl.DateTimeFormat('he-IL', {
   day: 'numeric',
   month: 'short',
@@ -141,8 +147,136 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
       .join(' · ')
     return `<button class="workItem" data-work="${esc(m.id)}" aria-pressed="${selected}" title="${esc(label + ' · ' + state)}">${dot(m)}<span><bdi>${esc(label)}</bdi>${compact ? '' : '<small>' + esc(detail) + '</small>'}</span>${compact && running(m.task) ? '<small>' + esc(state) + '</small>' : ''}</button>`
   }
+  const seriesButton = $('#videoSeries')
+  const siblings = (group) =>
+    list
+      .filter((m) => m.task?.series?.id === group)
+      .sort((a, b) => a.task.series.position - b.task.series.position)
+  function showSeries(id) {
+    if (!id) return
+    modal(
+      'דגמים מהסרטון',
+      '<div id="seriesPanel"><div class="seriesSummary"><span aria-live="polite"></span><button class="outline" data-action="stop-series">עצירת הסדרה</button></div><progress aria-label="דגמים זמינים לצפייה"></progress><div class="seriesList"></div></div>'
+    )
+    const panel = $('#seriesPanel')
+    panel.dataset.group = id
+    const urls = new Set()
+    panel.thumbnails = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries)
+        if (isIntersecting) {
+          panel.thumbnails.unobserve(target)
+          api('messages/' + target.dataset.work + '/cover', null, true)
+            .then((blob) => {
+              if (!target.isConnected || !$('#dialog').open) return
+              const url = URL.createObjectURL(blob)
+              urls.add(url)
+              const img = document.createElement('img')
+              img.alt = ''
+              img.src = url
+              target.append(img)
+            })
+            .catch(() => {})
+        }
+    })
+    $('#dialog').addEventListener(
+      'close',
+      () => {
+        panel.thumbnails.disconnect()
+        for (const url of urls) URL.revokeObjectURL(url)
+      },
+      { once: true }
+    )
+    panel.onclick = async (e) => {
+      const action = e.target.closest('[data-action]')
+      if (!action) return pick(e)
+      const job = action.closest('[data-job]')?.dataset.job || siblings(id)[0]?.id
+      if (!job) return
+      action.disabled = true
+      try {
+        const result = await api('messages/' + job + '/' + action.dataset.action, {})
+        if (!result.ok) toast('העבודה כבר הסתיימה')
+      } catch (err) {
+        toast(err.message)
+      } finally {
+        action.disabled = false
+      }
+    }
+    renderSeries()
+  }
+  seriesButton.onclick = () => showSeries(seriesButton.dataset.group)
+  function renderSeries() {
+    let m = find(current)
+    for (let n = 0; m && !m.task.series && n < 60; n++) m = find(prior(m))
+    const group = m?.task?.series
+    seriesButton.hidden = !group || group.total < 2
+    if (!seriesButton.hidden) {
+      const jobs = siblings(group.id)
+      const count = jobs.filter((x) => x.hasFile).length
+      seriesButton.dataset.group = group.id
+      seriesButton.querySelector('bdi').textContent = count + '/' + jobs.length
+      seriesButton.title = 'דגמים מהסרטון · ' + count + ' מתוך ' + jobs.length + ' זמינים לצפייה'
+      seriesButton.setAttribute('aria-label', seriesButton.title)
+    }
+    const panel = $('#seriesPanel')
+    if (!panel || !$('#dialog').open) return
+    const jobs = siblings(panel.dataset.group)
+    const available = jobs.filter((x) => x.hasFile).length
+    const active = jobs.find((x) => running(x.task) && x.task.progress.stage !== 'queued')
+    panel.querySelector('span').textContent =
+      available +
+      ' מתוך ' +
+      jobs.length +
+      ' זמינים לצפייה' +
+      (active ? ' · בבנייה עכשיו · ' + active.task.series.title : '')
+    const meter = panel.querySelector('progress')
+    meter.max = jobs.length || 1
+    meter.value = available
+    panel.querySelector('[data-action="stop-series"]').hidden = !jobs.some((x) => running(x.task))
+    const area = panel.querySelector('.seriesList')
+    for (const row of [...area.children]) if (!jobs.some((j) => j.id === row.dataset.job)) row.remove()
+    for (const job of jobs) {
+      const s = job.task.series,
+        p = job.task.progress
+      let row = area.querySelector('[data-job="' + job.id + '"]')
+      if (!row) {
+        row = document.createElement('div')
+        row.dataset.job = job.id
+        row.innerHTML =
+          '<button class="seriesItem" data-work="' +
+          job.id +
+          '"><b>' +
+          s.position +
+          '</b><span><strong>' +
+          esc(s.title) +
+          '</strong><small><bdi dir="ltr">' +
+          videoTime(s.start) +
+          ' – ' +
+          videoTime(s.end) +
+          '</bdi> · <bdi></bdi></small></span></button><button class="outline"></button>'
+        area.append(row)
+      }
+      const link = row.firstElementChild
+      link.setAttribute('aria-pressed', String(current === job.id))
+      if (job.hasFile && !link.classList.contains('complete')) panel.thumbnails.observe(link)
+      link.classList.toggle('complete', !!job.hasFile)
+      link.classList.toggle('working', active === job)
+      link.querySelector('small bdi:last-child').textContent =
+        p.stage === 'queued'
+          ? 'ממתין בתור'
+          : running(job.task) || p.stage === 'error'
+            ? p.label
+            : status(job)
+      const a = row.lastElementChild
+      a.hidden =
+        !running(job.task) &&
+        !(['error', 'stopped', 'interrupted'].includes(p.stage) && job.task.video?.focus)
+      a.dataset.action = running(job.task) ? 'stop' : 'retry-part'
+      a.textContent = running(job.task) ? (p.stage === 'queued' ? 'דילוג' : 'עצירה') : 'ניסיון נוסף'
+    }
+  }
   function render() {
     if (bar.hidden) return
+    renderSeries()
     const all = rows(),
       busy = all.filter((m) => running(m.task))
     const count = $('#workCount')
@@ -283,7 +417,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
       let m = find(id)
       let p = m
       for (let n = 0; p && prior(p) && n < 60; n++) p = find(prior(p))
-      if (!m || !p) {
+      if (!m || !p || (p.task.series && siblings(p.task.series.id).length < p.task.series.total)) {
         const data = await api('messages/' + id + '/lineage')
         if (ticket !== epoch) return
         hydrate(data.messages)
@@ -352,6 +486,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
   })
   return {
     select: switchTo,
+    openSeries: showSeries,
     submitted(id, body) {
       epoch++
       initial = expected = null

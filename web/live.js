@@ -280,7 +280,10 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
       void frame(mine)
     }
   }
-  window.addEventListener('hashchange', openLink)
+  window.addEventListener('hashchange', () => {
+    openLink()
+    if (target && !current()) void sync()
+  })
   openLink()
   return { follow, refresh, detach: end, currentToken: () => target }
 }

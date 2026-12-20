@@ -36,14 +36,24 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     showPrinter(state)
   }
   const outbound = outbox(sync)
-  const refs = initReferences()
+  let currentMessages = []
+  const refs = initReferences((youtube) => {
+    const saved = currentMessages.find(
+      (m) => m.hasFile && m.task?.series?.total > 1 && m.task.video?.youtube === youtube
+    )
+    if (!saved) return null
+    const id = saved.task.series.id
+    return {
+      count: currentMessages.filter((m) => m.task?.series?.id === id).length,
+      open: () => work.openSeries(id),
+    }
+  })
   initCommons(refs)
   let busy = false,
     poll,
     online = false,
     loading = false
   const loaded = new Map()
-  let currentMessages = []
   const live = liveStudio(studio, reviewVersion, sync)
   const chat = conversation({
     studio,
@@ -392,6 +402,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     const messages = [...rows, ...archive]
     currentMessages = messages
     work.refresh(messages)
+    if (!$('#attachment').hidden) refs.recognize()
     chat.refresh(messages)
     live.refresh(messages)
     if (!$('#review').hidden) reviewVersion($('#review').dataset.version, $('#review'))
@@ -409,7 +420,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
             '<p class="question" dir="auto">' +
             esc(m.body || 'קובץ לבדיקה') +
             '</p>' +
-            (m.mime
+            (m.mime && !(m.task?.series?.position > 1)
               ? '<' +
                 type +
                 ' data-media="' +
@@ -539,6 +550,16 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     for (const b of $$('[data-retry]'))
       b.onclick = () => {
         const m = messages.find((row) => row.id === b.dataset.retry)
+        if (m.task?.series && m.task.video?.focus) {
+          b.disabled = true
+          return api('messages/' + m.id + '/retry-part', {})
+            .then(() => sync())
+            .then(() => work.select(m.id))
+            .catch((err) => toast(err.message))
+            .finally(() => {
+              b.disabled = false
+            })
+        }
         const parent = messages.find((row) => row.id === m.task.parent && row.hasFile)
         const gallery = m.task.discovery
         const selected = gallery?.items.find((item) => item.id === gallery.selected)

@@ -191,6 +191,10 @@ function branch(id, sender) {
     id = task.prior
   }
   ensure(ids.length, 'העבודה לא נמצאה', 404)
+  const series = genie.task(ids.at(-1))?.series
+  if (series)
+    for (const { job } of sql('SELECT job FROM video_series WHERE group_id=?').all(series.id))
+      ids.push(job)
   return messageRows(
     false,
     sender,
@@ -519,7 +523,7 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|lineage|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|overview|frames\/[0-7]|views\/[1-3])$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|stop-series|retry-part|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|lineage|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|overview|frames\/[0-7]|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
@@ -609,6 +613,11 @@ async function handle(req, res) {
         const payload = !sheet && pack ? await compute('packedPreview', bytes) : bytes
         res.writeHead(200, { 'content-type': sheet ? 'image/png' : 'application/gzip' })
         return res.end(payload)
+      }
+      if (post && action === 'stop-series') return send({ ok: genie.stopSeries(id) })
+      if (post && action === 'retry-part') {
+        ensure(!genie.busy() && genie.retryPart(id), 'לא ניתן להפעיל את הדגם מחדש כעת', 409)
+        return send({ ok: true })
       }
       if (post && action === 'stop') {
         ensure(!genie.isPrivate(id), 'Use Desktop to stop the turn', 409)

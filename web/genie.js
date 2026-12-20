@@ -323,7 +323,7 @@ export const labels = {
   searching: 'חיפוש STL ו־CAD',
   images: 'חיפוש תמונות',
   ranking: 'דירוג התאמות',
-  video: 'סרטון YouTube',
+  video: 'ניתוח הסרטון',
   sourcing: 'פתיחה בסטודיו',
   sourced: 'דגם מהמאגר',
   designing: 'תכנון',

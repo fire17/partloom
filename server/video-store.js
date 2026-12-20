@@ -28,12 +28,13 @@ export function videoStore(db, dir, ingest = importYouTube) {
   }
   let reserved = 0
   async function acquire(ref, signal, emit) {
-    const existing = sql('SELECT job,meta,board FROM video_refs WHERE source=? AND start=? LIMIT 1').get(
-      ref.id,
-      ref.start
-    )
+    const existing = sql(
+      "SELECT job,meta,board FROM video_refs WHERE source=? AND start=? AND json_extract(meta,'$.focus') IS NULL LIMIT 1"
+    ).get(ref.id, ref.start)
     if (existing) {
       const video = JSON.parse(existing.meta)
+      // Older workshop entries stored only the start and full duration.
+      video.end ??= Math.min(video.duration, video.start ? video.start + 90 : video.duration)
       const images = sql('SELECT mime,data FROM frames WHERE id=? ORDER BY idx').all(existing.job)
       if (images.length === video.times.length) {
         emit({ stage: 'video', label: 'טוען את רצף התמונות שנשמר בסדנה' })

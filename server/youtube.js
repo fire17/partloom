@@ -165,8 +165,9 @@ export function chooseFrames(raster, side, maximum = 8) {
   return chosen
 }
 
-const input = ['-v', 'error', '-protocol_whitelist', 'file,pipe', '-f', 'mov', '-threads', '2']
 async function sample(cwd, ref, signal, report) {
+  const format = ref.mime === 'video/webm' ? 'matroska' : 'mov'
+  const input = ['-v', 'error', '-protocol_whitelist', 'file,pipe', '-f', format, '-threads', '2']
   const info = JSON.parse(
     await run(
       'ffprobe',
@@ -175,7 +176,7 @@ async function sample(cwd, ref, signal, report) {
         '-select_streams',
         'v:0',
         '-show_entries',
-        'stream=width,height,duration',
+        'stream=width,height,duration:format=duration',
         '-of',
         'json',
         'source.mp4',
@@ -186,12 +187,16 @@ async function sample(cwd, ref, signal, report) {
     )
   )
   const { width, height, duration: raw } = info.streams?.[0] || {}
-  const duration = Number(raw)
+  const duration = Number(raw ?? info.format?.duration)
   if (!(duration > 0 && duration <= 3601 && width > 0 && width <= 1920 && height > 0 && height <= 1920))
     throw fail(formatError)
   if (ref.start >= duration) throw fail('זמן ההתחלה חורג מאורך הסרטון. בדקו את הקישור.')
   // A shared timestamp focuses the inspection on the demonstration at that point.
-  const span = Math.min(duration - ref.start, ref.start ? 90 : duration)
+  const span = Math.min(
+    duration - ref.start,
+    ref.end != null ? ref.end - ref.start : ref.start ? 90 : duration
+  )
+  if (!(span > 0) || !Number.isFinite(ref.start) || ref.start < 0) throw fail(formatError)
   const count = Math.min(48, Math.max(1, Math.floor(span * 5)))
   const columns = height > width ? 8 : 6,
     rows = Math.ceil(count / columns)
@@ -291,6 +296,7 @@ async function sample(cwd, ref, signal, report) {
       height,
       duration,
       start: ref.start,
+      end: ref.start + span,
       times,
       overview: { columns, rows, frames: raster.length / 2304, intervalSeconds: +(1 / freq).toFixed(4) },
     },
