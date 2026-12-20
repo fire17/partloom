@@ -1,4 +1,5 @@
-import { $, api, icon, esc, modal, toast } from './ui.js'
+import { showReferences } from './references.js'
+import { close, $, api, icon, esc, modal, toast } from './ui.js'
 import { isPacked, unpackSTL } from '../shared/packed.js'
 import { running, labels, activity } from './genie.js'
 
@@ -188,6 +189,17 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
       if (next && (next !== m || (next.hasFile && !final))) void frame(next)
     }
   }
+  function videoButton(el, m) {
+    if (!m.task.video || !m.frameCount) return
+    const b = document.createElement('button')
+    b.className = 'outline'
+    b.textContent = 'צפייה בתמונות שנשלחו ל־Genie'
+    b.onclick = () => {
+      close()
+      showReferences(m)
+    }
+    el.append(b)
+  }
   let timer
   function refresh(list) {
     clearInterval(timer)
@@ -249,17 +261,22 @@ export function liveStudio({ showPreview, showMesh, shelf }, reviewVersion, sync
     live.onclick = () => {
       if (!mine && active.task.mode === 'design') return follow(active.id)
       modal('Genie', '<div id="liveDetails">' + activity(active) + '</div>')
+      videoButton($('#liveDetails'), active)
     }
     const details = $('#liveDetails')
     if (details && $('#dialog').open) {
       const expanded = details.querySelector('details')?.open
       details.innerHTML = activity(active)
-      details.querySelector('details').open = expanded
+      if (details.querySelector('details')) details.querySelector('details').open = expanded
+      videoButton(details, active)
     }
     if (mine) {
       $('#watch').hidden = false
       $('#watchPass').textContent = stage + ' · סבב ' + (p.pass || 1)
       $('#watchLabel').textContent = p.label
+      const reference = $('#watchReference')
+      reference.hidden = !mine.task.video || !mine.frameCount
+      if (!reference.hidden) reference.onclick = () => showReferences(mine)
       void frame(mine)
     }
   }

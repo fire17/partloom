@@ -1,3 +1,4 @@
+import { videoStore } from './video-store.js'
 import { designHistory } from './history.js'
 import { createRoom } from './room.js'
 import { serialize, deserialize } from 'node:v8'
@@ -31,6 +32,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     CREATE INDEX IF NOT EXISTS turn_prior ON conversation(prior);
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
+  const videos = videoStore(db, dir, deps.importYouTube)
   const archive = designHistory(db)
   const link = new DatabaseSync(join(dir, 'genie.sqlite'))
   link.exec(`PRAGMA busy_timeout=2000;
@@ -78,6 +80,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     return t
       ? {
           ...t,
+          video: videos.metadata(id) || undefined,
           motionPair: query(
             'SELECT released,bridged FROM motion_pairs WHERE released=? OR bridged=?'
           ).get(id, id),
@@ -238,6 +241,16 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
         ctrl.bytes = bytes
         ctrl.frame = (ctrl.frame || 0) + 1
       }
+      if (options.youtube) {
+        const ref = options.youtube
+        Object.assign(options, await videos.attach(id, ref, signal, emit))
+        signal.throwIfAborted()
+        body = ref.prompt
+      }
+      if (options.video && !body) {
+        body =
+          'שחזר את הדגם הסופי שמודגם בסרטון לפרטי פרטים. אם יש מנגנון, תכנן את חלקיו לפעולה והרכבה, פרט הנחות ובדיקות נדרשות.'
+      }
       const previousSheet =
         previous && !recheck && !program
           ? query(
@@ -271,10 +284,16 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
         update(id, { stage: 'answered', label: resolved.label, done: 1, total: 1 }, true)
         return
       }
+      if (options.priorVideo && resolved.args?.images === options.priorImages) {
+        options.video = videos.metadata(options.priorVideo)
+        options.board = query('SELECT board FROM video_refs WHERE job=?').get(options.priorVideo)?.board
+      }
       const { plan, built, reports, sheets, accepted, engine, sourced } =
         resolved.result ||
         (await worker({
           ...resolved.args,
+          video: options.video,
+          board: options.board,
           program,
           reasoning,
           recheck,
@@ -336,13 +355,15 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
             label:
               signal.reason === 'timeout' && mode === 'design'
                 ? 'תם זמן העיבוד. אפשר לנסות שוב או לפצל את השינוי.'
-                : e.geometry && /[א-ת]/.test(e.message)
-                  ? e.message.slice(0, 180)
-                  : e.message === 'Astra 6.3 unavailable'
-                    ? 'Astra 6.3 אינו זמין. הבקשה נעצרה.'
-                    : mode === 'thread'
-                      ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
-                      : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
+                : e.video
+                  ? e.message
+                  : e.geometry && /[א-ת]/.test(e.message)
+                    ? e.message.slice(0, 180)
+                    : e.message === 'Astra 6.3 unavailable'
+                      ? 'Astra 6.3 אינו זמין. הבקשה נעצרה.'
+                      : mode === 'thread'
+                        ? 'בדקו את השיחה במחשב לפני שליחה חוזרת'
+                        : 'העיבוד לא הסתיים. נסו לפשט את הבקשה או לחדד את המידות.',
           },
           true
         )
@@ -356,6 +377,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   }
   return {
     room,
+    videos,
     archive,
     assets,
     pick: (job, item) => Boolean(active.get(job)?.pick?.(item)),

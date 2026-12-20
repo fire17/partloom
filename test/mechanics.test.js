@@ -47,6 +47,8 @@ const scan = (solids, meshes, state) =>
 test('released pin and hub retain two shells across CAD, the angular bound and an intentional interference', async () => {
   const part = await build(disk, shaft + ';mechanism(2,"Z")')
   assert.deepEqual(part.metrics.mechanism, { bodies: 2, axis: 'Z' })
+  assert(Math.abs(part.metrics.staticGap.mm - 0.5) < 0.002)
+  assert.equal(part.metrics.staticGap.atLeast, false)
   const source = parseSTL(part.bytes)
   const saved = source.pos.slice()
   const solids = split(mod, source)
@@ -113,4 +115,33 @@ test('viscous coast integrates the same angle across refresh rates and direction
     assert(Math.abs(continuous.rpm - k.rpm) < 1e-7)
     assert(Math.abs(k.rpm) < 60)
   }
+})
+
+test('motion control rebuilds each pose and catches a jam halfway between clear endpoints', async () => {
+  const { checkTravel } = await import('../server/travel.js')
+  const signal = AbortSignal.timeout(20000)
+  const run = async (y) => {
+    const plan = validatedProgram({
+      operations: [
+        {
+          label: 'Base and slider',
+          code:
+            'const t=param("motion",0,0,1,0.01);mechanism(2,"Z");add(box(3,3,3),[0,0,1.5]);add(box(2,2,2),[20*t-10,' +
+            y +
+            ',1.5])',
+        },
+      ],
+    })
+    const pose = await buildModel(plan, signal, () => {})
+    return checkTravel(plan, pose, { build: buildModel, signal, update: () => {}, pass: 1 })
+  }
+  const jam = await run(0)
+  assert.equal(jam.ok, false)
+  assert.deepEqual(
+    jam.samples.map((p) => p.ok),
+    [true, true, false, true, true]
+  )
+  const clear = await run(3)
+  assert.equal(clear.ok, true)
+  assert.equal(clear.samples[2].gap.mm, 0.5)
 })

@@ -30,6 +30,6 @@
     "action": "/share-stl",
     "method": "POST",
     "enctype": "multipart/form-data",
-    "params": {"files": [{"name": "model", "accept": [".stl", "model/stl", "application/sla", "application/octet-stream"]}]}
+    "params": {"text":"text","url":"url","files": [{"name": "model", "accept": [".stl", "model/stl", "application/sla", "application/octet-stream"]}]}
   }
 }

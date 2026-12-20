@@ -1,3 +1,4 @@
+import { youtubeReference, videoTime } from '../shared/youtube.js'
 import { $, api, close, icon, modal, toast } from './ui.js'
 
 const MiB = 1024 ** 2
@@ -239,12 +240,26 @@ function gallery(count, get, options = {}) {
       main.alt = 'תמונת ייחוס ' + (i + 1)
       main.src = urls.get(i)
       status.textContent =
+        options.caption?.(i) ||
         (i === 0 ? 'תמונה ראשית' : 'תמונה ' + (i + 1) + ' מתוך ' + count) + (options.detail?.(i) || '')
     } catch (e) {
       if (index === i) status.textContent = e.message
     }
   }
-  for (let i = 0; i < count; i++) nav.append(button('תמונה ' + (i + 1), String(i + 1), () => show(i)))
+  for (let i = 0; i < count; i++) {
+    const label = options.label?.(i)
+    nav.append(button(label || 'תמונה ' + (i + 1), label || String(i + 1), () => show(i)))
+  }
+  if (options.youtube) {
+    const a = document.createElement('a')
+    a.href =
+      'https://www.youtube.com/watch?v=' + options.youtube.youtube + '&t=' + options.youtube.start + 's'
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.textContent = 'צפייה במקור ב־YouTube'
+    a.className = 'outline'
+    root.querySelector('.buttons').append(a)
+  }
   root.onkeydown = (e) => {
     if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault()
@@ -303,8 +318,29 @@ function gallery(count, get, options = {}) {
 }
 export function showReferences(m) {
   const cover = m.mime?.startsWith('image/') ? 1 : 0
-  gallery(Math.min(maxImages, cover + m.frameCount), (i) =>
-    api('messages/' + m.id + '/' + (cover && i === 0 ? 'media' : 'frames/' + (i - cover)), null, true)
+  const video = m.task?.video,
+    skip = video?.overview ? 1 : 0
+  gallery(
+    skip + Math.min(maxImages, cover + m.frameCount),
+    (i) =>
+      api(
+        'messages/' +
+          m.id +
+          '/' +
+          (i < skip ? 'overview' : cover && i === 0 ? 'media' : 'frames/' + (i - cover - skip)),
+        null,
+        true
+      ),
+    {
+      label: (i) => (i < skip ? 'רצף' : video ? String(i + 1 - skip) : undefined),
+      caption: (i) =>
+        i < skip
+          ? video.overview.frames + ' רגעים · משמאל לימין · ' + video.width + '×' + video.height
+          : Number.isFinite(video?.times[i - skip])
+            ? 'תמונה ' + (i + 1 - skip) + ' · ' + video.times[i - skip].toFixed(2) + ' שניות'
+            : undefined,
+      youtube: video?.youtube ? video : null,
+    }
   )
 }
 
@@ -337,10 +373,46 @@ export function initReferences() {
     pending = null
     replace([], null)
   }
+  const idea = $('#idea')
+  function recognize() {
+    if (items.length || pending) return
+    const ref = youtubeReference(idea.value)
+    const enabled = ['design', 'max', 'medium'].includes($('#mode').value)
+    tray.hidden = !ref || !enabled
+    tray.replaceChildren()
+    if (tray.hidden) return
+    const text = document.createElement('span')
+    text.className = 'video-recognition'
+    text.setAttribute('role', 'status')
+    const edit = $('#strategy').value === 'edit'
+    text.textContent =
+      ref.error ||
+      (ref.shorts ? 'YouTube Shorts' : 'YouTube') +
+        (ref.start ? ' · ' + videoTime(ref.start) : '') +
+        ' · ' +
+        (edit ? 'עריכה לפי הסרטון' : 'דגם חדש מהסרטון')
+    tray.append(
+      text,
+      button(
+        'הסרת הקישור',
+        icon('X'),
+        () => {
+          if (lock()) return
+          idea.value = ref.prompt
+          idea.dispatchEvent(new Event('input', { bubbles: true }))
+          idea.focus()
+        },
+        'ref-clear'
+      )
+    )
+  }
+  idea.addEventListener('input', recognize)
+  $('#mode').addEventListener('change', recognize)
+  $('#strategy').addEventListener('change', recognize)
   function render() {
     tray.replaceChildren()
     tray.hidden = !items.length
-    if (!items.length) return
+    if (!items.length) return recognize()
     const data = ordered()
     const strip = document.createElement('div')
     strip.className = 'ref-strip'
@@ -533,8 +605,13 @@ export function initReferences() {
       if (pending && !(await pending.done)) fail('הכנת הקבצים לא הושלמה')
       if (!items.length) fail('צרפו תמונת ייחוס או סרטון')
       const views = ordered()
-      if (movie) form.set('media', movie)
-      else
+      if (movie) {
+        form.set('media', movie)
+        form.set(
+          'frameTimes',
+          JSON.stringify(views.map((x) => (Number.isFinite(x.time) ? +x.time.toFixed(3) : null)))
+        )
+      } else
         form.set(
           'media',
           views.shift().file,

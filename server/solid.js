@@ -165,6 +165,13 @@ async function handle({
     const metrics = measure(model, checks, cameras)
     if (joint) {
       metrics.mechanism = joint
+      // Separation of the actual triangulated shells at the assembled pose.
+      // No assumption that all bodies rotate about the declared drive axis.
+      const rangeMm = 2
+      let gap = rangeMm
+      for (let i = 0; i < parts.length; i++)
+        for (let j = 0; j < i && gap > 0; j++) gap = Math.min(gap, parts[i].minGap(parts[j], gap))
+      metrics.staticGap = { mm: +gap.toFixed(4), atLeast: gap === rangeMm, rangeMm }
       metrics.throughPaths = null
     }
     const bytes = stl(result)

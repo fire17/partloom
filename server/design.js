@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { withAstra } from './astra.js'
 import { effort, reviewEffort, instructions, programOf, validatedProgram } from './program.js'
+import { checkTravel } from './travel.js'
 import { inspect, revise } from './inspect.js'
 import { gzipSync, gzip } from 'node:zlib'
 import { promisify } from 'node:util'
@@ -81,6 +82,8 @@ export function operationStream(append) {
 export async function design({
   body,
   images = [],
+  video,
+  board,
   previous,
   previousSheet,
   baseBytes,
@@ -111,10 +114,22 @@ export async function design({
           context,
           importedBase: origin,
           webReference: reference,
+          videoReference: video || undefined,
           priorDesign: previous || undefined,
         }),
       },
     ]
+    if (board) {
+      const path = join(cwd, 'sequence.jpg')
+      await writeFile(path, board, { mode: 0o600 })
+      input.push(
+        {
+          type: 'text',
+          text: 'First the chronological overview (left to right across each row, top to bottom), then detail views in videoReference.times order, seconds from the start of the original.',
+        },
+        { type: 'localImage', path }
+      )
+    }
     for (const [i, img] of images.entries()) {
       const path = join(
         cwd,
@@ -193,11 +208,13 @@ export async function design({
       engine,
       stage: 'designing',
       title: sketch ? 'סקיצה · ' + sketch.title : origin?.title,
-      label: sketch
-        ? 'סקיצה ראשונית · ' + sketch.mm.join(' × ') + ' מ״מ · מתכנן פרטים'
-        : origin
-          ? 'עורך ' + origin.triangles + ' משולשים · ' + body.slice(0, 72)
-          : body.slice(0, 94) || 'תמונת ייחוס',
+      label: video
+        ? 'מנתח את התנועה והמבנה · ' + images.length + ' תמונות מהסרטון'
+        : sketch
+          ? 'סקיצה ראשונית · ' + sketch.mm.join(' × ') + ' מ״מ · מתכנן פרטים'
+          : origin
+            ? 'עורך ' + origin.triangles + ' משולשים · ' + body.slice(0, 72)
+            : body.slice(0, 94) || 'תמונת ייחוס',
       done: 0,
       total: 0,
     })
@@ -237,6 +254,15 @@ export async function design({
               stage: 'reviewing',
               label: plan.title + ' · ' + pass,
             })
+          if (built.metrics.mechanism) {
+            const travel = await checkTravel(baseBytes ? { ...plan, baseBytes } : plan, built, {
+              build: buildModel,
+              signal,
+              update,
+              pass,
+            })
+            if (travel) built.metrics.travel = travel
+          }
           return built
         },
         review: async (data, built) => {
@@ -245,7 +271,9 @@ export async function design({
             {
               type: 'text',
               text: JSON.stringify({
-                task: 'Review the current design against the original request',
+                task: video
+                  ? 'Compare the actual rendered design to the reference sequence. Check final variant, counts, ratios, moving interfaces, assembly order, travel limits, retention and clearances. Refine discrepancies. Identify untested behavior. Cite a supporting reference time when available.'
+                  : 'Review the current design against the original request',
                 request: body,
                 ...data,
               }),

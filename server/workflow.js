@@ -36,21 +36,29 @@ export async function resolveDesign(input, deps = {}) {
   } = input
   const { signal } = ctrl
   // Cached clients may attach the previous selection even on a new subject.
-  const visual = !program && !recheck && referenceIntent(body, strategy, !!images.length)
+  const video = input.video && !program && !recheck
+  const visual = video || (!program && !recheck && referenceIntent(body, strategy, !!images.length))
   let selected = sourceTask && assets.resource(sourceTask, choice, true)
-  if (visual && selected?.item.kind !== 'image') {
+  if (video || (visual && selected?.item.kind !== 'image')) {
     sourceTask = selected = undefined
   }
   if (sourceTask && !selected) throw Error('Selection is gone')
   const current = previous || upload
   const explicit = program || recheck || (!strategy && !visual)
-  if (!explicit)
+  if (!explicit && !video)
     emit({ stage: 'routing', label: current ? 'בודק את הבקשה ביחס לדגם הפתוח' : 'בודק מה מתאים לבקשה' })
-  const route = selected
-    ? { mode: strategy === 'hybrid' ? 'hybrid' : 'search' }
-    : explicit
-      ? { mode: 'edit' }
-      : await routeIntent({ body, strategy, current, context, images, signal }, deps.classify)
+  const route = video
+    ? {
+        mode:
+          current && (strategy === 'edit' || (strategy === 'auto' && !input.youtube))
+            ? 'edit'
+            : 'create',
+      }
+    : selected
+      ? { mode: strategy === 'hybrid' ? 'hybrid' : 'search' }
+      : explicit
+        ? { mode: 'edit' }
+        : await routeIntent({ body, strategy, current, context, images, signal }, deps.classify)
   signal.throwIfAborted()
   if (route.mode !== 'edit') {
     if (parent || (turn && visual)) reset()

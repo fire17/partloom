@@ -1,3 +1,4 @@
+import { youtubeReference } from '../shared/youtube.js'
 import { setupPrinter } from './printer.js'
 import { sessions } from './sessions.js'
 import { conversation } from './conversation.js'
@@ -119,6 +120,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       button.onclick = fn
       el.querySelector('.buttons').append(button)
     }
+    if (m.task.video && m.frameCount)
+      add(m.task.video.youtube ? 'רצף מ־YouTube' : 'תמונות מהסרטון', () => showReferences(m))
     const gallery = m.task.discovery ? id : p.source?.discoveryId
     if (gallery && currentMessages.some((x) => x.id === gallery))
       add('תוצאות החיפוש', () => chat.show(gallery))
@@ -204,6 +207,30 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       const surface = document.createElement('p')
       surface.textContent = 'שטח פנים ' + (p.metrics.surfaceMm2 / 100).toFixed(2) + ' סמ״ר'
       checks.append(surface)
+      if (p.metrics.staticGap) {
+        const gap = document.createElement('p'),
+          { mm, atLeast } = p.metrics.staticGap
+        gap.textContent =
+          'מרווח מזערי בתנוחה המוצגת · ' +
+          (atLeast ? 'לפחות ' : '') +
+          mm +
+          ' מ״מ. התנועה דורשת בדיקה בהרכבה.'
+        surface.after(gap)
+      }
+      if (p.metrics.travel) {
+        const detail = document.createElement('p')
+        const t = p.metrics.travel
+        detail.textContent =
+          (t.ok ? 'מרווחים בחמש תנוחות' : 'בדיקת התנועה דורשת תיקון') +
+          ' · ' +
+          t.samples
+            .map(
+              (s) => s.value * 100 + '% ' + (s.ok ? (s.gap.atLeast ? '≥' : '') + s.gap.mm + ' מ״מ' : '✗')
+            )
+            .join(' · ') +
+          (!t.changed ? ' · לא נמדד שינוי בגאומטריה' : '')
+        checks.append(detail)
+      }
       for (const probe of p.metrics.probes || []) {
         const line = document.createElement('p')
         line.dir = 'auto'
@@ -556,7 +583,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
             f.set('strategy', gallery.mode === 'hybrid' ? 'hybrid' : 'search')
           } else if (gallery) f.set('strategy', gallery.mode)
           try {
-            if (m.mime) {
+            if (m.mime && !m.task?.video?.youtube) {
+              if (m.task?.video) f.set('frameTimes', JSON.stringify(m.task.video.times))
               const file = (path) => api('messages/' + m.id + '/' + path, null, true)
               f.set('media', await file('media'), 'reference')
               for (let i = 0; i < m.frameCount; i++)
@@ -840,6 +868,10 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       file = refs.file
     const selected = $('#mode').value,
       mode = ['medium', 'max'].includes(selected) ? 'design' : selected
+    const youtube = mode === 'design' && youtubeReference(body)
+    if (!mode && youtubeReference(body)) return toast('כדי ליצור דגם מסרטון יש להתחבר ל־Genie')
+    if (youtube?.error) return toast(youtube.error)
+    if (youtube && file) return toast('שלחו קישור YouTube או קובץ בכל פעם')
     if (mode === 'thread' && file) return toast('הצ׳אט מקבל טקסט בלבד. הסירו את הקובץ או בחרו Genie.')
     if (mode && !online && !member()) return toast('ממתין לחיבור ל־Genie Link')
     if (mode) form.set('genie', mode)
@@ -916,6 +948,15 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     $('#requests>p').after(button)
   }
   const firstSync = sync()
+  window.addEventListener('studio-share-video', async ({ detail }) => {
+    await firstSync
+    if (refs.busy || $('.send').disabled) return toast('אפשר לשתף שוב אחרי סיום השליחה')
+    $('#newWork').click()
+    $('#idea').value = detail
+    $('#idea').dispatchEvent(new Event('input', { bubbles: true }))
+    $('#idea').focus()
+    toast('סרטון YouTube צורף. אפשר להוסיף הוראות ולשלוח ל־Genie.')
+  })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) resume()
   })

@@ -187,6 +187,12 @@ def install():
         StandardOutPath=str(APP / "studio.log"),
         StandardErrorPath=str(APP / "service.log"),
     )
+    if shutil.which("uv") and not os.environ.get("PARTLOOM_YTDLP"):
+        spec["EnvironmentVariables"]["PARTLOOM_VIDEO_UV"] = shutil.which("uv")
+    for name, key in (("yt-dlp", "YTDLP"), ("ffmpeg", "FFMPEG"), ("ffprobe", "FFPROBE")):
+        binary = os.environ.get("PARTLOOM_" + key) or shutil.which(name)
+        if binary:
+            spec["EnvironmentVariables"]["PARTLOOM_" + key] = binary
     with tempfile.NamedTemporaryFile(dir=PLIST.parent, delete=False) as f:
         plistlib.dump(spec, f)
         config = Path(f.name)

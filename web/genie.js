@@ -24,7 +24,7 @@ export function setupLink(sync) {
             ? 'Astra 6.3 · תכנון מרבי, עשוי לקחת כמה דקות'
             : mode.value === 'medium'
               ? 'Astra 6.3 · תכנון מהיר'
-              : 'שאלו את Genie או תארו מודל עם מידות'
+              : 'תארו דגם או הדביקו קישור ל־YouTube'
           : 'בחרו תבנית ומידות'
   }
   mode.onchange = hint
@@ -323,6 +323,7 @@ export const labels = {
   searching: 'חיפוש STL ו־CAD',
   images: 'חיפוש תמונות',
   ranking: 'דירוג התאמות',
+  video: 'סרטון YouTube',
   sourcing: 'פתיחה בסטודיו',
   sourced: 'דגם מהמאגר',
   designing: 'תכנון',
@@ -350,6 +351,7 @@ export const running = (t) =>
     'searching',
     'images',
     'ranking',
+    'video',
     'sourcing',
     'designing',
     'building',

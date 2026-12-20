@@ -254,6 +254,26 @@ try {
     )
     await nav
   }
+  {
+    const navigation = p.waitForEvent('domcontentloaded')
+    await p.evaluate(() => {
+      const form = document.createElement('form')
+      form.method = 'POST'
+      form.action = '/share-stl'
+      form.enctype = 'multipart/form-data'
+      const field = document.createElement('input')
+      field.name = 'text'
+      field.value = 'https://youtube.com/shorts/dQw4w9WgXcQ?t=34&si=tracking'
+      form.append(field)
+      document.body.append(form)
+      form.submit()
+    })
+    await navigation
+    await p.waitForFunction(
+      () => document.querySelector('#idea').value === 'https://youtu.be/dQw4w9WgXcQ?t=34'
+    )
+    assert.equal(p.url(), root)
+  }
   await share('דגם shared.STL', sample)
   await p.waitForFunction(() => document.querySelector('#modelName').textContent === 'דגם shared.STL')
   assert.equal(await p.textContent('#dims'), '20 × 20 × 3 mm')

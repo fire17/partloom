@@ -71,16 +71,20 @@ export async function inspect(initial, { build, review, update, signal }) {
     if (!note) throw Error('Missing review')
     if (built) {
       const missed = built.metrics?.probes?.filter((p) => p.pass === false) || []
-      const accepted = answer.decision === 'accept' && !answer.edits.length && !missed.length
+      const failedTravel = built.metrics?.travel?.ok === false
+      const accepted =
+        answer.decision === 'accept' && !answer.edits.length && !missed.length && !failedTravel
       reports.push({
         pass,
         cameras: measured.cameras,
-        note: missed.length
-          ? (
-              'חריגה במדידה · ' +
-              missed.map((p) => p.label + ' ' + p.materialMm + ' / ' + p.target + ' mm').join(', ')
-            ).slice(0, 480)
-          : note,
+        note: failedTravel
+          ? ('בדיקת התנועה לא עברה · ' + note).slice(0, 500)
+          : missed.length
+            ? (
+                'חריגה במדידה · ' +
+                missed.map((p) => p.label + ' ' + p.materialMm + ' / ' + p.target + ' mm').join(', ')
+              ).slice(0, 480)
+            : note,
         accepted,
       })
       sheets.push({ pass, png: built.sheet })

@@ -101,12 +101,23 @@ export function initInstall(openFile) {
   }
   async function receive() {
     const hash = location.hash
-    const token = /^#receive=([a-f0-9-]{36}|invalid|failed)$/.exec(hash)?.[1]
+    const token = /^#receive=([a-f0-9-]{36}|invalid|unsupported|failed)$/.exec(hash)?.[1]
     if (!token && hash !== '#open-stl') return
     history.replaceState(null, '', location.pathname)
     if (!token) return picker('בחרו קובץ STL מהמכשיר, עד 15MB.')
+    if (token === 'unsupported') return toast('אפשר לשתף קישור ל־YouTube או קובץ STL')
     if (token === 'invalid') return picker('בחרו קובץ STL אחד, עד 15MB.')
     const file = await exchange(token).catch(() => null)
+    if (
+      /^[\w-]{11}$/.test(file?.youtube || '') &&
+      Number.isInteger(file.start) &&
+      file.start >= 0 &&
+      file.start <= 86400
+    ) {
+      const url = 'https://youtu.be/' + file.youtube + (file.start ? '?t=' + file.start : '')
+      window.dispatchEvent(new CustomEvent('studio-share-video', { detail: url }))
+      return
+    }
     if (!isSTL(file)) return picker('השיתוף לא הושלם. אפשר לפתוח את הקובץ ישירות מהמכשיר.')
     openFile(file)
   }

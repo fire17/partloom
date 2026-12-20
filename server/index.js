@@ -1,3 +1,5 @@
+import { maintainVideoRuntime } from './video-runtime.js'
+import { youtubeReference } from '../shared/youtube.js'
 import { printers } from './printers.js'
 import { strategies } from './intent.js'
 import { MAX_BASE_BYTES } from './base.js'
@@ -71,6 +73,7 @@ function broadcast() {
   for (const res of streams) res.write('data: updated\n\n')
 }
 const genie = workshop(db, dir, broadcast)
+if (genie.info(false).enabled) maintainVideoRuntime(dir)
 // The physical operator can signal this chat once, within a window explicitly
 // opened by the local host. Only the host chooses the message and target.
 const assistance = genie.info(true).direct
@@ -516,7 +519,7 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|lineage|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|frames\/[0-7]|views\/[1-3])$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|lineage|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|overview|frames\/[0-7]|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
@@ -582,6 +585,12 @@ async function handle(req, res) {
         ensure(data, 'אין תוכנית למודל הזה', 404)
         return send(data)
       }
+      if (!post && action === 'overview') {
+        const row = sql('SELECT board FROM video_refs WHERE job=?').get(id)
+        ensure(row?.board, 'רצף לא זמין', 404)
+        res.writeHead(200, { 'content-type': 'image/jpeg' })
+        return res.end(row.board)
+      }
       if (!post && action.startsWith('frames/')) {
         const frame = sql('SELECT mime,data FROM frames WHERE id=? AND idx=?').get(
           id,
@@ -622,7 +631,9 @@ async function handle(req, res) {
       return file(job.file, id)
     }
     if (kind === 'messages' && action === 'media' && !post) {
-      const row = sql('SELECT media,mime FROM messages WHERE id=?').get(id)
+      const row = sql(
+        'SELECT COALESCE(m.media,f.data) AS media,m.mime FROM messages m LEFT JOIN video_refs r ON m.id=r.job LEFT JOIN video_files f USING(source) WHERE m.id=?'
+      ).get(id)
       ensure(row?.media, 'קובץ לא זמין', 404)
       const range = h.range?.match(/^bytes=(\d+)-(\d*)$/),
         len = row.media.length
@@ -829,6 +840,29 @@ async function handle(req, res) {
       if (useAI || mode === 'design') ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
     }
     // Keep the original design intent and the most recent reference set on revisions.
+    const youtube = mode === 'design' && !program && !recheck && youtubeReference(body)
+    ensure(!youtube?.error, youtube?.error || 'קישור לא תקין')
+    ensure(!youtube || !media, 'שלחו קישור YouTube או קובץ בכל פעם')
+    let video, priorVideo
+    if (mode === 'design' && media?.type.startsWith('video/')) {
+      const encoded = f.get('frameTimes')
+      let times = frames.map(() => null)
+      if (encoded) {
+        ensure(typeof encoded === 'string' && encoded.length <= 256, 'זמני תמונות לא תקינים')
+        try {
+          times = JSON.parse(encoded)
+        } catch {
+          throw problem(400, 'זמני תמונות לא תקינים')
+        }
+        ensure(
+          Array.isArray(times) &&
+            times.length === frames.length &&
+            times.every((t) => t === null || (Number.isFinite(t) && t >= 0 && t <= 86400)),
+          'זמני תמונות לא תקינים'
+        )
+      }
+      video = { times }
+    }
     const context = [],
       priorImages = []
     for (let prior = turn || parent, n = 0; prior && n < 8; n++) {
@@ -837,7 +871,8 @@ async function handle(req, res) {
       ).get(prior)
       if (!row) break
       context.unshift({ request: row.body, reply: row.reply?.slice(0, 1200) })
-      if (row.mime && !images.length && !priorImages.length) {
+      if (row.mime && !images.length && !priorImages.length && !youtube) {
+        if (row.mime.startsWith('video/')) priorVideo = prior
         if (imageTypes.includes(row.mime))
           priorImages.push({
             mime: row.mime,
@@ -868,8 +903,12 @@ async function handle(req, res) {
       sql('INSERT INTO receipts VALUES(?,?,?,?)').run(key, sender, id, author)
       for (const [i, frame] of frames.entries())
         sql('INSERT INTO frames VALUES(?,?,?,?)').run(id, i, frame.mime, frame.data)
+      if (video) genie.videos.record(id, video)
       if (mode)
         genie.enqueue({
+          youtube,
+          video,
+          priorVideo,
           id,
           mode,
           parent,

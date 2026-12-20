@@ -1,3 +1,4 @@
+import { youtubeReference } from '../shared/youtube.js'
 import { exchange, isSTL, maxSTL } from './incoming.js'
 const name = 'partloom-shell-' + SHELL_VERSION
 const assets = new Set(SHELL_FILES)
@@ -34,7 +35,18 @@ async function sharedFile(request) {
     )
       return redirect('invalid')
     if (Number(request.headers.get('content-length')) > maxSTL + 65536) return redirect('invalid')
-    const files = (await request.formData()).getAll('model')
+    const form = await request.formData()
+    const files = form.getAll('model')
+    if (!files.length) {
+      const shared = [form.get('text'), form.get('url')]
+        .filter((value) => typeof value === 'string')
+        .join(' ')
+      const video = shared.length <= 2500 && youtubeReference(shared)
+      if (!video?.id) return redirect('unsupported')
+      const token = crypto.randomUUID()
+      await exchange(token, { youtube: video.id, start: video.start })
+      return redirect(token)
+    }
     if (files.length !== 1 || !isSTL(files[0])) return redirect('invalid')
     const token = crypto.randomUUID()
     await exchange(token, files[0])

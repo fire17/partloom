@@ -124,6 +124,12 @@ try {
     return r
   }
   await page.click('#newWork')
+  await page.fill('#idea', 'בנה בסיס https://youtube.com/shorts/dQw4w9WgXcQ?t=36')
+  await page.waitForSelector('.video-recognition')
+  assert.match(await page.textContent('.video-recognition'), /Shorts.*0:36/)
+  await page.click('#attachment .ref-clear')
+  assert.equal(await page.inputValue('#idea'), 'בנה בסיס')
+  assert(await page.isHidden('#attachment'))
   const a = await send(page, 'תושבת לטלפון')
   await page.fill('#idea', 'להוסיף פתח לטעינה')
   await page.click('#newWork')

@@ -1,3 +1,4 @@
+import { youtubeReference } from '../shared/youtube.js'
 import { referenceIntent } from '../shared/reference-intent.js'
 import { $, api, esc, modal, toast, close } from './ui.js'
 import { initDiscovery } from './discovery.js'
@@ -196,8 +197,10 @@ export function conversation({ studio, live, sync, sendDesign, navigate, display
     const mode = strategy.value
     form.set('strategy', mode)
     if (!['auto', 'edit'].includes(mode) || !enabled) return
-    if (referenceIntent(form.get('body'), mode, form.has('media'))) return
-    if (alternative(form)) return
+    const youtube = youtubeReference(form.get('body'))
+    if (youtube && mode !== 'edit') return
+    if (!youtube && referenceIntent(form.get('body'), mode, form.has('media'))) return
+    if (!youtube && alternative(form)) return
     const v = version(),
       scene = studio.scene()
     if (lastAnswer) form.set('turn', lastAnswer.id)
