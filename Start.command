@@ -1,6 +1,10 @@
 #!/bin/zsh
 set -e
 cd "$(dirname "$0")"
+if [[ -f .data/remote-host ]]; then
+  open https://3d.akeyo.io/
+  exit 0
+fi
 export PATH="$HOME/.bun/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
 if [[ -x .venv/bin/python3 ]]; then export PARTLOOM_PYTHON="$PWD/.venv/bin/python3"; fi
 if [[ ! -d node_modules ]]; then npm ci; fi

@@ -18,7 +18,9 @@ export function setupLink(sync) {
     }
     if (!$('#modeBox').hidden)
       $('#idea').placeholder = thread
-        ? 'הודעה לשיחה הפרטית ב־Codex'
+        ? state?.genie?.cloud && !state.genie.desktop
+          ? 'צ׳אט פרטי עם Astra בשרת'
+          : 'הודעה לשיחה הפרטית ב־Codex'
         : ['design', 'medium', 'max'].includes(mode.value)
           ? mode.value === 'max'
             ? 'Astra 6.3 · תכנון מרבי, עשוי לקחת כמה דקות'
@@ -34,6 +36,12 @@ export function setupLink(sync) {
     state = s
     const g = s?.genie,
       list = s?.room?.list || []
+    if (g)
+      mode.querySelector('[value="thread"]').textContent = g.cloud
+        ? g.desktop
+          ? 'צ׳אט · Mac'
+          : 'צ׳אט · שרת'
+        : 'צ׳אט'
     const online = list.filter((x) => x.online && x.role !== 'waiting')
     const pending = list.filter((x) => x.role === 'waiting')
     const count = $('#people')
@@ -166,7 +174,7 @@ export function setupLink(sync) {
           ? '<div id="waiting"><h3>המכשיר זוהה · <bdi>' +
               esc(state.deviceName) +
               '</bdi></h3><p>המארח רואה את המכשיר בסדנה. ברגע שיאשר, החיבור ייפתח כאן אוטומטית. אם קיבלתם קישור לצוות, פתחו אותו לכניסה מיידית.</p><p>בינתיים אפשר לערוך תבניות ולהוריד STL.</p></div>'
-          : '<h3>חיבור לסדנה</h3><p>האתר מחפש את המחשב המארח באופן אוטומטי. השאירו אותו פעיל. אפשר להמשיך לעצב לפי תבניות ולהוריד STL.</p><button id="retryLink" class="outline">ניסיון נוסף</button>'
+          : '<h3>חיבור לסדנה</h3><p>האתר מתחבר לשרת אוטומטית. בינתיים אפשר להמשיך לעצב לפי תבניות ולהוריד STL.</p><button id="retryLink" class="outline">ניסיון נוסף</button>'
       )
       if ($('#retryLink'))
         $('#retryLink').onclick = () => {
@@ -179,9 +187,18 @@ export function setupLink(sync) {
     modal(
       'Genie Link',
       '<section class="room"><h3>הסדנה המשותפת</h3>' +
+        (g.cloud
+          ? '<p dir="auto">Server 2 · הספרייה ויצירת הדגמים פועלות גם כשהמחשב האישי כבוי.' +
+            (g.direct
+              ? g.desktop
+                ? ' הצ׳אט הפרטי מחובר ל־Mac.'
+                : ' הצ׳אט הפרטי זמין דרך Astra בשרת, ללא גישה למחשב האישי.'
+              : '') +
+            '</p>'
+          : '') +
         (g.owner
           ? '<button type="button" id="autoAccept" class="outline" role="switch" aria-label="הצטרפות אוטומטית" aria-describedby="admissionInfo" aria-checked="false">הצטרפות אוטומטית <span id="admissionState"></span></button><p id="admissionInfo"></p><div class="buttons"><button id="shareRoom" class="primary">העתקת קישור לצוות</button><button class="outline" id="closeShare" hidden>ביטול הקישור</button></div><p id="shareInfo"></p><div id="sharedLink"></div>'
-          : '<p>תארו מודל או שאלו שאלה. Genie מתחיל לעבוד ברגע שהבקשה מגיעה למחשב המארח. בקשות העיצוב והקבצים משותפים לצוות.</p>') +
+          : '<p>תארו מודל או שאלו שאלה. Genie מתחיל לעבוד ברגע שהבקשה מגיעה לסדנה. בקשות העיצוב והקבצים משותפים לצוות.</p>') +
         '<div id="roomList"></div>' +
         (mine
           ? '<form id="renameDevice"><input class="editor" aria-label="שם המכשיר" maxlength="32" value="' +
@@ -190,7 +207,7 @@ export function setupLink(sync) {
           : '') +
         (state.hostOnly
           ? '<button id="pairOwner" class="outline">פתיחת האתר כבעלים</button><p>השתמשו בדפדפן האישי שלכם בלבד. הבעלים יכול לשלוח משימות לשיחה הפרטית במחשב.</p><button id="resetPairs" class="plain">ביטול גישה לכל המכשירים</button>'
-          : (g.direct
+          : (g.direct && !g.cloud
               ? '<p>מצב צ׳אט מיועד לבעלים בלבד. הודעות לשיחה סגורה יכולות להמתין בתור. בחרו Genie לעבודה מיידית.</p>'
               : '') + '<button id="forget" class="plain">שכחת המכשיר בדפדפן</button>') +
         '</section>'
@@ -378,7 +395,7 @@ export function activity(m) {
   return (
     '<section class="task"><div class="taskTitle"><span>' +
     (t.mode === 'thread'
-      ? 'Codex · צ׳אט פרטי'
+      ? 'צ׳אט פרטי'
       : 'Genie · גרסה ' +
         Number(t.revision) +
         (engine

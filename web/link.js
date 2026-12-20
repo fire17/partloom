@@ -411,7 +411,7 @@ async function invoke(path, body, file) {
   } catch (e) {
     if (epoch === lifecycle) resetTransport()
     if (e?.status) throw e
-    throw Error('אין חיבור ל־Genie Link. בדקו שהמחשב המארח פעיל.')
+    throw Error('אין חיבור ל־Genie Link. מנסים להתחבר מחדש לסדנה.')
   }
   if (response.waiting) {
     if (!waiting) {

@@ -48,6 +48,8 @@ def stop():
 
 
 def start():
+    if (DATA / "remote-host").exists():
+        raise SystemExit("This workshop is served remotely. Use the desktop connector.")
     if loaded():
         print("Partloom is already registered.")
         return
@@ -134,6 +136,8 @@ def link_data():
 
 
 def install():
+    if (DATA / "remote-host").exists():
+        raise SystemExit("This workshop is served remotely. Use the desktop connector.")
     node, python, codex = shutil.which("node"), sys.executable, shutil.which("codex")
     if not node or not codex:
         raise SystemExit("Install Node.js and Codex first.")

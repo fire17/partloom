@@ -1,11 +1,13 @@
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { createServer } from 'node:net'
+import { createServer, createConnection } from 'node:net'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 
 const file = join(process.env.PARTLOOM_DATA || '.data', 'thread.id')
+if (existsSync(join(process.env.PARTLOOM_DATA || '.data', 'remote-host')))
+  throw Error('This workshop has moved to a remote server.')
 const target =
   process.env.PARTLOOM_THREAD_ID || (existsSync(file) ? readFileSync(file, 'utf8').trim() : '')
 if (target && !/^[0-9a-f-]{36}$/i.test(target)) throw Error('Invalid Desktop thread id')
@@ -14,6 +16,20 @@ const env = { ...process.env, PARTLOOM_GENIE: '1', PARTLOOM_THREAD_ID: target, P
 // A second copy must not open the live workspace and interrupt active tasks.
 const port = Number(env.PORT || 4317)
 const busy = async () => {
+  if (env.PARTLOOM_SOCKET) {
+    const path = env.PARTLOOM_SOCKET
+    const client = createConnection(path)
+    try {
+      await once(client, 'connect')
+      return true
+    } catch (error) {
+      if (error.code === 'ECONNREFUSED') unlinkSync(path)
+      else if (error.code !== 'ENOENT') throw error
+      return false
+    } finally {
+      client.destroy()
+    }
+  }
   const test = createServer()
   try {
     test.listen(port, '127.0.0.1')
@@ -62,7 +78,7 @@ function start(slot) {
   const lines = createInterface({ input: child.stdout })
   lines.on('line', (line) => {
     if (slot.child !== child || stopping) return
-    if (slot === api && line.startsWith('Partloom http://')) {
+    if (slot === api && line.startsWith('Partloom ')) {
       console.log(line)
       if (!relay.child && !relay.retry) start(relay)
     }

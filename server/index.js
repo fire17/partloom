@@ -22,6 +22,10 @@ let previews = 0
 const compress = promisify(gzip)
 const dir = process.env.PARTLOOM_DATA || '.data',
   port = Number(process.env.PORT || 4317)
+const socket = process.env.PARTLOOM_SOCKET
+if (existsSync(join(dir, 'remote-host')))
+  throw Error('This data directory is a retired host. Connect to the workshop instead.')
+if (process.env.PARTLOOM_CLOUD === '1' && !socket) throw Error('Cloud service requires a private socket')
 mkdirSync(dir, { recursive: true, mode: 0o700 })
 function secret(name) {
   const path = join(dir, name + '.key')
@@ -463,6 +467,13 @@ async function handle(req, res) {
   const owner = hostOnly || (local && h['x-genie-role'] === 'owner')
   const device = local && h['x-genie-role'] ? h['x-genie-device'] : undefined
   const sender = device || (hostOnly ? 'host' : 'studio')
+  if (path === '/api/desktop' && post) {
+    ensure(hostOnly && genie.desktop && equal(bearer, keys.studio), 'Desktop only', 403)
+    const input = await json(req, 65536)
+    const result = await genie.desktop.exchange(input, res)
+    if (!res.destroyed) return send(result)
+    return
+  }
   if (local && h['x-genie-role'] === 'printer') {
     const download = /^\/api\/jobs\/([0-9a-f-]{36})\/file$/.exec(path)
     if (!post && download) return file(stations.file(device, download[1]), download[1])
@@ -1050,7 +1061,9 @@ const server = createServer((req, res) =>
     res.end(JSON.stringify({ error: error.status ? error.message : 'שגיאה בשרת' }))
   })
 )
-server.listen(port, '127.0.0.1', () => console.log('Partloom http://127.0.0.1:' + port))
+server.listen(socket ? { path: socket } : { port, host: '127.0.0.1' }, () =>
+  console.log(socket ? 'Partloom private socket' : 'Partloom http://127.0.0.1:' + port)
+)
 if (process.env.PARTLOOM_SUPERVISED === '1') {
   setInterval(() => console.log('partloom-up'), 5000).unref()
 }

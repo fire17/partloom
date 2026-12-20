@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import sqlite3
 import struct
 import time
@@ -18,6 +19,19 @@ from syncframe import encode
 
 ROOT = Path(os.environ.get("PARTLOOM_DATA", ".data"))
 PORT = int(os.environ.get("PORT", "4317"))
+LOCAL_SOCKET = os.environ.get("PARTLOOM_SOCKET")
+
+
+class WorkshopConnection(http.client.HTTPConnection):
+    """Connect over the private Unix socket on a shared host."""
+    def connect(self):
+        if not LOCAL_SOCKET:
+            return super().connect()
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(LOCAL_SOCKET)
+
+
 ALPN = b"genie/partloom/1"
 LIMIT = 48 * 1024**2
 ROOT.mkdir(mode=0o700, exist_ok=True, parents=True)
@@ -78,7 +92,7 @@ def call(header, payload, scope, peer):
         r"(application/json|multipart/form-data; boundary=[-a-zA-Z0-9]{1,120})", content
     ):
         raise ValueError()
-    client = http.client.HTTPConnection("127.0.0.1", PORT, timeout=40)
+    client = WorkshopConnection("127.0.0.1", PORT, timeout=40)
     try:
         client.request(
             verb,
@@ -122,7 +136,8 @@ async def watch():
     while True:
         writer = None
         try:
-            reader, writer = await asyncio.open_connection("127.0.0.1", PORT)
+            reader, writer = (await asyncio.open_unix_connection(LOCAL_SOCKET) if LOCAL_SOCKET
+                              else await asyncio.open_connection("127.0.0.1", PORT))
             writer.write(
                 f"GET /api/events HTTP/1.0\r\nHost: 127.0.0.1:{PORT}\r\n\r\n".encode()
             )
@@ -140,7 +155,7 @@ async def watch():
 
 
 def arrive(peer, label, passcode):
-    client = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+    client = WorkshopConnection("127.0.0.1", PORT, timeout=5)
     try:
         payload = json.dumps({"id": peer, "label": label, "pass": passcode})
         client.request(

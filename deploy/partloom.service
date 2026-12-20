@@ -1,0 +1,48 @@
+[Unit]
+Description=Partloom Studio and Genie Link
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=partloom
+Group=partloom
+WorkingDirectory=/opt/partloom/release
+Environment=PATH=/opt/partloom/toolchain/node_modules/.bin:/opt/partloom/toolchain/python/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/var/lib/partloom
+Environment=LANG=C.UTF-8
+Environment=PARTLOOM_DATA=/var/lib/partloom/data
+Environment=PARTLOOM_CLOUD=1
+Environment=PARTLOOM_SOCKET=/run/partloom/studio.sock
+Environment=PARTLOOM_PYTHON=/opt/partloom/toolchain/python/bin/python
+Environment=PARTLOOM_VIDEO_UV=/opt/partloom/toolchain/python/bin/uv
+Environment=CODEX_HOME=/var/lib/partloom/codex
+Environment=PYTHONDONTWRITEBYTECODE=1
+RuntimeDirectory=partloom
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStartPre=/usr/bin/test -s /var/lib/partloom/data/endpoint.key
+ExecStartPre=/usr/bin/test -s /var/lib/partloom/data/workspace.sqlite
+ExecStart=/opt/partloom/toolchain/node_modules/.bin/node scripts/linked.js
+Restart=always
+RestartSec=4s
+TimeoutStopSec=22
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/partloom
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryHigh=3500M
+MemoryMax=5G
+CPUQuota=250%
+TasksMax=512
+LimitNOFILE=16384
+
+[Install]
+WantedBy=multi-user.target

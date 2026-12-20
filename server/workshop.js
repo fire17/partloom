@@ -1,4 +1,5 @@
 import { videoSeries } from './video-series.js'
+import { desktopConnector, cloudAnswer } from './desktop.js'
 import { videoStore } from './video-store.js'
 import { designHistory } from './history.js'
 import { createRoom } from './room.js'
@@ -15,10 +16,12 @@ import { design } from './design.js'
 import { programOf } from './program.js'
 
 const enabled = process.env.PARTLOOM_GENIE === '1'
-const direct = enabled && Boolean(process.env.PARTLOOM_THREAD_ID)
+const cloud = process.env.PARTLOOM_CLOUD === '1'
+const direct = enabled && (cloud || Boolean(process.env.PARTLOOM_THREAD_ID))
 export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   const assets = createAssets(db, broadcast)
   const active = new Map()
+  const desktop = cloud && enabled ? desktopConnector() : undefined
   const available = (mode) => (mode === 'thread' ? direct : enabled)
   const query = (s) => db.prepare(s)
   db.exec(
@@ -57,7 +60,13 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     lastArrival = Date.now() / 1000
     return guest
   }
-  const info = (owner) => ({ enabled, direct: owner && direct, link: Boolean(endpoint()), owner })
+  const info = (owner) => ({
+    enabled,
+    direct: owner && direct,
+    link: Boolean(endpoint()),
+    owner,
+    ...(desktop ? { cloud: true, ...(owner ? { desktop: desktop.available() } : {}) } : {}),
+  })
   const local = (role) => {
     if (role === 'reset') {
       room.clear()
@@ -176,6 +185,32 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     return true
   }
   async function route(id, body, signal) {
+    if (desktop) {
+      const emit = (event) => update(id, event)
+      let result = await desktop.offer(id, body, signal, emit)
+      signal.throwIfAborted()
+      if (!result) {
+        const history = query(
+          "SELECT m.body,m.reply FROM messages m JOIN tasks t ON t.id=m.id WHERE t.mode='thread' AND m.id<>? AND length(m.reply)>0 ORDER BY m.created DESC LIMIT 6"
+        )
+          .all(id)
+          .reverse()
+        result = await cloudAnswer({ body, signal, history, emit, worker })
+      }
+      signal.throwIfAborted()
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        if (result.file) query('INSERT OR REPLACE INTO results VALUES(?,?)').run(id, result.file)
+        const file = query('SELECT 1 FROM results WHERE id=?').get(id)
+        query('UPDATE messages SET reply=? WHERE id=?').run(result.reply.slice(0, 6000), id)
+        update(id, { stage: file ? 'ready' : 'answered', label: result.label, done: 1, total: 1 }, true)
+        db.exec('COMMIT')
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+      return
+    }
     const child = spawn(process.env.PARTLOOM_PYTHON || 'python3', ['server/thread.py'], {
       signal,
       stdio: ['pipe', 'pipe', 'ignore'],
@@ -420,6 +455,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   }
   return {
     room,
+    desktop,
     videos,
     archive,
     assets,
