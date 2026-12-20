@@ -2,7 +2,8 @@ import { youtubeReference } from '../shared/youtube.js'
 import { setupPrinter } from './printer.js'
 import { sessions } from './sessions.js'
 import { conversation } from './conversation.js'
-import { liveStudio, seeViews } from './live.js'
+import { liveStudio, seeViews, readMesh } from './live.js'
+import { rememberLibrary, warmLibrary, forgetLibrary } from './cache.js'
 import { initCommons } from './commons.js'
 import { initReferences, showReferences } from './references.js'
 import { initCodeMode } from './code.js'
@@ -24,7 +25,7 @@ const blank = (glyph, title, text) =>
   '<div class="empty">' + icon(glyph) + '<h2>' + title + '</h2><p>' + text + '</p></div>'
 const readOnly = (m) =>
   m?.task?.progress.source?.kind === 'stl' && m.task.progress.source.editable === false
-export function initRequests(navigate, page, current, open, openFile, studio) {
+export function initRequests(navigate, page, current, open, studio) {
   let ai = false,
     last,
     events,
@@ -98,6 +99,34 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       if (!online) toast('נשמר במכשיר · יישלח כשהחיבור יחזור')
     } else await sync()
   }
+  function revise(parent) {
+    modal(
+      'גרסה חדשה',
+      '<p>' +
+        esc(parent.task.progress.label) +
+        '</p><p dir="ltr">' +
+        mm(parent.task.progress.size) +
+        '</p><form id="revision"><textarea class="editor" placeholder="מה לשנות? לדוגמה, הגדילו את החורים לקוטר 6 מ״מ" maxlength="2500" required></textarea><p>הגרסה הקודמת תישאר זמינה להשוואה.</p><button class="primary">שליחה ל־Genie</button></form>'
+    )
+    $('#revision textarea').focus()
+    $('#revision').onsubmit = async (e) => {
+      e.preventDefault()
+      const text = $('#revision textarea').value.trim()
+      if (!text) return
+      const f = new FormData()
+      f.set('parent', parent.id)
+      f.set('body', text)
+      f.set('genie', 'design')
+      $('#revision button').disabled = true
+      try {
+        await sendDesign(f)
+        close()
+      } catch (err) {
+        close()
+        toast(err.message)
+      }
+    }
+  }
   function reviewVersion(id, el) {
     const m = currentMessages.find((x) => x.id === id)
     if (!m?.task?.progress?.size) {
@@ -122,7 +151,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       icon('Pencil') +
       'בקשת שינוי</button></div>'
     el.querySelector('#editDesign').hidden = readOnly(m)
-    el.querySelector('#editDesign').onclick = () => $('[data-revise="' + id + '"]')?.click()
+    el.querySelector('#editDesign').onclick = () => revise(m)
     const add = (text, fn) => {
       const button = document.createElement('button')
       button.className = 'outline'
@@ -325,13 +354,22 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       el.append(diff)
     }
   }
+  let selection = 0
+  window.addEventListener('studio-select', () => selection++)
   async function displayModel(id, compare = false) {
+    const ticket = ++selection
     try {
       const m = currentMessages.find((x) => x.id === id)
       if (!m?.hasFile) return
       const blob = await api('messages/' + id + '/result', null, true)
-      const file = new File([blob], m.task ? 'Genie-v' + m.task.revision + '.stl' : 'design.stl')
-      openFile(file, (el) => reviewVersion(id, el), compare)
+      const mesh = await readMesh(blob, false)
+      if (ticket === selection)
+        studio.showMesh(
+          mesh,
+          m.task?.progress.label || 'design.stl',
+          (el) => reviewVersion(id, el),
+          compare
+        )
     } catch (e) {
       toast(e.message)
     }
@@ -395,6 +433,10 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         })
     )
   }
+  let inboxDirty = false
+  window.addEventListener('requests-visible', () => {
+    if (inboxDirty) renderInbox(currentMessages)
+  })
   function showMessages(rows) {
     recent = rows
     const ids = new Set(rows.map((m) => m.id))
@@ -406,6 +448,14 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     chat.refresh(messages)
     live.refresh(messages)
     if (!$('#review').hidden) reviewVersion($('#review').dataset.version, $('#review'))
+    if (messages.length && page() !== 'requests') {
+      inboxDirty = true
+      return
+    }
+    renderInbox(messages)
+  }
+  function renderInbox(messages) {
+    inboxDirty = false
     const expanded = $$('[data-log][open]').map((el) => el.dataset.log)
     const previous = new Map($$('[data-media]').map((el) => [el.dataset.media, el]))
     $('#messages').innerHTML =
@@ -644,35 +694,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         $('#idea').focus()
       }
     for (const button of $$('[data-revise]'))
-      button.onclick = () => {
-        const parent = messages.find((m) => m.id === button.dataset.revise)
-        modal(
-          'גרסה חדשה',
-          '<p>' +
-            esc(parent.task.progress.label) +
-            '</p><p dir="ltr">' +
-            mm(parent.task.progress.size) +
-            '</p><form id="revision"><textarea class="editor" placeholder="מה לשנות? לדוגמה, הגדילו את החורים לקוטר 6 מ״מ" maxlength="2500" required></textarea><p>הגרסה הקודמת תישאר זמינה להשוואה.</p><button class="primary">שליחה ל־Genie</button></form>'
-        )
-        $('#revision textarea').focus()
-        $('#revision').onsubmit = async (e) => {
-          e.preventDefault()
-          const text = $('#revision textarea').value.trim()
-          if (!text) return
-          const f = new FormData()
-          f.set('parent', parent.id)
-          f.set('body', text)
-          f.set('genie', 'design')
-          $('#revision button').disabled = true
-          try {
-            await sendDesign(f)
-            close()
-          } catch (err) {
-            close()
-            toast(err.message)
-          }
-        }
-      }
+      button.onclick = () => revise(messages.find((m) => m.id === button.dataset.revise))
     for (const button of $$('[data-gallery]'))
       button.onclick = () => showReferences(messages[button.dataset.gallery])
     $$('[data-measure]').forEach(
@@ -760,6 +782,7 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
   if (hosted) {
     const disconnected = () => {
       online = false
+      studio.shelf.disconnected()
       showStatus()
       void outbound.refresh(false)
     }
@@ -777,8 +800,14 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
       if (id !== version) return
       if (s.genie?.enabled) retries = 0
       lastSync = Date.now()
-      ai = s.ai
       showStatus(s)
+      if (online && s === last?.state) {
+        void outbound.refresh(true)
+        return
+      }
+      ai = s.ai
+      if (s.waiting) forgetLibrary()
+      else rememberLibrary(s)
       work.available(s.genie?.enabled || member())
       studio.shelf.sync(s)
       online = !!s.genie?.enabled
@@ -819,10 +848,15 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
         showMessages(s.messages)
       }
       if (jobs !== last?.jobs) showJobs(s.jobs)
-      last = { msg, jobs, active, online }
+      last = { msg, jobs, active, online, state: s }
     } catch (e) {
       if (id !== version) return
       online = false
+      studio.shelf.disconnected()
+      if (e.status === 403 || e.status === 401) {
+        forgetLibrary()
+        studio.shelf.sync({ messages: [], waiting: true })
+      }
       void outbound.refresh(false)
       showStatus()
       if (hosted) {
@@ -872,8 +906,8 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
           : !online
             ? Math.min(6000, 650 * 2 ** Math.min(retries++, 4))
             : busy
-              ? 1500
-              : 6500
+              ? 3500
+              : 18000
         poll = setTimeout(() => {
           if (!document.hidden || busy) {
             if (lastSync && Date.now() - lastSync > 24000) resumeTransport()
@@ -968,6 +1002,14 @@ export function initRequests(navigate, page, current, open, openFile, studio) {
     }
     $('#requests>p').after(button)
   }
+  void warmLibrary()
+    .then((s) => {
+      if (!s || last) return
+      studio.shelf.sync(s)
+      work.available(true)
+      showMessages(s.messages)
+    })
+    .catch(() => {})
   const firstSync = sync()
   window.addEventListener('studio-share-video', async ({ detail }) => {
     await firstSync

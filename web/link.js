@@ -33,8 +33,7 @@ const storage = 'partloom.device.v1'
 const utf8 = new TextEncoder(),
   decode = new TextDecoder()
 const valid = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
-// Retain a small number of compressed responses only in this tab. Every
-// request still visits the authenticated host, even on a cache hit.
+// Fallback for legacy hosts and non-persistent file types.
 const files = new Map()
 function reusable(response) {
   if (response.status === 304) {
@@ -120,6 +119,7 @@ export const linked = () => Boolean(peer && !blocked)
 export const identity = () => (saved?.client ? peer + '.' + saved.client : null)
 export const member = () => Boolean(saved?.joined && !blocked && !waiting)
 export function forget() {
+  window.dispatchEvent(new Event('workshop-forget'))
   files.clear()
   localStorage.removeItem(storage)
   location.reload()
@@ -183,6 +183,7 @@ if (hosted) {
   document.addEventListener('freeze', leaveBrowser)
   window.addEventListener('storage', (e) => {
     if (e.key === storage && !e.newValue) {
+      window.dispatchEvent(new Event('workshop-forget'))
       leaveBrowser()
       location.reload()
     }
@@ -192,6 +193,8 @@ function disconnect(s = session) {
   if (!s) return
   if (session === s) session = null
   s.reply?.reject(Error('Offline'))
+  for (const reply of s.pending.values()) reply.reject(Error('Offline'))
+  s.pending.clear()
   try {
     s.conn.close()
   } catch {}
@@ -203,6 +206,13 @@ async function listen(s) {
       if (response.change) {
         change()
         pool?.changed()
+        continue
+      }
+      if (s.fast) {
+        const reply = s.pending.get(response.request)
+        if (!reply) throw Error('Unexpected response')
+        s.pending.delete(response.request)
+        reply.resolve(response)
         continue
       }
       if (!s.reply) throw Error('Unexpected response')
@@ -217,6 +227,12 @@ async function listen(s) {
   }
 }
 async function exchange(s, meta, bytes) {
+  if (s.fast) {
+    const request = ++s.sequence
+    const response = new Promise((resolve, reject) => s.pending.set(request, { resolve, reject }))
+    s.writing = s.writing.then(() => send(s.conn, { ...meta, request }, bytes))
+    return (await Promise.all([response, s.writing]))[0]
+  }
   if (!s.push) {
     await send(s.conn, meta, bytes)
     return receive(s.conn)
@@ -234,6 +250,7 @@ function remember(joined) {
   } catch {}
 }
 function revoked() {
+  window.dispatchEvent(new Event('workshop-forget'))
   files.clear()
   blocked = true
   remember(false)
@@ -241,7 +258,7 @@ function revoked() {
   disconnect()
   throw Object.assign(Error('הגישה לסדנה בוטלה'), { status: 403 })
 }
-async function connect() {
+async function connect(initial) {
   if (session) return session
   if (!endpoint) {
     if (!boot) {
@@ -279,6 +296,9 @@ async function connect() {
         discover: true,
         printer: printerSession,
         push: true,
+        fast: typeof DecompressionStream === 'function',
+        initial,
+        since: initial ? etag : undefined,
         label:
           label() +
           ' ' +
@@ -309,8 +329,17 @@ async function connect() {
     if (hello.status !== 200) throw Error('Unavailable')
     invite = pass = undefined
     waiting = hello.scope === 'waiting'
+    if (waiting && saved?.joined) window.dispatchEvent(new Event('workshop-forget'))
     remember(!waiting)
-    session = { conn, push: hello.push }
+    session = {
+      conn,
+      push: hello.push,
+      fast: hello.fast,
+      sequence: 0,
+      pending: new Map(),
+      writing: Promise.resolve(),
+      initial: hello.initial && { ...hello.initial, data: hello.data },
+    }
     if (hello.push) void listen(session)
     return session
   } catch (e) {
@@ -338,7 +367,13 @@ async function deadline(p, ms, closeLate = false) {
     signal.removeEventListener('abort', cancel)
   }
 }
+function mergeRows(old, patch) {
+  const byId = new Map(old.map((row) => [row.id, row]))
+  for (const row of patch.changed) byId.set(row.id, row)
+  return patch.order.map((id) => byId.get(id))
+}
 async function invoke(path, body, file) {
+  const epoch = lifecycle
   let mime = 'application/json',
     bytes,
     response
@@ -348,33 +383,39 @@ async function invoke(path, body, file) {
     bytes = new Uint8Array(await payload.arrayBuffer())
   } else if (body) bytes = utf8.encode(JSON.stringify(body))
   try {
-    const s = await connect()
+    if (epoch !== lifecycle) throw Error('Disconnected')
+    const s = await connect(path === 'state')
     if (waiting && path !== 'state') return standalone(path, body)
-    s.sending = Boolean(body)
-    response = await deadline(
-      exchange(
-        s,
-        {
-          method: body ? 'POST' : 'GET',
-          path,
-          mime,
-          pack: true,
-          cadGzip: file && path.includes('/original/') && typeof DecompressionStream === 'function',
-          reuse: file && !body ? [...files.keys()] : undefined,
-          since: path === 'state' ? etag : undefined,
-        },
-        bytes
-      ),
-      path === 'state' ? 7500 : bytes?.length > 1000000 || file ? 145000 : 35000
-    )
-    s.sending = false
+    if (body) s.sending = true
+    if (path === 'state' && s.initial) {
+      response = s.initial
+      s.initial = null
+    } else
+      response = await deadline(
+        exchange(
+          s,
+          {
+            method: body ? 'POST' : 'GET',
+            path,
+            mime,
+            pack: true,
+            cadGzip: file && path.includes('/original/') && typeof DecompressionStream === 'function',
+            reuse: file && !body ? (s.fast ? [] : [...files.keys()]) : undefined,
+            since: path === 'state' ? etag : undefined,
+          },
+          bytes
+        ),
+        path === 'state' ? 7500 : bytes?.length > 1000000 || file ? 145000 : 35000
+      )
+    if (body) s.sending = false
   } catch (e) {
-    resetTransport()
+    if (epoch === lifecycle) resetTransport()
     if (e?.status) throw e
     throw Error('אין חיבור ל־Genie Link. בדקו שהמחשב המארח פעיל.')
   }
   if (response.waiting) {
     if (!waiting) {
+      window.dispatchEvent(new Event('workshop-forget'))
       remember(false)
       lastState = etag = undefined
     }
@@ -403,8 +444,21 @@ async function invoke(path, body, file) {
     })
   }
   if (file) return new Blob([response.data], { type: response.mime })
+  if (response.jsonGzip)
+    response.data = await new Response(
+      new Blob([response.data]).stream().pipeThrough(new DecompressionStream('gzip'))
+    ).arrayBuffer()
   const data = JSON.parse(decode.decode(response.data))
   if (path === 'state') {
+    if (response.base) {
+      if (response.base !== etag || !lastState?.gallery) {
+        etag = undefined
+        throw Error('State changed')
+      }
+      data.messages = mergeRows(lastState.messages, data.messages)
+      for (const field of ['projects', 'designs'])
+        data.gallery[field] = mergeRows(lastState.gallery[field], data.gallery[field])
+    }
     if (![...data.messages, ...data.jobs].every((m) => /^[a-f0-9-]{36}$/.test(m.id)))
       throw Error('Invalid response')
     data.hostOnly = false
@@ -447,15 +501,19 @@ export function leaveBrowser() {
   pool = null
   resetTransport()
 }
+const lanes = [Promise.resolve(), Promise.resolve(), Promise.resolve(), Promise.resolve()]
+let cursor = 0
 function serialized(path, body, file) {
   const epoch = lifecycle
-  const next = tail.then(() => {
+  const lane = session?.fast && !waiting && !body && path !== 'state' ? cursor++ % lanes.length : -1
+  const next = (lane < 0 ? tail : lanes[lane]).then(() => {
     // A stale queued download should not hold up reconnection. Let the
     // outbox retain unsent submissions with their original submission IDs.
     if (epoch !== lifecycle) throw Error('החיבור מתחדש. נסו שוב.')
     if (blocked) return standalone(path, body)
     return invoke(path, body, file)
   })
-  tail = next.catch(() => {})
+  if (lane < 0) tail = next.catch(() => {})
+  else lanes[lane] = next.catch(() => {})
   return next
 }

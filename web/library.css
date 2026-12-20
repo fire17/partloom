@@ -75,6 +75,18 @@ nav {
   text-align: right;
   color: #d8dce5;
 }
+.designCard b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+.designCard small {
+  margin-top: auto;
+}
 .designCard small {
   font-weight: 400;
   color: var(--soft);
@@ -123,6 +135,7 @@ nav {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  padding: 5px;
 }
 #timeMachine {
   max-width: 910px;
@@ -344,5 +357,66 @@ nav {
   .editingCode .rail {
     max-height: calc(100% - 135px);
     overflow-y: auto;
+  }
+}
+.libraryItem {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.libraryItem .designCard {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+}
+.libraryItem:focus-within,
+.libraryItem:hover {
+  border-color: var(--orange);
+}
+.itemActions {
+  display: flex;
+  border-top: 1px solid var(--line);
+}
+.itemActions button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 0;
+  color: var(--soft);
+  padding: 5px;
+}
+.itemActions button:nth-child(2) {
+  flex: 1;
+  color: #9ce0cc;
+  font-size: 0.87rem;
+  border-inline-start: 1px solid var(--line);
+}
+.itemActions button:enabled:hover {
+  background: #32363d;
+  color: white;
+}
+.itemActions button:disabled {
+  opacity: 0.6;
+}
+#libraryHint {
+  color: var(--soft);
+  margin: 10px 0 12px;
+  font-size: 0.94rem;
+}
+@media (max-width: 475px) {
+  .designCard b {
+    font-size: 0.91rem;
+  }
+  #libraryHint {
+    font-size: 0.86rem;
+  }
+  .itemActions button:nth-child(2) {
+    font-size: 0.78rem;
+  }
+  #libraryList .sectionTitle h1 {
+    font-size: 1.45rem;
   }
 }

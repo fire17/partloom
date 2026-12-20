@@ -56,7 +56,10 @@ function navigate(next) {
   }
   if (page === 'library') shelf.show()
   if (page === 'catalog') catalog.show()
-  if (page === 'requests') $('#unread').hidden = true
+  if (page === 'requests') {
+    $('#unread').hidden = true
+    window.dispatchEvent(new Event('requests-visible'))
+  }
   window.scrollTo(0, 0)
 }
 document.addEventListener('click', (e) => {
@@ -590,7 +593,6 @@ const { sync, reviewVersion, restoreCode, codeSource } = initRequests(
   () => page,
   draft,
   (d) => select(modelById(d.id), structuredClone(d)),
-  openFile,
   {
     shelf,
     showPreview,

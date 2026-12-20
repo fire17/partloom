@@ -33,7 +33,7 @@ export function designHistory(db) {
     list(offset = 0) {
       // Exclude personal chat even for an owner browsing the shared collection.
       return sql(`SELECT m.id,m.created,substr(m.body,1,160) AS body,r.author,t.parent,t.revision,
-        t.active,json_extract(t.progress,'$.stage') AS stage,
+        t.active,json_extract(t.progress,'$.time') AS stamp,json_extract(t.progress,'$.stage') AS stage,
         json_extract(t.progress,'$.label') AS label,
         json_extract(t.progress,'$.size') AS size,
         json_extract(t.progress,'$.historyIncomplete') AS incomplete,

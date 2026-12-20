@@ -1,3 +1,4 @@
+import { projectStore } from './projects.js'
 import { maintainVideoRuntime } from './video-runtime.js'
 import { youtubeReference } from '../shared/youtube.js'
 import { printers } from './printers.js'
@@ -69,8 +70,43 @@ function ensure(ok, message = 'בקשה שגויה', status = 400) {
   if (!ok) throw problem(status, message)
 }
 const streams = new Set()
+const collection = projectStore(db)
+let gallery
 function broadcast() {
+  gallery = null
   for (const res of streams) res.write('data: updated\n\n')
+}
+// The SQL lookup remains the access/existence gate even for a hot representation.
+const rendered = new Map()
+let renderedBytes = 0
+function reusableRender(op, key, data) {
+  const id = op + ':' + key
+  const known = rendered.get(id)
+  if (known) {
+    rendered.delete(id)
+    rendered.set(id, known)
+    return known.promise
+  }
+  const item = { bytes: 0 }
+  item.promise = compute(op, data).then(
+    (result) => {
+      item.bytes = result.byteLength
+      renderedBytes += item.bytes
+      for (const [k, v] of rendered) {
+        if (renderedBytes <= 48 * 1024 ** 2) break
+        if (!v.bytes) continue
+        renderedBytes -= v.bytes
+        rendered.delete(k)
+      }
+      return result
+    },
+    (err) => {
+      rendered.delete(id)
+      throw err
+    }
+  )
+  rendered.set(id, item)
+  return item.promise
 }
 const genie = workshop(db, dir, broadcast)
 if (genie.info(false).enabled) maintainVideoRuntime(dir)
@@ -239,6 +275,11 @@ function state(owner, sender) {
   return {
     jobs,
     messages,
+    gallery: (gallery ??= {
+      workspace: collection.workspace,
+      designs: genie.archive.list(),
+      projects: collection.list(),
+    }),
     genie: genie.info(owner),
     bridge: Date.now() - lastSeen < 18000 || stations.list().length > 0,
     printers: stations.list(),
@@ -310,9 +351,31 @@ async function handle(req, res) {
   )
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')
-  const send = (value) => {
+  const send = async (value) => {
+    const raw = JSON.stringify(value)
+    if (!post && !h['x-genie-role'] && path === '/api/state') {
+      const tag = '"' + hash(raw) + '"'
+      res.setHeader('ETag', tag)
+      if (h['if-none-match'] === tag) {
+        res.writeHead(304)
+        return res.end()
+      }
+    }
+    if (
+      !h['x-genie-role'] &&
+      raw.length > 4096 &&
+      /(?:^|,\s*)gzip(?:,|$)/i.test(h['accept-encoding'] || '')
+    ) {
+      const bytes = await compress(raw, { level: 3 })
+      res.writeHead(200, {
+        'content-type': 'application/json; charset=utf-8',
+        'content-encoding': 'gzip',
+        vary: 'Accept-Encoding',
+      })
+      return res.end(bytes)
+    }
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
-    res.end(JSON.stringify(value))
+    res.end(raw)
   }
   const file = (bytes, filename, more = {}) => {
     res.writeHead(200, {
@@ -429,6 +492,24 @@ async function handle(req, res) {
     ensure(['owner', 'studio', 'reset'].includes(role))
     return send(genie.local(role))
   }
+  if (post && path === '/api/projects') {
+    const result = await collection.append(
+      await form(req, 45 * 1024 ** 2),
+      sender,
+      device ? genie.room.name(device) : undefined
+    )
+    if (result.added) broadcast()
+    return send(result)
+  }
+  const projectRoute = /^\/api\/projects\/([a-f0-9-]{36})\/(\d{1,12})$/.exec(path)
+  if (!post && projectRoute) return send(collection.steps(projectRoute[1], Number(projectRoute[2])))
+  const part = /^\/api\/projects\/files\/([a-f0-9]{64})$/.exec(path)
+  if (!post && part) {
+    const stored = collection.file(part[1])
+    ensure(stored, 'הקובץ לא נמצא', 404)
+    res.writeHead(200, { 'content-type': stored.mime })
+    return res.end(stored.data)
+  }
   if (!post && /^\/api\/library(?:\/[0-9]{1,7})?$/.test(path))
     return send(genie.archive.list(Number(path.split('/')[3] || 0)))
   if (!post && /^\/api\/sessions\/[0-9]{1,7}$/.test(path))
@@ -538,9 +619,11 @@ async function handle(req, res) {
         return send({ ok: true })
       }
       if (!post && action === 'cover') {
-        const sheet = sql('SELECT png FROM sheets WHERE id=? ORDER BY pass DESC LIMIT 1').get(id)
+        const sheet = sql('SELECT rowid,pass,png FROM sheets WHERE id=? ORDER BY pass DESC LIMIT 1').get(
+          id
+        )
         ensure(sheet, 'תצוגה לא זמינה', 404)
-        const bytes = await compute('cover', sheet.png)
+        const bytes = await reusableRender('cover', id + ':' + sheet.pass + ':' + sheet.rowid, sheet.png)
         res.writeHead(200, { 'content-type': 'image/png' })
         return res.end(bytes)
       }
@@ -669,7 +752,7 @@ async function handle(req, res) {
         const result = sql('SELECT file FROM results WHERE id=?').get(id)
         ensure(result, 'אין קובץ לתגובה זו', 404)
         if (pack && genie.task(id)?.mode === 'design') {
-          const body = await compute('packed', result.file)
+          const body = await reusableRender('packed', id, result.file)
           res.writeHead(200, { 'content-type': 'application/x-partloom-mesh' })
           return res.end(body)
         }

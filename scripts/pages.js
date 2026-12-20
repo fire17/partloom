@@ -33,6 +33,10 @@ import { createHash } from 'node:crypto'
 const versioned = readFileSync('dist/index.html', 'utf8')
   .replace('<html ', '<html data-hosted ')
   .replace(
+    '</head>',
+    '<link rel="modulepreload" href="/link/irohman_web.js"><link rel="preload" href="/link/irohman_web_bg.wasm" as="fetch" crossorigin></head>'
+  )
+  .replace(
     /\/(main\.js|style\.css)"/g,
     (_, name) =>
       '/' +

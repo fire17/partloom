@@ -81,7 +81,19 @@ async function readFrame(id, final) {
   return readMesh(file, !final)
 }
 
-export async function readMesh(file, compressed) {
+const parsed = new WeakMap()
+export function readMesh(file, compressed) {
+  if (!parsed.has(file))
+    parsed.set(
+      file,
+      parseMesh(file, compressed).catch((e) => {
+        parsed.delete(file)
+        throw e
+      })
+    )
+  return parsed.get(file)
+}
+async function parseMesh(file, compressed) {
   let buf = !compressed
     ? await file.arrayBuffer()
     : await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()

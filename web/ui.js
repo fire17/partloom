@@ -1,4 +1,5 @@
 import { hosted, remote } from './link.js'
+import { cached } from './cache.js'
 import {
   Box,
   LayoutGrid,
@@ -148,6 +149,11 @@ export function modal(title, content, locked = false) {
 }
 export const close = () => $('#dialog').close()
 export async function api(path, body, file = false) {
+  if (!body) return cached(path, file, () => request(path, body, file))
+  return request(path, body, file)
+}
+let snapshot, tag
+async function request(path, body, file) {
   if (hosted) return remote(path, body, file)
   const r = await fetch(
     '/api/' + path,
@@ -157,12 +163,22 @@ export async function api(path, body, file = false) {
           headers: { 'X-Partloom': '1' },
           body: body instanceof FormData ? body : JSON.stringify(body),
         }
-      : {}
+      : path === 'state' && tag
+        ? { headers: { 'If-None-Match': tag } }
+        : {}
   )
+  if (path === 'state' && r.status === 304 && snapshot) return snapshot
   if (!r.ok) {
+    if (path === 'state') snapshot = tag = undefined
     const e = Error((await r.json().catch(() => null))?.error || 'אין חיבור לשרת')
     e.status = r.status
     throw e
+  }
+  if (path === 'state') {
+    const state = await r.json()
+    snapshot = state
+    tag = r.headers.get('etag')
+    return state
   }
   return file ? r.blob() : r.json()
 }

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import iroh
 from transfer import transfer
+from syncframe import encode
 
 ROOT = Path(os.environ.get("PARTLOOM_DATA", ".data"))
 PORT = int(os.environ.get("PORT", "4317"))
@@ -66,6 +67,10 @@ def call(header, payload, scope, peer):
         allow = r"(?:room|printer/control|messages|cad|export|jobs|jobs/[\da-f-]{36}/cancel|messages/[\da-f-]{36}/(?:reply|remove|result|stop|stop-series|retry-part|vote|pick))"
     else:
         raise ValueError()
+    if scope != "printer" and verb == "GET":
+        allow += r"|projects/(?:[a-f0-9-]{36}/[0-9]{1,12}|files/[a-f0-9]{64})"
+    if scope != "printer" and verb == "POST":
+        allow += r"|projects"
     if not re.fullmatch(allow, path):
         raise ValueError()
     content = header.get("mime", "application/json")
@@ -153,6 +158,7 @@ async def serve(incoming):
     conn = None
     event = asyncio.Event()
     notifier = None
+    downloads = set()
     lock = asyncio.Lock()
     try:
         accepting = await asyncio.wait_for(incoming.accept(), 6)
@@ -224,7 +230,40 @@ async def serve(incoming):
             return
         pending = guest["role"] == "waiting"
         push = auth.get("push") is True
-        await send({"status": 200, "scope": guest["role"], "push": push})
+        fast = push and auth.get("fast") is True
+        previous = {}
+
+        def fetch(header, data, scope):
+            meta, raw = call(header, data, scope, peer)
+            if not fast:
+                return meta, raw
+            return encode(meta, raw, previous if header["path"] == "state" else None,
+                          header.get("since"))
+
+        async def answer(header, data, scope):
+            try:
+                meta, response = await asyncio.to_thread(fetch, header, data, scope)
+            except Exception:
+                meta, response = {"status": 503}, b'{"error":"Studio unavailable"}'
+            async with lock:
+                if role(peer) != scope:
+                    meta, response = {"status": 403}, b'{"error":"Role changed"}'
+                if fast:
+                    meta["request"] = header["request"]
+                await transmit(meta, response)
+
+        hello = {"status": 200, "scope": guest["role"], "push": push, "fast": fast}
+        initial = b""
+        if push:
+            listeners.add(event)
+        if fast and not pending and auth.get("initial") is True and role(peer) == guest["role"]:
+            header = {"method": "GET", "path": "state", "since": auth.get("since")}
+            meta, raw = await asyncio.to_thread(fetch, header, b"", guest["role"])
+            if role(peer) != guest["role"]:
+                return
+            if meta["status"] in (200, 304):
+                hello["initial"], initial = meta, raw
+        await send(hello, initial)
 
         async def notify():
             while True:
@@ -235,11 +274,13 @@ async def serve(incoming):
                 await asyncio.sleep(0.07)
 
         if push:
-            listeners.add(event)
             notifier = asyncio.create_task(notify())
         last = time.monotonic()
         while True:
             header = await recv(90)
+            if fast and type(header.get("request")) is not int:
+                raise ValueError()
+            reply = {"request": header["request"]} if fast else {}
             scope = role(peer)
             length = header.get("length", 0)
             if not isinstance(length, int) or not 0 <= length <= LIMIT:
@@ -250,7 +291,7 @@ async def serve(incoming):
                 scope = role(peer)
             if not scope:
                 if guest.get("blocked"):
-                    await send({"status": 403}, b'{"error":"Device revoked"}')
+                    await send({**reply, "status": 403}, b'{"error":"Device revoked"}')
                     await asyncio.sleep(0.4)
                     return
                 if (
@@ -261,24 +302,34 @@ async def serve(incoming):
                     raise ValueError()
                 # Closing automatic admission returns guests to discovery.
                 pending = True
-                await send({"status": 202, "waiting": True, "name": guest.get("name")})
+                await send({**reply, "status": 202, "waiting": True, "name": guest.get("name")})
                 continue
             pending = False
             data = await asyncio.wait_for(read(length), 120) if length else b""
             if role(peer) != scope:
                 return
-            try:
-                meta, response = await asyncio.to_thread(
-                    call, header, data, scope, peer
-                )
-            except Exception:
-                meta, response = {"status": 503}, b'{"error":"Studio unavailable"}'
-            await send(meta, response)
+            # Only independent reads can overlap. Writes and state transitions stay ordered.
+            if fast and header["method"] == "GET" and header["path"] != "state":
+                for task in list(downloads):
+                    if task.done():
+                        downloads.remove(task)
+                        task.result()
+                if len(downloads) >= 4:
+                    done, downloads = await asyncio.wait(downloads, return_when=asyncio.FIRST_COMPLETED)
+                    for task in done:
+                        task.result()
+                downloads.add(asyncio.create_task(answer(header, data, scope)))
+            else:
+                await answer(header, data, scope)
     except Exception as exc:
         if os.environ.get("PARTLOOM_DEBUG"):
             print(type(exc).__name__, flush=True)
     finally:
         listeners.discard(event)
+        for task in downloads:
+            task.cancel()
+        if downloads:
+            await asyncio.gather(*downloads, return_exceptions=True)
         if notifier:
             notifier.cancel()
             await asyncio.gather(notifier, return_exceptions=True)
