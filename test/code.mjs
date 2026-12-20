@@ -52,6 +52,11 @@ try {
   })
   const ready = () => page.waitForSelector('#codeStatus[data-state="ready"]')
   const size = () => page.textContent('#dims')
+  await page.goto(site + '#sculta=handle')
+  await ready()
+  assert.match(await size(), /^111 × 19 × 36.5/)
+  assert.equal(await page.getAttribute('#codeKernel', 'aria-checked'), 'true')
+  await page.click('#codeBack')
   await page.goto(site)
   await page.waitForSelector('#scultaToggle')
   const toggle = page.locator('#scultaToggle')
@@ -70,6 +75,9 @@ try {
   await page.press('#codeSource', 'Control+Enter')
   await ready()
   assert.equal(await size(), '40 × 20 × 8 mm')
+  await page.click('#codeProbes summary')
+  assert.match(await page.textContent('.scultaReport'), /Ø6/)
+  await page.click('#codeProbes summary')
   await page.click('#codeCAD')
   for (const [id, ext] of [
     ['exportPipe', 'sculta'],
@@ -80,6 +88,12 @@ try {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#' + id)])
     assert(file.suggestedFilename().endsWith('.' + ext))
     assert.equal(await file.failure(), null)
+    if (ext === 'svg') {
+      await page.waitForFunction(() => {
+        const img = document.querySelector('#drawingView img')
+        return img.naturalWidth && img.getBoundingClientRect().bottom < innerHeight
+      })
+    }
   }
   await page.keyboard.press('Escape')
   await page.click('#codeSave')
@@ -88,6 +102,16 @@ try {
   assert.match(JSON.parse(submission.get('program')).operations[0].code, /add\(sculta\(/)
   await toggle.click()
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await page.setInputFiles('#stl', {
+    name: 'cup.pipe',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('box(41,27,16) | shell(2,open_top=true)'),
+  })
+  await ready()
+  assert.equal(await size(), '41 × 27 × 16 mm')
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true')
+  await page.click('#codeBack')
+  await toggle.click()
   console.log('Sculta toggle, gear demo, Pipe editing, persistence, exports and review passed')
   await page.click('#openCode')
   await ready()

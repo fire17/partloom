@@ -1,5 +1,5 @@
 import { assembly } from './assembly.js'
-import { cadMenu } from './cad-files.js'
+import { cadMenu, openProgram } from './cad-files.js'
 import { library } from './library.js'
 import { inspectSection } from './section.js'
 import { initInstall, installGuide } from './install.js'
@@ -446,6 +446,13 @@ function showMesh(data, title, review, preserveView = true, restored = null) {
   )
 }
 function openFile(file, review, preserveView = false) {
+  if (file && !review && /\.(sculta|pipe|json)$/i.test(file.name)) {
+    if ($('#openCode').hidden) return toast('התחברו ל־Genie Link לפתיחת קובץ תכנון')
+    return openProgram(file, (step) => {
+      navigate('studio')
+      restoreCode(step)
+    })
+  }
   if (!isSTL(file)) return toast('בחרו קובץ STL עד 15MB')
   const worker = new Worker('/importer.js', { type: 'module' })
   worker.onmessage = ({ data }) => {
@@ -473,7 +480,7 @@ document.ondragover = (e) => e.preventDefault()
 document.ondrop = (e) => {
   e.preventDefault()
   const f = e.dataTransfer.files[0]
-  if (f && /\.stl$/i.test(f.name)) openFile(f)
+  if (f && /\.(stl|sculta|pipe|partloom\.json)$/i.test(f.name)) openFile(f)
 }
 function draft() {
   if (emptyWork() || source || invalid) return null

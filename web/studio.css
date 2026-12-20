@@ -1044,6 +1044,27 @@ body:has(#studio.big:not([hidden])) {
   max-width: none;
   cursor: zoom-out;
 }
+.scultaReport {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.84rem;
+}
+.scultaReport strong {
+  color: #89deb8;
+  font-weight: 500;
+}
+.scultaReport p {
+  margin: 10px 0 3px;
+  color: var(--soft);
+}
+.scultaReport div {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+.scultaReport bdi {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 420px) {
   #composer [data-kernel-switch],
   #codeMode [data-kernel-switch] {

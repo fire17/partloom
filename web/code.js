@@ -3,7 +3,7 @@ import { readMesh } from './live.js'
 import { gauge } from '../shared/gauge.js'
 import { showcases } from '../shared/showcase.js'
 import { scultaExamples } from '../shared/sculta-examples.js'
-import { chooseKernel, kernel, pipeBlock, pipeText } from './kernel.js'
+import { chooseKernel, kernel, linkedExample, pipeBlock, pipeText } from './kernel.js'
 
 const examples = [
   ...showcases,
@@ -91,20 +91,45 @@ function inspectionTools(body) {
     <table aria-label="אורך החומר המצטבר בקו המדידה במילימטרים">
       <thead><tr><th>בדיקה</th><th>חומר במ״מ</th><th>יעד</th><th>תוצאה</th></tr></thead>
       <tbody></tbody>
-    </table>`
+    </table><div class="scultaReport" hidden></div>`
   body.prepend(panel)
   const title = panel.querySelector('summary bdi')
   const count = panel.querySelector('summary span')
   const rows = panel.querySelector('tbody')
-  function render(probes, state) {
+  const report = panel.querySelector('.scultaReport')
+  function render(probes, state, sculta) {
+    report.hidden = true
     // Keep the layout still during edits while clearing stale measurements.
     if (state !== 'ready') {
       panel.dataset.result = 'pending'
       count.textContent = state === 'busy' ? 'מעדכן…' : 'אין תוצאה עדכנית'
       return
     }
-    panel.hidden = !probes?.length
+    panel.hidden = !probes?.length && !sculta
     if (panel.hidden) return
+    panel.querySelector('table').hidden = !probes?.length
+    if (sculta) {
+      report.hidden = false
+      const diameters = sculta.bores?.map((b) => 'Ø' + Number(b.diameter.toFixed(2)))
+      report.innerHTML =
+        (sculta.strict ? '<strong>Sculta · הרשת הסופית עברה בדיקת תקינות</strong>' : '') +
+        (diameters?.length
+          ? '<p>קטרים שזוהו ברשת במ״מ</p><bdi dir="ltr">' + esc(diameters.join(' · ')) + '</bdi>'
+          : '') +
+        '<p>מידות הצורות לפני ההרכבה והחיתוך</p>' +
+        sculta.features
+          .map(
+            ({ name, mm: size }) =>
+              '<div><bdi>' + esc(name) + '</bdi><bdi dir="ltr">' + esc(mm(size)) + '</bdi></div>'
+          )
+          .join('')
+    }
+    if (!probes?.length) {
+      panel.dataset.result = sculta.strict ? 'pass' : 'info'
+      title.textContent = 'בדיקת Sculta'
+      count.textContent = sculta.strict ? 'רשת תקינה' : 'מידות'
+      return false
+    }
     const failed = probes.filter((p) => p.pass === false).length
     const tested = probes.filter((p) => typeof p.pass === 'boolean').length
     panel.dataset.result = failed ? 'miss' : tested ? 'pass' : 'info'
@@ -187,7 +212,8 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     el.textContent = text
     const missed = inspections.render(
       session.showOriginal ? session.baselineProbes : session.probes,
-      kind
+      kind,
+      session.showOriginal ? session.baselineSculta : session.sculta
     )
     label.textContent =
       kind === 'error'
@@ -368,10 +394,11 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       compare.disabled = save.disabled = true
       status('busy', 'טוען את המקור…')
       try {
-        const { mesh, probes } = await build(JSON.parse(s.initial))
+        const { mesh, probes, sculta } = await build(JSON.parse(s.initial))
         if (s !== session || seq !== s.seq) return
         s.baseline = mesh
         s.baselineProbes = probes
+        s.baselineSculta = sculta
         compare.disabled = false
       } catch (e) {
         if (s !== session || seq !== s.seq) return
@@ -392,7 +419,8 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     clearTimeout(s.timer)
     const seq = ++s.seq
     clearTimeout(s.flushTimer)
-    s.dirty = true
+    // Opening a shared example should not create a gallery entry until edited.
+    s.dirty = !s.reopen || seq > 1
     s.flushTimer = setTimeout(() => flush(s), Math.max(1000, delay + 800))
     showOverrides()
     const changed = JSON.stringify(s.program) !== s.initial
@@ -435,9 +463,11 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       s.dirty = false
       if (!s.reopen || s.seq > 1) studio.shelf.code(s, mesh)
       s.probes = probes
+      s.sculta = result.sculta
       if (!s.baseline && JSON.stringify(s.program) === s.initial) {
         s.baseline = mesh
         s.baselineProbes = probes
+        s.baselineSculta = result.sculta
       }
       renderParams(params)
       paint()
@@ -445,7 +475,7 @@ export function initCodeMode(studio, sendDesign, detach, current) {
       compare.disabled = !changed
       save.disabled = !!s.parent && !changed && picker.value !== 'recovered'
       s.stats =
-        (result.sculta ? 'Sculta · ' + result.sculta.instances + ' מופעים · ' : '') +
+        (result.sculta ? 'Sculta · ' : '') +
         Number(triangles).toLocaleString('en-US') +
         ' משולשים · ⁦' +
         elapsed +
@@ -472,15 +502,17 @@ export function initCodeMode(studio, sendDesign, detach, current) {
     if (resetDraft) drafts.delete(key)
     const s = (session = {
       key,
-      reopen: !!restored,
+      reopen: !!restored && !restored.imported,
       title,
       parent: restored?.parent || model?.id,
       seq: 0,
       baseline: model ? studio.originalMesh() : null,
       baselineProbes: model?.task.progress.metrics?.probes,
+      baselineSculta: model?.task.progress.metrics?.sculta,
     })
     s.preview = s.baseline
     s.probes = s.baselineProbes
+    s.sculta = s.baselineSculta
     save.disabled = compare.disabled = reset.disabled = true
     body.inert = true
     body.scrollTop = 0
@@ -570,6 +602,13 @@ export function initCodeMode(studio, sendDesign, detach, current) {
   }
   return {
     source: () => (session?.showOriginal ? JSON.parse(session.initial) : session?.program),
+    openExample() {
+      const name = linkedExample()
+      if (!name) return
+      const program = scultaExamples[['gears', 'enclosure', 'screw', 'vase', 'handle'].indexOf(name)]
+      history.replaceState(null, '', location.pathname + location.search)
+      this.restore({ codeKey: crypto.randomUUID(), program, title: program.title })
+    },
     restore(step) {
       detach()
       recovered = step

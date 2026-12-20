@@ -49,6 +49,7 @@ export function cadMenu({ mesh, title, id, program, restore }) {
   const drawing = $('#drawingView')
   const diagram = drawing.querySelector('img')
   diagram.onclick = () => drawing.classList.toggle('zoomed')
+  diagram.onload = () => drawing.scrollIntoView({ block: 'center' })
   $('#dialog').addEventListener(
     'close',
     () => {
@@ -76,7 +77,6 @@ export function cadMenu({ mesh, title, id, program, restore }) {
           blueprint = new Blob([bytes], { type: 'image/svg+xml' })
           diagram.src = URL.createObjectURL(blueprint)
           drawing.hidden = false
-          drawing.scrollIntoView({ block: 'nearest' })
         }
         downloadFile(bytes, title, format)
         status.textContent = 'הקובץ מוכן'
@@ -114,30 +114,34 @@ export function cadMenu({ mesh, title, id, program, restore }) {
   if (!restore) return
   const input = $('#programFile')
   $('#importProgram').onclick = () => input.click()
-  input.onchange = async () => {
-    try {
-      const f = input.files[0]
-      if (!f) return
-      if (f.size > 300000) throw Error()
-      const text = await f.text()
-      const { operations, values, title, baseId } = /\.(sculta|pipe)$/i.test(f.name)
-        ? { operations: [pipeBlock(text)], title: f.name }
-        : JSON.parse(text)
-      if (
-        !Array.isArray(operations) ||
-        !operations.length ||
-        operations.length > 48 ||
-        operations.some(
-          (o) => typeof o?.code !== 'string' || typeof o?.label !== 'string' || o.code.length > 24000
-        )
+  input.onchange = () => {
+    const file = input.files[0]
+    input.value = ''
+    return openProgram(file, restore)
+  }
+}
+export async function openProgram(f, restore) {
+  try {
+    if (!f) return
+    if (f.size > 300000) throw Error()
+    const text = await f.text()
+    const { operations, values, title, baseId } = /\.(sculta|pipe)$/i.test(f.name)
+      ? { operations: [pipeBlock(text)], title: f.name }
+      : JSON.parse(text)
+    if (
+      !Array.isArray(operations) ||
+      !operations.length ||
+      operations.length > 48 ||
+      operations.some(
+        (o) => typeof o?.code !== 'string' || typeof o?.label !== 'string' || o.code.length > 24000
       )
-        throw Error()
-      if (baseId && !/^[0-9a-f-]{36}$/.test(baseId)) throw Error()
-      const program = { operations, values, title: String(title || f.name).slice(0, 100), baseId }
-      $('#dialog').close()
-      restore({ codeKey: crypto.randomUUID(), program, title: program.title })
-    } catch {
-      toast('בחרו פרויקט Partloom או קובץ Sculta-Pipe תקין')
-    }
+    )
+      throw Error()
+    if (baseId && !/^[0-9a-f-]{36}$/.test(baseId)) throw Error()
+    const program = { operations, values, title: String(title || f.name).slice(0, 100), baseId }
+    if ($('#dialog').open) $('#dialog').close()
+    restore({ codeKey: crypto.randomUUID(), program, title: program.title, imported: true })
+  } catch {
+    toast('בחרו פרויקט Partloom או קובץ Sculta-Pipe תקין')
   }
 }

@@ -1,7 +1,7 @@
 import { youtubeReference } from '../shared/youtube.js'
 import { setupPrinter } from './printer.js'
 import { sessions } from './sessions.js'
-import { initKernel, kernel } from './kernel.js'
+import { initKernel, kernel, linkedExample } from './kernel.js'
 import { conversation } from './conversation.js'
 import { liveStudio, seeViews, readMesh } from './live.js'
 import { rememberLibrary, warmLibrary, forgetLibrary } from './cache.js'
@@ -85,6 +85,12 @@ export function initRequests(navigate, page, current, open, studio) {
       ? null
       : currentMessages.find((m) => m.id === $('#review').dataset.version && !readOnly(m))
   )
+  function openExample() {
+    if (!online || !linkedExample()) return
+    if (page() !== 'studio') navigate('studio')
+    code.openExample()
+  }
+  window.addEventListener('hashchange', openExample)
   async function sendDesign(form) {
     if (!form.has('kernel')) form.set('kernel', kernel())
     const id = crypto.randomUUID()
@@ -868,6 +874,7 @@ export function initRequests(navigate, page, current, open, studio) {
       }
       if (jobs !== last?.jobs) showJobs(s.jobs)
       last = { msg, jobs, active, online, state: s }
+      openExample()
     } catch (e) {
       if (id !== version) return
       online = false

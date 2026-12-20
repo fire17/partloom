@@ -11,7 +11,7 @@
     <link rel="icon" href="/icon.svg" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="preload" href="/hebrew.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/style.css?v=aa41d5fdbc3c" />
+    <link rel="stylesheet" href="/style.css?v=b4f65f31d431" />
     <title>Partloom · סטודיו להדפסת תלת־ממד</title>
   <link rel="modulepreload" href="/link/irohman_web.js"><link rel="preload" href="/link/irohman_web_bg.wasm" as="fetch" crossorigin></head>
   <body>
@@ -38,8 +38,13 @@
           <i data-i="Printer"></i><span>חיבור מדפסת</span>
         </button>
         <button id="link" dir="ltr"><span></span>Genie Link<b id="people" hidden></b></button
-        ><button class="outline" id="upload" aria-label="ייבוא STL">
-          <i data-i="Upload"></i>ייבוא STL
+        ><button
+          class="outline"
+          id="upload"
+          aria-label="ייבוא STL, פרויקט Partloom או Sculta-Pipe"
+          title="STL · Partloom JSON · Sculta-Pipe"
+        >
+          <i data-i="Upload"></i>פתיחת קובץ
         </button>
         <button id="install" class="outline" title="התקנת Partloom" aria-label="התקנת Partloom" hidden>
           <i data-i="Download"></i><span>התקנה</span>
@@ -586,7 +591,7 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
     <main id="catalog" class="page" hidden>
       <div class="heading">
         <h1>קטלוג</h1>
-        <button class="outline" id="importAgain"><i data-i="Upload"></i>ייבוא STL</button>
+        <button class="outline" id="importAgain"><i data-i="Upload"></i>פתיחת קובץ</button>
       </div>
       <div class="tabs">
         <button data-group="stl" class="selected">חיפוש STL ו־CAD</button
@@ -637,13 +642,13 @@ vessel(h,(t,a)=&gt;radius,wall,base)</pre>
       <div id="dialogBody"></div>
     </dialog>
     <div id="toast" role="status" hidden></div>
-    <input type="file" id="stl" accept=".stl" hidden />
+    <input type="file" id="stl" accept=".stl,.pipe,.sculta,.json" hidden />
     <input
       type="file"
       id="media"
       accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
       hidden
     />
-    <script type="module" src="/main.js?v=9057cbf7df94"></script>
+    <script type="module" src="/main.js?v=5f9054e53166"></script>
   </body>
 </html>

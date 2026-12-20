@@ -1,4 +1,4 @@
-import { chooseKernel, kernel } from './kernel.js'
+import { chooseKernel, kernel, linkedExample } from './kernel.js'
 import { videoTime } from '../shared/youtube.js'
 import { $, api, close, esc, icon, modal, toast } from './ui.js'
 import { labels, running } from './genie.js'
@@ -55,7 +55,7 @@ export function sessions({ studio, live, chat, refs, hydrate, navigate }) {
   } catch {}
   const notes = new Map(Array.isArray(cached.notes) ? cached.notes : []),
     files = new Map()
-  let current = live.currentToken() || cached.current,
+  let current = live.currentToken() || (linkedExample() ? undefined : cached.current),
     initial = current,
     expected,
     list = [],

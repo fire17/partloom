@@ -1,4 +1,7 @@
 const key = 'partloom.kernel.v1'
+export function linkedExample() {
+  return /^#sculta=(gears|enclosure|screw|vase|handle)$/.exec(location.hash)?.[1]
+}
 export function preferredKernel() {
   try {
     return localStorage.getItem(key) === 'sculta' ? 'sculta' : 'classic'
