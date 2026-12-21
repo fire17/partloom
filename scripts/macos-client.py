@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = Path.home() / "Library/Application Support/Partloom"
@@ -18,6 +19,11 @@ PLIST = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
 DOMAIN = f"gui/{os.getuid()}"
 SERVICE = DOMAIN + "/" + LABEL
 CTL = "/bin/launchctl"
+CLIENT_FILES = (
+    "scripts/desktop-client.py", "server/thread.py", "server/video-download.js",
+    "scripts/video-agent.mjs", "server/astra.js", "server/model-id.js",
+    "server/video-input.js", "server/youtube.js", "server/video-runtime.js",
+)
 
 
 def loaded():
@@ -60,15 +66,23 @@ def install(server, identity):
     }
     with tempfile.TemporaryDirectory(dir=BASE) as temp:
         stage = Path(temp)
-        for name in ("scripts/desktop-client.py", "server/thread.py"):
+        for name in CLIENT_FILES:
             (BASE / name).parent.mkdir(mode=0o700, exist_ok=True)
             shutil.copyfile(ROOT / name, stage / Path(name).name)
         (stage / PLIST.name).write_bytes(plistlib.dumps(config))
         stop()
-        for name in ("scripts/desktop-client.py", "server/thread.py"):
+        for name in CLIENT_FILES:
             (stage / Path(name).name).replace(BASE / name)
         (stage / PLIST.name).replace(PLIST)
-    subprocess.run([CTL, "bootstrap", DOMAIN, str(PLIST)], check=True)
+    # bootout can return before launchd releases the previous label.
+    for delay in (0.2, 0.5, 1, 2):
+        time.sleep(delay)
+        result = subprocess.run([CTL, "bootstrap", DOMAIN, str(PLIST)], capture_output=True)
+        if result.returncode == 0 or loaded():
+            return
+        if result.returncode != 5:
+            break
+    raise SystemExit(result.stderr.decode(errors="replace").strip() or "Connector startup failed")
 
 
 if __name__ == "__main__":

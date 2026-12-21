@@ -1,4 +1,4 @@
-import { youtubeReference } from '../shared/youtube.js'
+import { youtubeReference, videoTime } from '../shared/youtube.js'
 import { setupPrinter } from './printer.js'
 import { sessions } from './sessions.js'
 import { initKernel, kernel, linkedExample } from './kernel.js'
@@ -21,6 +21,25 @@ const status = {
   sending: 'בהעברה למחשב',
   delivered: 'נמסר למחשב לחיתוך',
   cancelled: 'בוטל',
+}
+function soundtrack(m) {
+  const v = m.task?.video
+  if (!v || v.hasAudio === undefined) return ''
+  const label = v.speech?.count
+    ? 'תמלול אוטומטי · ' + v.speech.count + ' קטעים' + (v.speech.status === 'partial' ? ' · חלקי' : '')
+    : !v.hasAudio
+      ? 'ללא ערוץ שמע'
+      : v.speech?.status === 'no-speech'
+        ? 'שמע קיים · לא זוהה דיבור'
+        : 'שמע קיים · אין תמלול זמין'
+  if (!v.speech?.count) return '<p>' + label + '</p>'
+  return (
+    '<details class="speech" data-speech="' +
+    m.id +
+    '"><summary>' +
+    label +
+    '</summary><div></div></details>'
+  )
 }
 const blank = (glyph, title, text) =>
   '<div class="empty">' + icon(glyph) + '<h2>' + title + '</h2><p>' + text + '</p></div>'
@@ -481,6 +500,7 @@ export function initRequests(navigate, page, current, open, studio) {
   }
   function renderInbox(messages) {
     inboxDirty = false
+    const previousSpeech = new Map($$('[data-speech][open]').map((el) => [el.dataset.speech, el]))
     const expanded = $$('[data-log][open]').map((el) => el.dataset.log)
     const previous = new Map($$('[data-media]').map((el) => [el.dataset.media, el]))
     $('#messages').innerHTML =
@@ -506,6 +526,7 @@ export function initRequests(navigate, page, current, open, studio) {
                   ? 'alt="תמונת ייחוס" loading="lazy">'
                   : 'controls playsinline preload="none"></video>')
               : '') +
+            soundtrack(m) +
             activity(m) +
             (m.reply ? '<p dir="auto">' + esc(m.reply) + '</p>' : '') +
             (model
@@ -585,6 +606,39 @@ export function initRequests(navigate, page, current, open, studio) {
         'כאן יופיעו בקשות העיצוב',
         'כתבו בסטודיו מה ליצור. אפשר לצרף תמונה או סרטון של החלק ליד סרגל.'
       )
+    for (const panel of $$('[data-speech]')) {
+      if (previousSpeech.has(panel.dataset.speech)) {
+        panel.replaceWith(previousSpeech.get(panel.dataset.speech))
+        continue
+      }
+      panel.ontoggle = async () => {
+        const list = panel.querySelector('div')
+        if (!panel.open || list.childNodes.length) return
+        list.textContent = 'טוען תמלול…'
+        try {
+          const { segments } = await api('messages/' + panel.dataset.speech + '/transcript')
+          const player = panel.closest('article').querySelector('video')
+          const entries = segments.map(([a, , text]) => {
+            const row = document.createElement(player ? 'button' : 'p')
+            row.dir = 'auto'
+            row.textContent = videoTime(a) + '  ' + text
+            if (player)
+              row.onclick = () => {
+                const current = panel.closest('article').querySelector('video')
+                if (!current) return
+                current.currentTime = a
+                current.play().catch(() => toast('לחצו על הפעלה בנגן'))
+              }
+            return row
+          })
+          list.replaceChildren(...entries)
+        } catch (e) {
+          list.replaceChildren()
+          panel.open = false
+          toast(e.message)
+        }
+      }
+    }
     for (const key of expanded) {
       const log = $('[data-log="' + key + '"]')
       if (log) log.open = true

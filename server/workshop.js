@@ -1,3 +1,5 @@
+import { videoTurns } from './video-turns.js'
+import { videoBridge } from './video-bridge.js'
 import { videoSeries } from './video-series.js'
 import { desktopConnector, cloudAnswer } from './desktop.js'
 import { videoStore } from './video-store.js'
@@ -36,7 +38,9 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     CREATE INDEX IF NOT EXISTS turn_prior ON conversation(prior);
     CREATE TABLE IF NOT EXISTS waiting(id TEXT PRIMARY KEY,mode TEXT,payload BLOB)`
   )
-  const videos = videoStore(db, dir, deps.importYouTube)
+  const videoHelper = cloud && enabled ? videoBridge() : undefined
+  const videoAgent = videoHelper ? videoTurns() : undefined
+  const videos = videoStore(db, dir, deps.importYouTube, videoHelper, videoAgent)
   const series = videoSeries(db, enqueue, deps)
   const archive = designHistory(db)
   const link = new DatabaseSync(join(dir, 'genie.sqlite'))
@@ -91,7 +95,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     return t
       ? {
           ...t,
-          video: videos.metadata(id) || undefined,
+          video: videos.summary(id),
           series: series.get(id),
           motionPair: query(
             'SELECT released,bridged FROM motion_pairs WHERE released=? OR bridged=?'
@@ -310,7 +314,10 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
     const emit = (event) => {
       if (!signal.aborted) {
         const { title, engine, ...progress } = event
-        if (hardLimit && ['building', 'checking', 'reviewing', 'refining'].includes(event.stage))
+        if (
+          hardLimit &&
+          ['video', 'building', 'checking', 'reviewing', 'refining'].includes(event.stage)
+        )
           timeout.refresh()
         if (engine) ctrl.engine = engine
         if (title) ctrl.title = title
@@ -338,8 +345,16 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
         signal.throwIfAborted()
         body = ref.prompt
       }
-      if (options.clip || (options.video && !program && !recheck && options.strategy !== 'edit')) {
-        body = await series.prepare({ id, body, reasoning, options, signal, emit })
+      if (options.clip || (options.video && !program && !recheck)) {
+        body = await series.prepare({
+          id,
+          body,
+          reasoning,
+          options,
+          signal,
+          emit,
+          source: videos.source,
+        })
         signal.throwIfAborted()
       }
       if (options.video && !body) {
@@ -379,7 +394,8 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
         update(id, { stage: 'answered', label: resolved.label, done: 1, total: 1 }, true)
         return
       }
-      if (options.priorVideo && resolved.args?.images === options.priorImages) {
+      const reuseVideo = options.priorVideo && resolved.args?.images === options.priorImages
+      if (reuseVideo) {
         options.video = videos.metadata(options.priorVideo)
         options.board = query('SELECT board FROM video_refs WHERE job=?').get(options.priorVideo)?.board
       }
@@ -389,6 +405,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
           ...resolved.args,
           kernel: options.kernel,
           video: options.video,
+          movie: videos.source(reuseVideo ? options.priorVideo : id, options.video, emit),
           board: options.board,
           program,
           reasoning,
@@ -451,7 +468,7 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
             label:
               signal.reason === 'timeout' && mode === 'design'
                 ? 'תם זמן העיבוד. אפשר לנסות שוב או לפצל את השינוי.'
-                : e.video
+                : e.video || e.auth
                   ? e.message
                   : e.geometry && /[א-ת]/.test(e.message)
                     ? e.message.slice(0, 180)
@@ -473,6 +490,8 @@ export function workshop(db, dir, broadcast, worker = design, deps = {}) {
   }
   return {
     room,
+    videoHelper,
+    videoAgent,
     desktop,
     videos,
     archive,

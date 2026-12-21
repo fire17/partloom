@@ -8,6 +8,9 @@ import socket
 import subprocess
 import sys
 import time
+import threading
+import re
+import shutil
 import uuid
 from pathlib import Path
 
@@ -99,6 +102,48 @@ def deliver(offer, ssh):
                 child.terminate()
 
 
+def video_loop(ssh):
+    # The private socket accepts only tasks from this workshop. The child
+    # additionally strips credentials and validates the ID before invoking yt-dlp.
+    path = os.pathsep.join([str(Path.home() / ".local/bin"), "/opt/homebrew/bin",
+                            "/usr/local/bin", "/usr/bin", "/bin"])
+    node = shutil.which("node", path=path)
+    if not node or not shutil.which("yt-dlp", path=path) or not shutil.which("ffmpeg", path=path):
+        return
+    headers = {"X-Partloom": "1", "Authorization": "Bearer " + AUTH,
+               "Content-Type": "application/octet-stream"}
+
+    def post(endpoint, data=b"", timeout=28):
+        conn = Client("127.0.0.1", PORT, timeout=timeout)
+        try:
+            conn.request("POST", "/api/video-helper/" + endpoint, data, headers)
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ConnectionError("Video service unavailable")
+            return json.loads(response.read(4096))
+        finally:
+            conn.close()
+
+    while ssh.poll() is None:
+        try:
+            job = post("wait")
+            if not job.get("token"):
+                if job.get("busy"):
+                    time.sleep(1)
+                continue
+            token = str(uuid.UUID(job["token"]))
+            vid, mb = job["id"], job["mb"]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) or type(mb) is not int or not 1 <= mb <= 36:
+                continue
+            child = subprocess.run([node, str(BASE / "server/video-download.js"), vid, str(mb)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   env={"PATH": path, "HOME": str(Path.home())}, timeout=90)
+            data = child.stdout if child.returncode == 0 else b""
+            post(token, data, 30)
+        except (OSError, ValueError, TypeError, KeyError, http.client.HTTPException, subprocess.SubprocessError):
+            time.sleep(3)
+
+
 def main():
     os.umask(0o077)
     if not (DATA / "remote-host").exists():
@@ -114,10 +159,19 @@ def main():
         "-L", f"127.0.0.1:{PORT}:{HOST_SOCKET}",
         "-L", f"{CLIENT_SOCKET}:{HOST_SOCKET}", REMOTE,
     ])
+    paths = os.pathsep.join([str(Path.home() / ".bun/bin"), str(Path.home() / ".local/bin"),
+                             "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"])
+    node = shutil.which("node", path=paths)
+    worker = None
+    threading.Thread(target=video_loop, args=(ssh,), daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         while ssh.poll() is None:
             try:
+                if node and CLIENT_SOCKET.exists() and (worker is None or worker.poll() is not None):
+                    worker = subprocess.Popen(
+                        [node, str(BASE / "scripts/video-agent.mjs")],
+                        env={**os.environ, "PATH": paths, "PARTLOOM_CLIENT_SOCKET": str(CLIENT_SOCKET)})
                 if not CLIENT_SOCKET.exists() or not available():
                     time.sleep(5)
                     continue
@@ -130,6 +184,8 @@ def main():
             except (OSError, ValueError, KeyError, http.client.HTTPException, subprocess.SubprocessError):
                 time.sleep(3)
     finally:
+        if worker is not None and worker.poll() is None:
+            worker.terminate()
         if ssh.poll() is None:
             ssh.terminate()
             ssh.wait(timeout=5)

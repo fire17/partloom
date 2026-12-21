@@ -3,7 +3,7 @@ import { importYouTube } from './youtube.js'
 
 // Local clips already live on messages. Repeated YouTube requests reference one
 // original and keep their chosen time range and frame set per design.
-export function videoStore(db, dir, ingest = importYouTube) {
+export function videoStore(db, dir, ingest = importYouTube, helper, turns) {
   const sql = (q) => db.prepare(q)
   db.exec(`
     CREATE TABLE IF NOT EXISTS video_files(source TEXT PRIMARY KEY, data BLOB);
@@ -26,24 +26,67 @@ export function videoStore(db, dir, ingest = importYouTube) {
       board
     )
   }
+  function summary(id) {
+    const v = metadata(id)
+    if (!v) return
+    const { speech, sourceInfo, ...rest } = v
+    return {
+      ...rest,
+      title: sourceInfo?.title,
+      speech: speech
+        ? {
+            status: speech.status,
+            language: speech.language,
+            count: speech.segments?.length || 0,
+          }
+        : undefined,
+    }
+  }
+  function source(id, video, emit) {
+    if (!video?.overview) return
+    const row = sql(
+      'SELECT m.mime, COALESCE(m.media,f.data) AS data FROM messages m JOIN video_refs r ON r.job=m.id LEFT JOIN video_files f ON f.source=r.source WHERE m.id=?'
+    ).get(id)
+    return row?.data ? { video, mime: row.mime, data: row.data, emit, turns } : undefined
+  }
   let reserved = 0
   async function acquire(ref, signal, emit) {
+    // The earlier importer cached video-only streams. A new request for a
+    // legacy ID must try for sound before treating those bytes as complete.
+    const legacy =
+      ingest === importYouTube &&
+      !sql(
+        "SELECT 1 FROM video_refs WHERE source=? AND json_extract(meta,'$.hasAudio') IS NOT NULL AND json_extract(meta,'$.legacy') IS NULL LIMIT 1"
+      ).get(ref.id)
     const existing = sql(
-      "SELECT job,meta,board FROM video_refs WHERE source=? AND start=? AND json_extract(meta,'$.focus') IS NULL LIMIT 1"
+      "SELECT job,meta,board FROM video_refs WHERE source=? AND start=? AND json_extract(meta,'$.focus') IS NULL ORDER BY rowid DESC LIMIT 1"
     ).get(ref.id, ref.start)
-    if (existing) {
+    if (existing && !legacy) {
       const video = JSON.parse(existing.meta)
       // Older workshop entries stored only the start and full duration.
       video.end ??= Math.min(video.duration, video.start ? video.start + 90 : video.duration)
       const images = sql('SELECT mime,data FROM frames WHERE id=? ORDER BY idx').all(existing.job)
-      if (images.length === video.times.length) {
-        emit({ stage: 'video', label: 'טוען את רצף התמונות שנשמר בסדנה' })
+      if (
+        (ingest !== importYouTube || (typeof video.hasAudio === 'boolean' && !video.legacy)) &&
+        images.length &&
+        existing.board &&
+        images.length === video.times.length &&
+        video.speech?.status !== 'unavailable'
+      ) {
+        emit({ stage: 'video', label: 'טוען מהמטמון את הסרטון ואת הניתוח השמור' })
         return { video, board: existing.board, images }
       }
     }
     const disk = await statfs(dir)
     signal.throwIfAborted()
-    const cached = sql('SELECT data FROM video_files WHERE source=?').get(ref.id)?.data
+    let cached = sql('SELECT data FROM video_files WHERE source=?').get(ref.id)?.data
+    const old = legacy ? cached : null
+    if (legacy) cached = null
+    const previous = JSON.parse(
+      sql(
+        "SELECT meta FROM video_refs WHERE source=? AND json_extract(meta,'$.sourceInfo') IS NOT NULL LIMIT 1"
+      ).get(ref.id)?.meta || 'null'
+    )
     // SQLite may briefly have both the original and WAL pages. Allow a smaller
     // stream when concurrent requests have reserved space on the host.
     const available = (disk.bavail * disk.bsize) / 1024 ** 2 - reserved
@@ -55,7 +98,19 @@ export function videoStore(db, dir, ingest = importYouTube) {
     const claim = cached ? 0 : 2 * maxMiB
     reserved += claim
     try {
-      return await ingest(ref, { signal, emit, cached, maxMiB })
+      try {
+        return await ingest(
+          { ...ref, sourceInfo: previous?.sourceInfo },
+          { signal, emit, cached, maxMiB, helper }
+        )
+      } catch (e) {
+        signal.throwIfAborted()
+        if (!old) throw e
+        emit({ stage: 'video', label: 'המקור לא זמין · בודק את העותק הקודם' })
+        const packet = await ingest(ref, { signal, emit, cached: old, maxMiB })
+        packet.video.legacy = true
+        return packet
+      }
     } finally {
       reserved -= claim
     }
@@ -65,7 +120,18 @@ export function videoStore(db, dir, ingest = importYouTube) {
     signal.throwIfAborted()
     db.exec('BEGIN IMMEDIATE')
     try {
-      if (media) sql('INSERT OR IGNORE INTO video_files VALUES(?,?)').run(ref.id, media)
+      if (media) {
+        if (
+          video.hasAudio === true &&
+          !sql("SELECT 1 FROM video_refs WHERE source=? AND json_extract(meta,'$.hasAudio')=1").get(
+            ref.id
+          )
+        )
+          sql(
+            'INSERT INTO video_files VALUES(?,?) ON CONFLICT(source) DO UPDATE SET data=excluded.data'
+          ).run(ref.id, media)
+        else sql('INSERT OR IGNORE INTO video_files VALUES(?,?)').run(ref.id, media)
+      }
       if (!sql('SELECT 1 FROM video_files WHERE source=?').get(ref.id)) throw Error('Source removed')
       sql("UPDATE messages SET mime='video/mp4' WHERE id=?").run(id)
       const frame = sql('INSERT INTO frames VALUES(?,?,?,?)')
@@ -79,7 +145,7 @@ export function videoStore(db, dir, ingest = importYouTube) {
     emit({
       stage: 'video',
       label:
-        'מעביר ל־Genie · ' +
+        (video.hasAudio ? 'הסרטון עם שמע · ' : 'הסרטון ללא שמע · ') +
         video.overview.frames +
         ' רגעים ברצף ו־' +
         images.length +
@@ -89,5 +155,5 @@ export function videoStore(db, dir, ingest = importYouTube) {
     })
     return { video, images, board }
   }
-  return { metadata, record, attach }
+  return { metadata, record, attach, source, summary }
 }

@@ -467,6 +467,29 @@ async function handle(req, res) {
   const owner = hostOnly || (local && h['x-genie-role'] === 'owner')
   const device = local && h['x-genie-role'] ? h['x-genie-device'] : undefined
   const sender = device || (hostOnly ? 'host' : 'studio')
+  if (path.startsWith('/api/video-turns/') && post) {
+    ensure(hostOnly && genie.videoAgent && equal(bearer, keys.studio), 'Private connector only', 403)
+    const key = path.slice('/api/video-turns/'.length)
+    const data = await json(req, 512 * 1024)
+    if (key === 'wait') {
+      const result = await genie.videoAgent.wait(res)
+      if (!res.destroyed) return send(result)
+      return
+    }
+    ensure(/^[0-9a-f-]{36}$/.test(key), 'Invalid turn', 400)
+    return send({ ok: genie.videoAgent.answer(key, data) })
+  }
+  if (path.startsWith('/api/video-helper/') && post) {
+    ensure(hostOnly && genie.videoHelper && equal(bearer, keys.studio), 'Private connector only', 403)
+    const key = path.slice('/api/video-helper/'.length)
+    if (key === 'wait') {
+      const result = await genie.videoHelper.wait(res)
+      if (!res.destroyed) return send(result)
+      return
+    }
+    ensure(/^[0-9a-f-]{36}$/.test(key), 'Invalid transfer', 400)
+    return send({ ok: genie.videoHelper.accept(key, await read(req, 36 * 1024 ** 2 + 16385)) })
+  }
   if (path === '/api/desktop' && post) {
     ensure(hostOnly && genie.desktop && equal(bearer, keys.studio), 'Desktop only', 403)
     const input = await json(req, 65536)
@@ -637,7 +660,7 @@ async function handle(req, res) {
     return send({ id, size })
   }
   const match = path.match(
-    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|stop-series|retry-part|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|lineage|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|overview|frames\/[0-7]|views\/[1-3])$/
+    /^\/api\/(jobs|messages)\/([0-9a-f-]{36})\/(file|cancel|media|reply|remove|result|stop|stop-series|retry-part|preview|cover|history(?:\/[0-9]{1,6})?|program|origin|lineage|vote|pick|(?:original|asset|candidate)\/[0-9a-f-]{36}|transcript|overview|frames\/[0-7]|views\/[1-3])$/
   )
   if (match) {
     const [, kind, id, action] = match
@@ -704,6 +727,11 @@ async function handle(req, res) {
         const data = genie.program(id)
         ensure(data, 'אין תוכנית למודל הזה', 404)
         return send(data)
+      }
+      if (!post && action === 'transcript') {
+        const speech = genie.videos.metadata(id)?.speech
+        ensure(speech?.segments?.length, 'אין תמלול זמין', 404)
+        return send({ language: speech.language, segments: speech.segments })
       }
       if (!post && action === 'overview') {
         const row = sql('SELECT board FROM video_refs WHERE job=?').get(id)
@@ -964,7 +992,8 @@ async function handle(req, res) {
         frames.push(item)
         images.push(item)
       }
-      if (useAI || mode === 'design') ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
+      if (useAI || (mode === 'design' && !media.type.startsWith('video/')))
+        ensure(images.length, 'לא ניתן לדגום את הסרטון. אפשר לשלוח תמונה.')
     }
     // Keep the original design intent and the most recent reference set on revisions.
     const youtube = mode === 'design' && !program && !recheck && youtubeReference(body)

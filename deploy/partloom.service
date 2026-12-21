@@ -18,6 +18,7 @@ Environment=PARTLOOM_CLOUD=1
 Environment=PARTLOOM_SOCKET=/run/partloom/studio.sock
 Environment=PARTLOOM_PYTHON=/opt/partloom/toolchain/python/bin/python
 Environment=PARTLOOM_VIDEO_UV=/opt/partloom/toolchain/python/bin/uv
+Environment=PARTLOOM_WORKSHOP_LOGIN=/var/lib/partloom/studio-login
 Environment=CODEX_HOME=/var/lib/partloom/codex
 Environment=PYTHONDONTWRITEBYTECODE=1
 RuntimeDirectory=partloom

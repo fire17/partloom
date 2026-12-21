@@ -366,10 +366,12 @@ export function initReferences(savedVideo = () => null) {
     const first = lead()
     return [first, ...items.filter((x) => x !== first)]
   }
+  let rawOnly = false
   function replace(next, videoFile) {
+    if (!videoFile) rawOnly = false
     items = next
     if (!items.includes(primary)) primary = null
-    movie = items.some((x) => x.time !== undefined) ? videoFile : null
+    movie = videoFile && (items.some((x) => x.time !== undefined) || rawOnly) ? videoFile : null
     render()
   }
   function clear() {
@@ -379,7 +381,7 @@ export function initReferences(savedVideo = () => null) {
   }
   const idea = $('#idea')
   function recognize() {
-    if (items.length || pending) return
+    if (movie || items.length || pending) return
     const ref = youtubeReference(idea.value)
     const enabled = ['design', 'max', 'medium'].includes($('#mode').value)
     tray.hidden = !ref || !enabled
@@ -394,7 +396,7 @@ export function initReferences(savedVideo = () => null) {
       (ref.shorts ? 'YouTube Shorts' : 'YouTube') +
         (ref.start ? ' · ' + videoTime(ref.start) : '') +
         ' · ' +
-        (edit ? 'עריכה לפי הסרטון' : 'זיהוי דגמים ובנייה לפי הסדר')
+        (edit ? 'עריכה לפי תמונה ושמע' : 'וידאו ושמע · זיהוי דגמים ובנייה לפי הסדר')
     const saved = ref.id && !edit && !ref.error && savedVideo(ref.id)
     tray.append(text)
     if (saved) {
@@ -421,7 +423,13 @@ export function initReferences(savedVideo = () => null) {
   $('#strategy').addEventListener('change', recognize)
   function render() {
     tray.replaceChildren()
-    tray.hidden = !items.length
+    tray.hidden = !items.length && !movie
+    if (movie && rawOnly) {
+      const note = document.createElement('span')
+      note.textContent = 'הסרטון המלא יישלח לבדיקת וידאו ושמע בשרת'
+      tray.append(note, button('הסרת הקבצים', icon('Trash2'), clear, 'ref-clear'))
+      return
+    }
     if (!items.length) return recognize()
     const data = ordered()
     const strip = document.createElement('div')
@@ -444,7 +452,7 @@ export function initReferences(savedVideo = () => null) {
         remove,
         detail: (i) =>
           (data[i].time === undefined ? '' : ' · ' + data[i].time.toFixed(2) + ' שנ׳') +
-          (movie ? ' · הסרטון המלא יישמר בסדנה. Genie יקבל את התמונות שנבחרו.' : ''),
+          (movie ? ' · הסרטון המלא יישמר בסדנה. Genie יבדוק גם את פס הקול אם קיים.' : ''),
         dropVideo: movie
           ? () => {
               if (!lock())
@@ -559,7 +567,14 @@ export function initReferences(savedVideo = () => null) {
         signal.throwIfAborted()
         if (videos.length) {
           label.textContent = 'פתיחת הסרטון…'
-          next.push(...(await keyframes(film, capacity, signal, progress)))
+          try {
+            next.push(...(await keyframes(film, capacity, signal, progress)))
+            rawOnly = false
+          } catch (error) {
+            signal.throwIfAborted()
+            if (!['design', 'max', 'medium'].includes($('#mode').value)) throw error
+            rawOnly = true
+          }
         } else {
           const frames = items.filter((x) => x.time !== undefined)
           const keep = frames
@@ -602,11 +617,12 @@ export function initReferences(savedVideo = () => null) {
     get busy() {
       return !!pending
     },
-    snapshot: () => (items.length ? { items, movie, primary } : null),
+    snapshot: () => (items.length || movie ? { items, movie, primary, rawOnly } : null),
     restore(snapshot) {
       clear()
       if (snapshot) {
         primary = snapshot.primary
+        rawOnly = snapshot.rawOnly
         replace(snapshot.items, snapshot.movie)
       }
     },
@@ -614,8 +630,8 @@ export function initReferences(savedVideo = () => null) {
     clear,
     async append(form) {
       if (pending && !(await pending.done)) fail('הכנת הקבצים לא הושלמה')
-      if (!items.length) fail('צרפו תמונת ייחוס או סרטון')
-      const views = ordered()
+      if (!items.length && !movie) fail('צרפו תמונת ייחוס או סרטון')
+      const views = items.length ? ordered() : []
       if (movie) {
         form.set('media', movie)
         form.set(

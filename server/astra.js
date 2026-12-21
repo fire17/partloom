@@ -1,9 +1,11 @@
+import { openMovie } from './video-input.js'
+import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { modelId, effort } from './program.js'
+import { modelId, effort } from './model-id.js'
 
 const features = [
   'shell_tool',
@@ -24,7 +26,7 @@ const features = [
 ]
 // The design, routing and ranking sessions never have search access.
 // Only a separate public catalog session opts into web search results.
-export async function withAstra({ signal, instructions, onWebResults }, run) {
+export async function withAstra({ signal, instructions, onWebResults, movie }, run) {
   signal.throwIfAborted()
   const cwd = await mkdtemp(join(tmpdir(), 'partloom-draft-'))
   const flags = [
@@ -41,6 +43,8 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
       .filter((k) => process.env[k])
       .map((k) => [k, process.env[k]])
   )
+  const dedicated = process.env.PARTLOOM_WORKSHOP_LOGIN
+  if (dedicated && existsSync(join(dedicated, 'auth.json'))) env.CODEX_HOME = dedicated
   const proc = spawn('codex', ['app-server', '--stdio', ...flags.flatMap((f) => ['-c', f])], {
     env,
     cwd,
@@ -50,7 +54,10 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
   proc.on('error', () => {})
   proc.stdin.on('error', () => {})
   const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]()
-  let seq = 0
+  let video,
+    sessionId,
+    backup,
+    seq = 0
   const send = (msg) => proc.stdin.write(JSON.stringify(msg) + '\n')
   const read = async () => {
     while (true) {
@@ -58,7 +65,31 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
       if (line.done) throw Error('Codex offline')
       const event = JSON.parse(line.value)
       if (event.method && event.id !== undefined) {
-        send({ id: event.id, error: { code: -32601, message: 'No tools' } })
+        if (
+          video &&
+          sessionId &&
+          event.method === 'item/tool/call' &&
+          event.params?.tool === 'inspect_video' &&
+          event.params.threadId === sessionId
+        ) {
+          try {
+            send({ id: event.id, result: await video.call(event.params.arguments) })
+          } catch {
+            signal.throwIfAborted()
+            send({
+              id: event.id,
+              result: {
+                success: false,
+                contentItems: [
+                  {
+                    type: 'inputText',
+                    text: 'Moment outside the available clip, unavailable, or inspection budget exhausted. Continue with supplied evidence.',
+                  },
+                ],
+              },
+            })
+          }
+        } else send({ id: event.id, error: { code: -32601, message: 'No tools' } })
         continue
       }
       return event
@@ -78,7 +109,11 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
     }
   }
   try {
-    await rpc('initialize', { clientInfo: { name: 'genie_partloom', version: '1.0' } })
+    video = await openMovie(movie, cwd, signal)
+    await rpc('initialize', {
+      ...(video ? { capabilities: { experimentalApi: true } } : {}),
+      clientInfo: { name: 'genie_partloom', version: '1.0' },
+    })
     send({ method: 'initialized', params: {} })
     const cfg = (await rpc('config/read', {})).config
     const config = {}
@@ -95,6 +130,7 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
       sandbox: 'read-only',
       config,
       developerInstructions: instructions,
+      ...(video ? { dynamicTools: [video.tool] } : {}),
     })
     if (
       session.sandbox?.type !== 'readOnly' ||
@@ -105,10 +141,17 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
     if (session.model !== modelId || session.modelProvider !== 'openai')
       throw Error('Astra 6.3 unavailable')
     const threadId = session.thread.id
+    sessionId = threadId
+    let first = true
     const services = await rpc('mcpServerStatus/list', { threadId, limit: 100 })
     if (services.nextCursor || services.data.some((s) => s.tools?.length || s.runtimeStatus === 'ready'))
       throw Error('Unexpected tools')
     async function turnFor(input, outputSchema, onDelta, reasoning = effort) {
+      if (backup) return backup.turn(input, outputSchema, reasoning, onDelta)
+      const canMove = first && video && movie.turns
+      const original = input
+      if (first && video) input = [...input, ...video.input]
+      first = false
       const turn = (
         await rpc('turn/start', {
           threadId,
@@ -144,6 +187,17 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
         if (msg.method === 'item/completed' && p.turnId === turn && p.item?.type === 'agentMessage')
           completed = p.item.text
         if (msg.method === 'turn/completed' && p.turn.id === turn) {
+          if (
+            /token.*revoked|refresh token|please log (?:in|out)|unauthorized|not authenticated/i.test(
+              p.turn.error?.message || ''
+            )
+          ) {
+            if (canMove) {
+              backup = movie.turns.session({ movie, signal, cwd, instructions })
+              return backup.turn(original, outputSchema, reasoning, onDelta)
+            }
+            throw Object.assign(Error('נדרשת כניסה מחדש ל־Codex במארח הסדנה.'), { auth: true })
+          }
           if (p.turn.status !== 'completed')
             throw Error('Incomplete turn: ' + (p.turn.error?.message || p.turn.status).slice(0, 120))
           return JSON.parse(completed || text)
@@ -152,14 +206,15 @@ export async function withAstra({ signal, instructions, onWebResults }, run) {
     }
     return await run({ turnFor, session, threadId, cwd })
   } finally {
+    backup?.close()
     proc.stdin.end()
     proc.kill()
     await rm(cwd, { recursive: true, force: true })
   }
 }
 
-export async function decide({ signal, instructions, prompt, schema, images = [] }) {
-  return withAstra({ signal, instructions }, async ({ turnFor, cwd }) => {
+export async function decide({ signal, instructions, prompt, schema, images = [], movie }) {
+  return withAstra({ signal, instructions, movie }, async ({ turnFor, cwd }) => {
     const input = [{ type: 'text', text: JSON.stringify(prompt) }]
     for (const [i, { mime, data }] of images.entries()) {
       const ext = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' }[mime]

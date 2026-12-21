@@ -85,6 +85,7 @@ export async function design({
   body,
   images = [],
   video,
+  movie,
   board,
   previous,
   previousSheet,
@@ -109,7 +110,7 @@ export async function design({
     : replay
       ? preserveSculta
       : ''
-  const config = { signal, instructions: instructions + guide }
+  const config = { signal, movie, instructions: instructions + guide }
   return withAstra(config, async ({ session, threadId, cwd, turnFor }) => {
     const engine = {
       model: session.model,
@@ -223,7 +224,10 @@ export async function design({
       stage: 'designing',
       title: sketch ? 'סקיצה · ' + sketch.title : origin?.title,
       label: video
-        ? 'מנתח את התנועה והמבנה · ' + images.length + ' תמונות מהסרטון'
+        ? 'מנתח תנועה ומבנה · ' +
+          images.length +
+          ' תצוגות' +
+          (video.hasAudio ? ' · שמע' + (video.speech?.segments?.length ? ' ותמלול' : '') : '')
         : sketch
           ? 'סקיצה ראשונית · ' + sketch.mm.join(' × ') + ' מ״מ · מתכנן פרטים'
           : origin
